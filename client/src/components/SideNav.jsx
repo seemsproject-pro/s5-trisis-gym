@@ -3,26 +3,26 @@ import { ShieldCheck, LogOut } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { NAV_ITEMS } from './navItems';
 
-export default function SideNav({ activeTab, onSelectTab, currentRole = 'member', onToggleRole, onLogout }) {
+export default function SideNav({ activeTab, onSelectTab, currentRole = 'member', userRole = 'member', onToggleRole, onLogout }) {
   return (
-    <aside className="hidden md:flex sticky top-0 h-screen shrink-0 flex-col w-20 lg:w-64 bg-[#090A0E] border-r border-white/[0.08]">
+    <aside className="hidden md:flex sticky top-3 my-3 ml-3 h-[calc(100vh-1.5rem)] shrink-0 flex-col w-20 lg:w-64 rounded-3xl bg-neutral-950/75 backdrop-blur-2xl border border-white/12 shadow-[0_18px_45px_rgba(0,0,0,0.7)] overflow-hidden">
       {/* Brand */}
-      <div className="flex items-center justify-center lg:justify-start gap-3 h-[65px] px-4 lg:px-6 border-b border-white/[0.08]">
+      <div className="flex items-center justify-center lg:justify-start gap-3 h-[68px] px-4 lg:px-6 border-b border-white/[0.08]">
         <img src="/logo.png" alt="Trisis Gym Logo" className="h-10 w-auto object-contain shrink-0 drop-shadow-sm" />
         <div className="hidden lg:block">
           <div className="flex items-center gap-2">
-            <span className="font-extrabold text-base tracking-tight text-white">
+            <span className="font-black text-base tracking-tight text-white">
               TRISIS<span className="text-amber-400">GYM</span>
             </span>
             <StatusBadge status={currentRole === 'admin' ? 'ADMIN' : 'MEMBER'} size="xs" />
           </div>
-          <p className="text-[10px] text-zinc-500 font-medium tracking-wider uppercase leading-none mt-0.5">Bogor Centre</p>
+          <p className="text-[10px] text-zinc-400 font-semibold tracking-wider uppercase leading-none mt-0.5">Bogor Club</p>
         </div>
       </div>
 
       {/* Navigation */}
       <nav aria-label="Navigasi Utama" className="flex-1 px-3 py-6 space-y-6">
-        {currentRole === 'admin' ? (
+        {currentRole === 'admin' && userRole === 'admin' ? (
           <div className="space-y-2">
             <div className="hidden lg:block px-3 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
               Operasional Admin
@@ -65,13 +65,16 @@ export default function SideNav({ activeTab, onSelectTab, currentRole = 'member'
                       id={`sidenav-${tab.id}`}
                       onClick={() => onSelectTab(tab.id)}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 rounded-xl transition-all cursor-pointer ${
+                      className={`group relative w-full flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 rounded-xl transition-all duration-300 cursor-pointer ${
                         isActive
-                          ? 'bg-zinc-900 text-white font-semibold border border-white/[0.08]'
-                          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/50'
+                          ? 'bg-gradient-to-r from-amber-400/15 via-zinc-900 to-zinc-900/90 text-white font-semibold border border-amber-400/30 shadow-md shadow-black/40'
+                          : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/60 hover:translate-x-0.5'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber-400' : 'text-zinc-500'}`} aria-hidden="true" />
+                      {isActive && (
+                        <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.8)]" />
+                      )}
+                      <Icon className={`w-4 h-4 shrink-0 transition-transform duration-300 ${isActive ? 'text-amber-400 scale-110' : 'text-zinc-500 group-hover:text-amber-400/80 group-hover:scale-105'}`} aria-hidden="true" />
                       <span className="hidden lg:inline text-sm">
                         {tab.label}
                       </span>

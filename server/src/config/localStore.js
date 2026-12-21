@@ -1,34 +1,62 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
+import { getSeedPassword } from './security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_FILE = path.resolve(__dirname, '../../data/local_db.json');
+const BUNDLED_DATA_FILE = path.resolve(__dirname, '../../data/local_db.json');
+const TMP_DATA_FILE = path.join(os.tmpdir(), 'trisis_local_db.json');
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
-// Ensure directory exists
-const dataDir = path.dirname(DATA_FILE);
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+function getActiveDataFile() {
+  if (process.env.LOCAL_DB_FILE) {
+    return path.resolve(process.env.LOCAL_DB_FILE);
+  }
+  return BUNDLED_DATA_FILE;
+}
+
+// Ensure directory exists when running locally
+if (!IS_SERVERLESS) {
+  try {
+    const dataDir = path.dirname(getActiveDataFile());
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+  } catch {
+    // Ignore on read-only filesystem
+  }
 }
 
 let cache = null;
 
 function loadData() {
   if (cache) return cache;
-  if (fs.existsSync(DATA_FILE)) {
+  const targetFile = getActiveDataFile();
+
+  // On serverless, prefer /tmp runtime copy if already modified during warm instance
+  if (!process.env.LOCAL_DB_FILE && IS_SERVERLESS && fs.existsSync(TMP_DATA_FILE)) {
     try {
-      cache = JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
+      cache = JSON.parse(fs.readFileSync(TMP_DATA_FILE, 'utf-8'));
+      return cache;
+    } catch {
+      // fallback to bundled file
+    }
+  }
+  if (fs.existsSync(targetFile)) {
+    try {
+      cache = JSON.parse(fs.readFileSync(targetFile, 'utf-8'));
       return cache;
     } catch {
       // fallback
     }
   }
 
-  // Initial seed
-  const memberHash = bcrypt.hashSync('password123', 10);
-  const adminHash = bcrypt.hashSync('admin1234', 10);
+  // Initial seed: dibaca dari env (ADMIN_SEED_PASSWORD / MEMBER_SEED_PASSWORD) tanpa hardcode plaintext
+  const memberHash = bcrypt.hashSync(getSeedPassword('MEMBER_SEED_PASSWORD'), 10);
+  const adminHash = bcrypt.hashSync(getSeedPassword('ADMIN_SEED_PASSWORD'), 10);
 
   cache = {
     users: [
@@ -114,12 +142,31 @@ function loadData() {
 
 function saveData(data) {
   cache = data;
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  const serialized = JSON.stringify(data, null, 2);
+  const targetFile = getActiveDataFile();
+  if (process.env.LOCAL_DB_FILE || !IS_SERVERLESS) {
+    try {
+      const dir = path.dirname(targetFile);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(targetFile, serialized, 'utf-8');
+      return;
+    } catch {
+      // fallback to os.tmpdir() if read-only
+    }
+  }
+  try {
+    fs.writeFileSync(TMP_DATA_FILE, serialized, 'utf-8');
+  } catch {
+    // Keep in memory cache if even tmp is restricted
+  }
 }
 
 export const localStore = {
   get: loadData,
   save: saveData,
+  resetCache() {
+    cache = null;
+  },
   
   findUserByEmail(email) {
     const data = loadData();
@@ -140,23 +187,37 @@ export const localStore = {
 
   getMembershipByUserId(userId) {
     const data = loadData();
-    return data.memberships.find(m => m.user_id === userId);
+    const userMemberships = data.memberships.filter(m => m.user_id === userId);
+    if (userMemberships.length === 0) return null;
+    return userMemberships[userMemberships.length - 1];
   },
 
   addMembership(memObj) {
     const data = loadData();
-    data.memberships.push(memObj);
+    // Tandai membership lama user ini atau timpa agar tetap satu membership aktif terbaru
+    const existingIdx = data.memberships.findIndex(m => m.user_id === memObj.user_id);
+    if (existingIdx !== -1) {
+      data.memberships[existingIdx] = { ...data.memberships[existingIdx], ...memObj };
+    } else {
+      data.memberships.push(memObj);
+    }
     saveData(data);
     return memObj;
   },
 
   updateMembership(userId, updates) {
     const data = loadData();
-    const idx = data.memberships.findIndex(m => m.user_id === userId);
-    if (idx !== -1) {
-      data.memberships[idx] = { ...data.memberships[idx], ...updates };
+    const indices = data.memberships
+      .map((m, i) => (m.user_id === userId ? i : -1))
+      .filter(i => i !== -1);
+    if (indices.length > 0) {
+      const lastIdx = indices[indices.length - 1];
+      const cleanUpdates = Object.fromEntries(
+        Object.entries(updates || {}).filter(([, v]) => v !== undefined)
+      );
+      data.memberships[lastIdx] = { ...data.memberships[lastIdx], ...cleanUpdates };
       saveData(data);
-      return data.memberships[idx];
+      return data.memberships[lastIdx];
     }
     return null;
   },
@@ -213,33 +274,68 @@ export const localStore = {
     return data.users
       .filter(u => u.role === 'member')
       .map(u => {
-        const mem = data.memberships.find(m => m.user_id === u.id) || {};
+        const userMems = data.memberships.filter(m => m.user_id === u.id);
+        const hasMem = userMems.length > 0;
+        const mem = hasMem ? userMems[userMems.length - 1] : {};
         const prof = data.profiles.find(p => p.user_id === u.id) || {};
         const chks = data.checkins.filter(c => c.user_id === u.id);
+        const isActive = hasMem && mem.status === 'active';
         return {
           id: u.id,
           name: u.full_name,
           email: u.email,
-          phone: u.phone,
+          phone: u.phone || '-',
           memberId: u.member_id,
-          planName: mem.plan_name || 'Paket Bulanan Reguler',
-          planId: mem.plan_id || 'reguler',
-          status: mem.status === 'active' ? 'Aktif' : 'Kadaluarsa',
-          joinedDate: mem.start_date || '10 Jan 2026',
-          validUntil: mem.end_date || '10 Jan 2027',
+          planName: hasMem ? (mem.plan_name || 'Paket Bulanan (Monthly Pass)') : 'Belum Memiliki Paket',
+          planId: hasMem ? (mem.plan_id || 'bulanan') : null,
+          status: !hasMem ? 'Belum Aktif' : isActive ? 'Aktif' : 'Kadaluarsa',
+          hasPaid: isActive,
+          joinedDate: mem.start_date
+            ? new Date(mem.start_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+            : '-',
+          validUntil: mem.end_date
+            ? new Date(mem.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+            : '-',
           totalCheckIns: chks.length,
           goal: prof.fitness_goal || 'general_fitness'
         };
       });
   },
 
+  revokeToken(tokenIdentifier) {
+    const data = loadData();
+    if (!Array.isArray(data.revoked_tokens)) {
+      data.revoked_tokens = [];
+    }
+    if (!data.revoked_tokens.includes(tokenIdentifier)) {
+      data.revoked_tokens.push(tokenIdentifier);
+      if (data.revoked_tokens.length > 500) {
+        data.revoked_tokens = data.revoked_tokens.slice(-500);
+      }
+      saveData(data);
+    }
+  },
+
+  isTokenRevoked(tokenIdentifier) {
+    const data = loadData();
+    return Array.isArray(data.revoked_tokens) && data.revoked_tokens.includes(tokenIdentifier);
+  },
+
   deleteUser(userId) {
     const data = loadData();
+    const target = data.users.find(u => u.id === userId);
+    if (!target) {
+      return { deleted: false, reason: 'NOT_FOUND' };
+    }
+    if (target.role !== 'member') {
+      return { deleted: false, reason: 'FORBIDDEN_ADMIN' };
+    }
     data.users = data.users.filter(u => u.id !== userId);
     data.memberships = data.memberships.filter(m => m.user_id !== userId);
     data.profiles = data.profiles.filter(p => p.user_id !== userId);
     data.checkins = data.checkins.filter(c => c.user_id !== userId);
     saveData(data);
+    return { deleted: true };
   }
 };
 

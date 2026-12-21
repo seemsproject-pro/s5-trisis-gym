@@ -6,59 +6,98 @@
 
 import { mockDataService } from './mockData.js';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
-const TOKEN_KEY = 'trisis_auth_token';
-
-function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+async function loadClientRandomForest() {
+  const mod = await import('./randomForestClient.js');
+  return mod.clientRandomForest;
 }
 
-function setToken(token) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
-}
-
-async function request(endpoint, options = {}) {
-  const token = getToken();
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-    ...options.headers
-  };
-
-  try {
-    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers
-    });
-
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.message || `Request failed with status ${res.status}`);
+function resolveApiBaseUrl() {
+  const envUrl = import.meta.env.VITE_API_BASE_URL;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const isLocalBrowser = host === 'localhost' || host === '127.0.0.1';
+    if (!isLocalBrowser) {
+      if (!envUrl || envUrl.includes('localhost') || envUrl.includes('127.0.0.1')) {
+        return '/api';
+      }
     }
-    return data;
-  } catch (error) {
-    // Re-throw agar caller dapat menangani atau fallback
-    throw error;
+  }
+  return envUrl || '/api';
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
+const LEGACY_TOKEN_KEY = 'trisis_auth_token';
+const AUTH_STORAGE_KEY = 'trisis_app_auth';
+const ROLE_STORAGE_KEY = 'trisis_app_active_role';
+
+// Hapus sisa token lama di localStorage (migrasi ke HttpOnly cookie sesuai IMPLEMENTATION_PLAN §4.3)
+try {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+  }
+} catch {
+  // ignore
+}
+
+function saveSessionUser(user) {
+  const cleanUser = user?.user && user?.user?.id ? user.user : user;
+  if (cleanUser) {
+    const role = cleanUser.role === 'admin' ? 'admin' : 'member';
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ isAuthenticated: true, user: cleanUser }));
+    localStorage.setItem(ROLE_STORAGE_KEY, JSON.stringify(role));
   }
 }
 
+function clearSessionStorage() {
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  localStorage.removeItem(AUTH_STORAGE_KEY);
+  localStorage.removeItem(ROLE_STORAGE_KEY);
+  localStorage.removeItem('trisis_gym_profile');
+  mockDataService.logout();
+}
+
+function isNetworkFailure(err) {
+  const msg = String(err?.message || '');
+  return msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed');
+}
+
+async function request(endpoint, options = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...options.headers
+  };
+
+  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    credentials: 'include',
+    headers
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(data.message || `Request failed with status ${res.status}`);
+    error.status = res.status;
+    error.code = data.code;
+    throw error;
+  }
+  return data;
+}
+
 export const apiService = {
-  // 1. Autentikasi
+  // 1. Autentikasi & Keamanan Sesi Server (HttpOnly Cookie)
   async login(email, password) {
     try {
       const data = await request('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password })
       });
-      if (data.token) setToken(data.token);
-      return { success: true, user: data.user, token: data.token };
+      saveSessionUser(data.user);
+      return { success: true, user: data.user };
     } catch (err) {
-      // Jika server memberikan response error (misal 401 kata sandi salah / akun belum ada), lempar pesan langsung
-      if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
+      if (!isNetworkFailure(err)) {
         throw err;
       }
-      console.warn('[API Fallback] Backend offline, beralih ke local mock service:', err.message);
+      console.warn('[API Fallback] Backend offline saat login:', err.message);
       return mockDataService.login(email, password);
     }
   },
@@ -69,13 +108,13 @@ export const apiService = {
         method: 'POST',
         body: JSON.stringify(googleData)
       });
-      if (data.token) setToken(data.token);
-      return { success: true, user: data.user, token: data.token };
+      saveSessionUser(data.user);
+      return { success: true, user: data.user, authMethod: data.authMethod };
     } catch (err) {
-      if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
+      if (!isNetworkFailure(err)) {
         throw err;
       }
-      console.warn('[API Fallback] Backend offline, beralih ke mock google login:', err.message);
+      console.warn('[API Fallback] Backend offline saat Google login:', err.message);
       return mockDataService.googleLogin(googleData);
     }
   },
@@ -86,11 +125,48 @@ export const apiService = {
         method: 'POST',
         body: JSON.stringify(registerData)
       });
-      if (data.token) setToken(data.token);
-      return data;
+      saveSessionUser(data.user);
+      return { success: true, user: data.user, data: data.user };
     } catch (err) {
-      console.warn('[API Fallback] Register via mock service:', err.message);
-      return mockDataService.addMember(registerData);
+      if (!isNetworkFailure(err)) {
+        throw err;
+      }
+      console.warn('[API Fallback] Register via local service:', err.message);
+      const created = await mockDataService.addMember({
+        ...registerData,
+        planId: null,
+        planName: 'Belum Memiliki Paket',
+        status: 'Belum Aktif',
+        hasPaid: false
+      });
+      const pendingUser = {
+        ...created,
+        planId: null,
+        planName: 'Belum Memiliki Paket',
+        status: 'Belum Aktif',
+        hasPaid: false,
+        validUntil: '-'
+      };
+      saveSessionUser(pendingUser);
+      return { success: true, user: pendingUser, data: pendingUser };
+    }
+  },
+
+  async verifySession() {
+    try {
+      const data = await request('/auth/me');
+      if (data.success && data.user) {
+        saveSessionUser(data.user);
+        return { isAuthenticated: true, user: data.user };
+      }
+      clearSessionStorage();
+      return { isAuthenticated: false, user: null };
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        clearSessionStorage();
+        return { isAuthenticated: false, user: null };
+      }
+      return this.getAuthStatus();
     }
   },
 
@@ -100,34 +176,77 @@ export const apiService = {
         method: 'POST',
         body: JSON.stringify({ planId })
       });
-      return data;
+      const me = await request('/auth/me').catch(() => null);
+      const currentAuth = this.getAuthStatus();
+      const updatedUser = me?.user || {
+        ...(currentAuth.user || {}),
+        ...(data.data || {}),
+        status: 'Aktif',
+        hasPaid: true
+      };
+      saveSessionUser(updatedUser);
+      return { success: true, user: updatedUser, data: data.data };
     } catch (err) {
-      console.warn('[API Fallback] Activate membership via mock service:', err.message);
+      if (!isNetworkFailure(err)) {
+        throw err;
+      }
       return mockDataService.activateMembership(planId);
     }
   },
 
-  logout() {
-    setToken(null);
-    return mockDataService.logout();
+  async logout() {
+    try {
+      await request('/auth/logout', { method: 'POST' });
+    } catch {
+      // Tetap bersihkan sesi client meskipun server sedang tidak terjangkau
+    }
+    clearSessionStorage();
+    return { success: true };
   },
 
   getAuthStatus() {
-    return mockDataService.getAuthStatus();
+    const stored = mockDataService.getAuthStatus();
+    if (stored?.user && stored.user.user && stored.user.user.id) {
+      const unwrappedUser = stored.user.user;
+      saveSessionUser(unwrappedUser);
+      return { isAuthenticated: true, user: unwrappedUser };
+    }
+    return stored;
+  },
+
+  async getCoachStatus() {
+    return request('/coach/status');
+  },
+
+  async callCoach(payload) {
+    return request('/coach', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
   },
 
   getActiveRole() {
+    const auth = this.getAuthStatus();
+    if (auth?.user?.role !== 'admin') {
+      return 'member';
+    }
     return mockDataService.getActiveRole();
   },
 
   setActiveRole(role) {
-    return mockDataService.setActiveRole(role);
+    const auth = this.getAuthStatus();
+    // Keamanan: Hanya akun dengan role 'admin' yang boleh beralih ke mode 'admin'
+    const safeRole = auth?.user?.role === 'admin' ? role : 'member';
+    return mockDataService.setActiveRole(safeRole);
   },
 
   // 2. Profil Kebugaran
   async getProfile() {
     try {
       const res = await request('/profile');
+      if (res?.data) {
+        localStorage.setItem('trisis_gym_profile', JSON.stringify(res.data));
+      }
       return res.data;
     } catch {
       return mockDataService.getProfile();
@@ -140,34 +259,148 @@ export const apiService = {
         method: 'PUT',
         body: JSON.stringify(profileData)
       });
+      if (res?.data) {
+        localStorage.setItem('trisis_gym_profile', JSON.stringify(res.data));
+      }
       mockDataService.updateProfile(profileData);
       return res;
-    } catch {
+    } catch (err) {
+      if (!isNetworkFailure(err)) throw err;
       return mockDataService.updateProfile(profileData);
     }
   },
 
-  // 3. Presensi & Check-in
-  async performCheckIn(notes, location) {
+  // Rekomendasi Machine Learning (Random Forest)
+  async getRecommendations(profile) {
+    try {
+      const res = await request('/recommendations');
+      if (res && res.data) {
+        return res.data;
+      }
+      const rf = await loadClientRandomForest();
+      return rf.predict(profile);
+    } catch {
+      const rf = await loadClientRandomForest();
+      return rf.predict(profile);
+    }
+  },
+
+  async getModelMetrics() {
+    try {
+      const res = await request('/recommendations/metrics');
+      if (res && res.data) {
+        return res.data;
+      }
+      const rf = await loadClientRandomForest();
+      return rf.evaluationMetrics;
+    } catch {
+      const rf = await loadClientRandomForest();
+      return rf.evaluationMetrics;
+    }
+  },
+
+  // 3. Presensi & Check-in (Token Dinamis HMAC 60 Detik + Sinkron Backend & Database)
+  async fetchCheckInToken() {
+    return request('/checkins/token');
+  },
+
+  async fetchBoothToken() {
+    return request('/checkins/booth-token');
+  },
+
+  async performCheckIn(notes, location, checkInToken) {
     try {
       const res = await request('/checkins', {
         method: 'POST',
-        body: JSON.stringify({ notes, location })
+        body: JSON.stringify({ notes, location, checkInToken })
       });
-      mockDataService.performCheckIn(notes);
       return res;
-    } catch {
+    } catch (err) {
+      if (!isNetworkFailure(err)) {
+        throw err;
+      }
       return mockDataService.performCheckIn(notes);
+    }
+  },
+
+  async adminCheckInMember(userId, notes) {
+    try {
+      const res = await request('/checkins/admin', {
+        method: 'POST',
+        body: JSON.stringify({ userId, notes, method: 'QR_SCAN_KASIR' })
+      });
+      return res;
+    } catch (err) {
+      if (!isNetworkFailure(err)) {
+        throw err;
+      }
+      return mockDataService.adminCheckInMember(userId, notes);
     }
   },
 
   async resetTodayCheckIn() {
     try {
-      await request('/checkins/reset-today', { method: 'POST' });
-    } catch {
-      // ignore
+      return await request('/checkins/reset-today', { method: 'POST' });
+    } catch (err) {
+      if (!isNetworkFailure(err)) throw err;
+      return mockDataService.resetTodayCheckIn();
     }
-    return mockDataService.resetTodayCheckIn();
+  },
+
+  async fetchMyCheckIns() {
+    try {
+      const res = await request('/checkins/my');
+      return res.data || [];
+    } catch {
+      return mockDataService.getCheckIns();
+    }
+  },
+
+  async fetchAllCheckIns() {
+    try {
+      const res = await request('/checkins/all');
+      return res.data || [];
+    } catch {
+      return mockDataService.getCheckIns();
+    }
+  },
+
+  async fetchDashboardState() {
+    try {
+      const [settingsRes, checkInsRes] = await Promise.all([
+        request('/gym-settings').catch(() => ({ data: mockDataService.getGymSettings() })),
+        request('/checkins/my').catch(() => ({ data: [] }))
+      ]);
+
+      const gymSettings = settingsRes?.data || mockDataService.getGymSettings();
+      const myCheckIns = checkInsRes?.data || [];
+
+      const activities = myCheckIns.map((chk) => ({
+        id: `act_${chk.id}`,
+        type: 'CHECK_IN',
+        title: 'Presensi Scan QR Kasir Berhasil',
+        description: `${chk.notes || 'Sesi latihan beban'} di ${chk.location || 'Trisis Gym Bogor'}`,
+        timestamp: `${chk.date}, ${chk.time}`,
+        methodBadge: 'AKTIF'
+      }));
+
+      const stats = {
+        totalCheckIns: myCheckIns.length,
+        totalVisits: myCheckIns.length,
+        currentStreak: Math.min(7, myCheckIns.length),
+        lastCheckIn: myCheckIns.length > 0 ? `${myCheckIns[0].date}, ${myCheckIns[0].time}` : 'Belum ada presensi',
+        gymSettings
+      };
+
+      mockDataService.updateGymSettings(gymSettings);
+      return { activities, stats, gymSettings };
+    } catch {
+      return {
+        activities: mockDataService.getActivities(),
+        stats: mockDataService.getStats(),
+        gymSettings: mockDataService.getGymSettings()
+      };
+    }
   },
 
   getActivities() {
@@ -186,7 +419,9 @@ export const apiService = {
   async getGymSettings() {
     try {
       const res = await request('/gym-settings');
-      return res.data;
+      const merged = { ...mockDataService.getGymSettings(), ...(res.data || {}) };
+      mockDataService.updateGymSettings(merged);
+      return merged;
     } catch {
       return mockDataService.getGymSettings();
     }
@@ -198,9 +433,11 @@ export const apiService = {
         method: 'PUT',
         body: JSON.stringify(newSettings)
       });
-      mockDataService.updateGymSettings(newSettings);
+      const updated = res?.data || newSettings;
+      mockDataService.updateGymSettings(updated);
       return res;
-    } catch {
+    } catch (err) {
+      if (!isNetworkFailure(err)) throw err;
       return mockDataService.updateGymSettings(newSettings);
     }
   },
@@ -209,7 +446,7 @@ export const apiService = {
   async getMembers() {
     try {
       const res = await request('/memberships/all');
-      return res.data;
+      return res.data || [];
     } catch {
       return mockDataService.getMembers();
     }
@@ -221,31 +458,33 @@ export const apiService = {
         method: 'POST',
         body: JSON.stringify(memberData)
       });
-      mockDataService.addMember(memberData);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isNetworkFailure(err)) throw err;
       return mockDataService.addMember(memberData);
     }
   },
 
   async updateMember(id, memberData) {
     try {
-      await request(`/memberships/${id}`, {
+      const res = await request(`/memberships/${id}`, {
         method: 'PUT',
         body: JSON.stringify(memberData)
       });
-      mockDataService.updateMember(id, memberData);
-    } catch {
-      mockDataService.updateMember(id, memberData);
+      return res;
+    } catch (err) {
+      if (!isNetworkFailure(err)) throw err;
+      return mockDataService.updateMember(id, memberData);
     }
   },
 
   async deleteMember(id) {
     try {
-      await request(`/memberships/${id}`, { method: 'DELETE' });
-      mockDataService.deleteMember(id);
-    } catch {
-      mockDataService.deleteMember(id);
+      const res = await request(`/memberships/${id}`, { method: 'DELETE' });
+      return res;
+    } catch (err) {
+      if (!isNetworkFailure(err)) throw err;
+      return mockDataService.deleteMember(id);
     }
   },
 

@@ -11,8 +11,12 @@ build/
 .env
 .env.local
 .env.*.local
+server/.env
+client/.env
 *.pem
 *.key
+connect-railway-db.bat
+deploy-ngrok.bat
 
 # Logs
 npm-debug.log*
@@ -26,6 +30,7 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 .vercel/
+~$*
 
 # ML & Local Data
 ml/data/raw/

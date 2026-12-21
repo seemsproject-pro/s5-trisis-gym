@@ -1,0 +1,31 @@
+member_id,age,gender,height_cm,weight_kg,bmi,days_per_week,experience_level,fitness_goal,target_split,target_calories
+TRISIS-DS-001,23,male,172,68,22.99,4,intermediate,muscle_building,Upper / Lower Split,2450
+TRISIS-DS-002,28,female,160,54,21.09,3,beginner,fat_loss,Full Body Split,1650
+TRISIS-DS-003,32,male,178,82,25.88,5,advanced,muscle_building,Push / Pull / Legs (PPL) Split,2750
+TRISIS-DS-004,21,male,168,60,21.26,2,beginner,general_fitness,Full Body Split,2100
+TRISIS-DS-005,25,female,165,62,22.77,4,intermediate,fat_loss,Upper / Lower Split,1800
+TRISIS-DS-006,30,male,175,75,24.49,6,advanced,muscle_building,Push / Pull / Legs (PPL) Split,2850
+TRISIS-DS-007,24,male,170,65,22.49,3,beginner,muscle_building,Full Body Split,2300
+TRISIS-DS-008,27,female,158,50,20.03,2,beginner,general_fitness,Full Body Split,1550
+TRISIS-DS-009,35,male,180,88,27.16,4,intermediate,fat_loss,Upper / Lower Split,2400
+TRISIS-DS-010,29,male,174,70,23.12,5,intermediate,muscle_building,Push / Pull / Legs (PPL) Split,2600
+TRISIS-DS-011,22,female,162,56,21.34,3,beginner,fat_loss,Full Body Split,1700
+TRISIS-DS-012,31,male,176,78,25.18,4,advanced,muscle_building,Upper / Lower Split,2650
+TRISIS-DS-013,26,female,167,59,21.15,5,advanced,muscle_building,Push / Pull / Legs (PPL) Split,2150
+TRISIS-DS-014,33,male,182,92,27.77,6,advanced,fat_loss,Push / Pull / Legs (PPL) Split,2700
+TRISIS-DS-015,20,male,169,63,22.06,3,beginner,general_fitness,Full Body Split,2200
+TRISIS-DS-016,36,female,155,48,19.98,4,intermediate,general_fitness,Upper / Lower Split,1600
+TRISIS-DS-017,27,male,173,72,24.06,5,intermediate,muscle_building,Push / Pull / Legs (PPL) Split,2550
+TRISIS-DS-018,25,male,175,69,22.53,4,intermediate,muscle_building,Upper / Lower Split,2500
+TRISIS-DS-019,29,female,164,65,24.17,3,beginner,fat_loss,Full Body Split,1750
+TRISIS-DS-020,34,male,181,85,25.95,6,advanced,muscle_building,Push / Pull / Legs (PPL) Split,2900
+TRISIS-DS-021,22,male,171,66,22.57,2,beginner,general_fitness,Full Body Split,2150
+TRISIS-DS-022,30,female,160,58,22.66,4,intermediate,fat_loss,Upper / Lower Split,1720
+TRISIS-DS-023,28,male,177,77,24.58,5,advanced,muscle_building,Push / Pull / Legs (PPL) Split,2680
+TRISIS-DS-024,24,female,163,52,19.57,3,beginner,muscle_building,Full Body Split,1850
+TRISIS-DS-025,32,male,179,80,24.97,4,intermediate,general_fitness,Upper / Lower Split,2480
+TRISIS-DS-026,26,male,174,71,23.45,6,advanced,muscle_building,Push / Pull / Legs (PPL) Split,2800
+TRISIS-DS-027,23,female,159,51,20.17,2,beginner,general_fitness,Full Body Split,1580
+TRISIS-DS-028,37,male,183,90,26.87,5,advanced,fat_loss,Push / Pull / Legs (PPL) Split,2650
+TRISIS-DS-029,25,male,172,67,22.65,4,intermediate,muscle_building,Upper / Lower Split,2420
+TRISIS-DS-030,31,female,166,63,22.86,3,intermediate,fat_loss,Full Body Split,1800

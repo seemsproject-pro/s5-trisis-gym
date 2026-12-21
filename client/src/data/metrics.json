@@ -1,0 +1,212 @@
+{
+  "generated_at": "2026-12-01T12:00:11.939814",
+  "dataset": {
+    "name": "Gym Members Exercise Dataset (Kaggle)",
+    "total_rows": 973,
+    "total_columns": 16,
+    "classes": [
+      "Full Body",
+      "Upper / Lower",
+      "Push / Pull / Legs"
+    ],
+    "class_distribution": {
+      "Full Body": 565,
+      "Upper / Lower": 306,
+      "Push / Pull / Legs": 102
+    },
+    "label_derivation": "Workout_Split diturunkan dari Workout_Frequency (2-3/4/5)"
+  },
+  "feature_selection": {
+    "primary_scenario": "Scenario A: Tidak ada kebocoran langsung dari kolom sumber label (Workout_Frequency, Experience_Level, dan 4 kolom hasil sesi dikeluarkan dari fitur)",
+    "features_included": [
+      "Age",
+      "Weight (kg)",
+      "Height (m)",
+      "BMI",
+      "Fat_Percentage",
+      "Water_Intake (liters)",
+      "Resting_BPM",
+      "Gender_Is_Male",
+      "Workout_Type_Cardio",
+      "Workout_Type_HIIT",
+      "Workout_Type_Strength",
+      "Workout_Type_Yoga"
+    ],
+    "features_excluded_session_outcomes": [
+      "Calories_Burned",
+      "Avg_BPM",
+      "Max_BPM",
+      "Session_Duration (hours)"
+    ],
+    "features_excluded_leakage": [
+      "Workout_Frequency (days/week)",
+      "Experience_Level (high deterministic correlation with frequency)"
+    ],
+    "note_fitness_goal": "Fitness Goal is NOT present in Kaggle dataset and is excluded from RF input.",
+    "note_proxy_label": "Label Workout_Split tetap merupakan proxy turunan dari Workout_Frequency (2-3 -> Full Body, 4 -> Upper/Lower, 5 -> Push/Pull/Legs), bukan ground truth klinis atau kurasi pelatih."
+  },
+  "model_configuration": {
+    "algorithm": "RandomForestClassifier (Scikit-Learn)",
+    "n_estimators": 100,
+    "max_depth": 6,
+    "min_samples_split": 5,
+    "min_samples_leaf": 2,
+    "class_weight": "balanced",
+    "random_state": 42
+  },
+  "validation": {
+    "method": "5-Fold Stratified Cross-Validation on 80% Train Set + 20% Holdout Stratified Test Set",
+    "train_samples": 778,
+    "test_samples": 195,
+    "cv_5fold": {
+      "accuracy_mean": 0.6388,
+      "accuracy_std": 0.0277,
+      "balanced_accuracy_mean": 0.6279,
+      "balanced_accuracy_std": 0.0288,
+      "f1_macro_mean": 0.5346,
+      "f1_macro_std": 0.0146,
+      "fold_scores_accuracy": [
+        0.6282,
+        0.641,
+        0.6859,
+        0.6,
+        0.6387
+      ],
+      "fold_scores_f1_macro": [
+        0.5199,
+        0.5503,
+        0.5542,
+        0.5239,
+        0.5247
+      ]
+    }
+  },
+  "test_set_evaluation": {
+    "accuracy": 0.6462,
+    "balanced_accuracy": 0.6582,
+    "precision_macro": 0.5194,
+    "recall_macro": 0.6582,
+    "f1_macro": 0.545,
+    "precision_weighted": 0.5753,
+    "recall_weighted": 0.6462,
+    "f1_weighted": 0.5831,
+    "majority_class_baseline": {
+      "majority_class": "Full Body",
+      "accuracy": 0.5795,
+      "f1_macro": 0.2446,
+      "accuracy_gain_vs_baseline": 0.0667,
+      "f1_macro_gain_vs_baseline": 0.3004
+    },
+    "per_class": {
+      "Full Body": {
+        "precision": 0.7333,
+        "recall": 0.8761,
+        "f1_score": 0.7984,
+        "support": 113
+      },
+      "Upper / Lower": {
+        "precision": 0.3,
+        "recall": 0.0984,
+        "f1_score": 0.1481,
+        "support": 61
+      },
+      "Push / Pull / Legs": {
+        "precision": 0.525,
+        "recall": 1.0,
+        "f1_score": 0.6885,
+        "support": 21
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Full Body",
+        "Upper / Lower",
+        "Push / Pull / Legs"
+      ],
+      "matrix": [
+        [
+          99,
+          14,
+          0
+        ],
+        [
+          36,
+          6,
+          19
+        ],
+        [
+          0,
+          0,
+          21
+        ]
+      ]
+    }
+  },
+  "feature_importances": [
+    {
+      "feature": "Fat_Percentage",
+      "importance": 0.4395
+    },
+    {
+      "feature": "Water_Intake (liters)",
+      "importance": 0.1751
+    },
+    {
+      "feature": "Weight (kg)",
+      "importance": 0.1214
+    },
+    {
+      "feature": "BMI",
+      "importance": 0.0784
+    },
+    {
+      "feature": "Height (m)",
+      "importance": 0.0539
+    },
+    {
+      "feature": "Age",
+      "importance": 0.0497
+    },
+    {
+      "feature": "Resting_BPM",
+      "importance": 0.0439
+    },
+    {
+      "feature": "Gender_Is_Male",
+      "importance": 0.0147
+    },
+    {
+      "feature": "Workout_Type_Strength",
+      "importance": 0.0066
+    },
+    {
+      "feature": "Workout_Type_HIIT",
+      "importance": 0.0061
+    },
+    {
+      "feature": "Workout_Type_Cardio",
+      "importance": 0.0055
+    },
+    {
+      "feature": "Workout_Type_Yoga",
+      "importance": 0.0052
+    }
+  ],
+  "leakage_demonstration_comparison": {
+    "scenario_A_honest_features": {
+      "accuracy": 0.6462,
+      "f1_macro": 0.545,
+      "description": "Model jujur: hanya fitur profil saat mendaftar, tanpa frekuensi & experience level"
+    },
+    "scenario_B_with_experience_level": {
+      "accuracy": 0.7282,
+      "f1_macro": 0.7069,
+      "description": "Ditambah Experience_Level (terdapat korelasi kuat 0.84 dengan target split)"
+    },
+    "scenario_C_naive_with_workout_frequency": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "description": "Target leakage fatal: Workout_Frequency (kolom penentu label) ikut jadi fitur"
+    }
+  }
+}

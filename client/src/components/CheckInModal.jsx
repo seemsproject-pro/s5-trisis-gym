@@ -1,23 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  MapPin, 
-  CheckCircle, 
-  AlertTriangle, 
-  Loader2, 
-  ArrowRight, 
-  QrCode, 
-  Scan, 
-  Sparkles, 
-  RefreshCw, 
-  ShieldCheck, 
+import {
+  X,
+  CheckCircle,
+  AlertTriangle,
+  Loader2,
+  ArrowRight,
+  QrCode,
+  Scan,
+  RefreshCw,
   Camera,
   Smartphone,
-  CheckCircle2,
-  Zap,
-  Lock
+  Zap
 } from 'lucide-react';
-import StatusBadge from './StatusBadge';
+import { apiService } from '../services/apiService';
 
 // Helper audio synth beep untuk simulasi barcode scanner kasir
 function playBeepSound() {
@@ -59,29 +54,50 @@ export default function CheckInModal({
   const [errorMessage, setErrorMessage] = useState('');
   const [notes, setNotes] = useState('');
   const [countdown, setCountdown] = useState(60);
-  const [qrToken, setQrToken] = useState('TRISIS-PASS-SECURE-8921');
-  const [isScanningActive, setIsScanningActive] = useState(false);
+  const [qrToken, setQrToken] = useState('');
+  const [boothTokenInput, setBoothTokenInput] = useState('');
+  const [tokenLoading, setTokenLoading] = useState(false);
 
-  // Security live countdown refresh token (anti-screenshot sharing)
   useEffect(() => {
     if (!isOpen) return;
+    let active = true;
+
+    const fetchInitial = async () => {
+      try {
+        const res = await apiService.fetchCheckInToken();
+        if (!active) return;
+        if (res?.token) {
+          setQrToken(res.token);
+          setCountdown(Number(res.expiresInSeconds) || 60);
+        }
+      } catch {
+        if (active) setQrToken('');
+      } finally {
+        if (active) setTokenLoading(false);
+      }
+    };
+
+    fetchInitial();
     const interval = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
-          setQrToken(`TRISIS-PASS-${Math.floor(1000 + Math.random() * 9000)}`);
+          fetchInitial();
           return 60;
         }
         return prev - 1;
       });
     }, 1000);
-    return () => clearInterval(interval);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleScanConfirm = async (customNotes) => {
     if (!isPaid) {
-      setErrorMessage('Akses Ditolak: Akun Anda belum memiliki paket membership aktif atau belum membayar. Silakan pilih dan selesaikan pembayaran paket via QRIS Midtrans terlebih dahulu.');
+      setErrorMessage('Akses Ditolak: Akun Anda belum memiliki paket membership aktif atau belum membayar. Silakan pilih paket terlebih dahulu.');
       return;
     }
 
@@ -90,15 +106,25 @@ export default function CheckInModal({
     playBeepSound();
 
     try {
-      // Delay simulasi scanner optik kasir membaca barcode
-      await new Promise((r) => setTimeout(r, 600));
-      const result = await onCheckInSuccess(customNotes || notes || 'Presensi Scan QR Kasir');
+      let activeToken = scanMode === 'SCAN_CAMERA' && boothTokenInput.trim()
+        ? boothTokenInput.trim()
+        : qrToken;
+
+      if (!activeToken) {
+        const fresh = await apiService.fetchCheckInToken();
+        activeToken = fresh?.token || '';
+        if (activeToken) {
+          setQrToken(activeToken);
+          setCountdown(Number(fresh.expiresInSeconds) || 60);
+        }
+      }
+
+      const result = await onCheckInSuccess(customNotes || notes || 'Presensi Scan QR Kasir', activeToken);
       setSuccessData(result.checkIn);
     } catch (err) {
-      setErrorMessage(err.message || 'Gagal memproses simulasi scan presensi.');
+      setErrorMessage(err.message || 'Gagal memproses presensi. Pastikan token dinamis masih berlaku.');
     } finally {
       setLoading(false);
-      setIsScanningActive(false);
     }
   };
 
@@ -106,7 +132,7 @@ export default function CheckInModal({
     setSuccessData(null);
     setErrorMessage('');
     setNotes('');
-    setIsScanningActive(false);
+    setBoothTokenInput('');
     onClose();
   };
 
@@ -120,11 +146,11 @@ export default function CheckInModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-sm bg-[#111319] border border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-sm card-luxury rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-scale-in">
         {/* Top Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08] bg-zinc-900/40 shrink-0">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-zinc-800 border border-white/[0.08] text-amber-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-amber-400/10 border border-amber-400/20 text-amber-400 flex items-center justify-center">
               <QrCode className="w-4 h-4 text-amber-400" />
             </div>
             <div>
@@ -332,15 +358,20 @@ export default function CheckInModal({
                       </svg>
                     </div>
 
-                    {/* Member Barcode String & Dynamic Countdown */}
-                    <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-500 font-mono">
-                      <span className="font-bold text-neutral-900 tracking-wider">
-                        {user?.memberId || 'TRISIS-2026-089'}
-                      </span>
-                      <span className="flex items-center gap-1 text-[10px] text-amber-600 font-sans font-bold">
-                        <RefreshCw className="w-3 h-3 animate-spin" />
-                        {countdown}d
-                      </span>
+                    {/* Member Barcode String & Dynamic HMAC 60s Token */}
+                    <div className="pt-2 border-t border-zinc-100 space-y-1 text-[11px] text-zinc-500 font-mono">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-neutral-900 tracking-wider">
+                          {user?.memberId || 'TRISIS-2026-089'}
+                        </span>
+                        <span className="flex items-center gap-1 text-[10px] text-amber-600 font-sans font-bold">
+                          <RefreshCw className={`w-3 h-3 ${tokenLoading ? 'animate-spin' : ''}`} />
+                          {countdown}d (HMAC 60s)
+                        </span>
+                      </div>
+                      <div className="text-[10px] bg-zinc-100 text-neutral-800 rounded px-2 py-1 truncate font-bold">
+                        {qrToken || 'Memuat token HMAC server...'}
+                      </div>
                     </div>
                   </div>
 
@@ -348,10 +379,10 @@ export default function CheckInModal({
                   <div className="p-3 rounded-xl bg-zinc-900/60 border border-white/[0.06] text-xs text-zinc-300 space-y-1">
                     <span className="font-semibold text-white flex items-center gap-1.5">
                       <Scan className="w-3.5 h-3.5 text-amber-400" />
-                      Cara Check-In di Kasir:
+                      Simulasi Presensi — Token Dinamis Server (60 Detik):
                     </span>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Tunjukkan layar QR ini ke petugas kasir/resepsionis Trisis Gym untuk dipindai menggunakan pemindai barcode turnstile.
+                      Token di atas ditandatangani HMAC-SHA256 oleh server dan berganti setiap 60 detik. Identitas member diambil dari sesi JWT dan dibatasi 1x per hari.
                     </p>
                   </div>
                 </div>
@@ -380,9 +411,18 @@ export default function CheckInModal({
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-zinc-400 text-center">
-                    Pemindai optik membaca kode QR meja resepsionis gym secara otomatis.
-                  </p>
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-semibold text-zinc-300">
+                      Token Meja Kasir (Opsional — dari Layar Admin / Kasir)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="TRISIS-DYN-... (kosongkan untuk pakai token sesi Anda)"
+                      value={boothTokenInput}
+                      onChange={(e) => setBoothTokenInput(e.target.value)}
+                      className="w-full px-3.5 py-2 text-xs font-mono bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
+                    />
+                  </div>
                 </div>
               )}
 
@@ -433,7 +473,7 @@ export default function CheckInModal({
                         });
                       }
                     }}
-                    className="w-full min-h-[44px] rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-amber-950/20"
+                    className="w-full min-h-[44px] rounded-xl btn-gold-luxury text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <Zap className="w-4 h-4 text-neutral-950" />
                     <span>Aktifkan Paket via QRIS Midtrans</span>
@@ -442,7 +482,7 @@ export default function CheckInModal({
                   <button
                     onClick={() => handleScanConfirm(notes)}
                     disabled={loading}
-                    className="w-full min-h-[44px] rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] disabled:opacity-50 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="w-full min-h-[44px] rounded-xl btn-gold-luxury disabled:opacity-50 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     {loading ? (
                       <>

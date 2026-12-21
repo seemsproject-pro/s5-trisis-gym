@@ -1,55 +1,69 @@
 import React, { useState } from 'react';
-import { 
-  MapPin, 
-  Clock, 
-  ArrowRight, 
-  Check, 
-  Zap, 
-  ChevronRight, 
-  Phone, 
-  Sparkles,
+import {
+  MapPin,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Phone,
   X,
-  UserCheck,
   ChevronDown,
-  ChevronUp,
-  Activity,
-  Flame,
-  Award,
-  Users,
   Layers,
-  HelpCircle,
-  ShieldCheck,
   CheckCircle2,
   LogOut,
   User,
   Star,
   ExternalLink
 } from 'lucide-react';
-import StatusBadge from '../../components/StatusBadge';
 import RegisterMemberModal from '../../components/RegisterMemberModal';
+import { ScrollReveal, Tilt3DCard, AnimatedCounter } from '../../components/Motion';
 
 export default function GymLandingView({ 
   onOpenLogin, 
   onRegisterComplete,
+  onGoogleSuccess,
   auth, 
+  gymSettings = {},
   onLogout, 
   onGoToDashboard 
 }) {
-  // Modal Registration State
-  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
-  const [registerPlanId, setRegisterPlanId] = useState('bulanan');
+  // Variabel dinamis yang diatur dari Panel Admin
+  const isOpen = gymSettings?.isOpen !== false;
+  const openingHours = gymSettings?.openingHours || '07.30 – 21.30 WIB';
+  const currentOccupancy = Number(gymSettings?.currentOccupancy ?? 38);
+  const maxCapacity = Number(gymSettings?.maxCapacity ?? 75);
+  const trainerOnDuty = gymSettings?.trainerOnDuty || 'Coach Randy & Coach Maya';
+  const announcementActive = Boolean(gymSettings?.announcementActive);
+  const announcementText = gymSettings?.announcementText || '';
+  const clubTagline = gymSettings?.clubTagline || 'Trisis Fitness Club • Caringin, Bogor';
+  const heroTitle = gymSettings?.heroTitle || 'Bangun Fisik Impian di Ruang Latihan Modern.';
+  const heroSubtitle = gymSettings?.heroSubtitle || 'Dilengkapi lebih dari 50 unit alat beban & mesin terawat, kartu member digital ber-QR, serta rekomendasi program latihan berbasis profil tubuh Anda.';
+  const equipmentCount = Number(gymSettings?.equipmentCount ?? 50);
+  const googleRating = Number(gymSettings?.googleRating ?? 4.9);
+  const googleReviewCount = Number(gymSettings?.googleReviewCount ?? 57);
+  const whatsappNumber = gymSettings?.whatsappNumber || '0821-3013-3208';
+  const instagramHandle = gymSettings?.instagramHandle || '@trisis_gym';
+  const addressText = gymSettings?.addressText || 'Jl. Kp. Curug Dengdeng, Caringin, Kec. Caringin, Kabupaten Bogor, Jawa Barat 16740';
+  const pricePerVisit = Number(gymSettings?.pricePerVisit ?? 25000);
+  const priceMonthly = Number(gymSettings?.priceMonthly ?? 100000);
+  const priceAnnual = Number(gymSettings?.priceAnnual ?? 1200000);
 
-  const openRegister = (planId = 'bulanan') => {
-    setRegisterPlanId(planId);
+  // Modal Buat Akun Member (user wajib buat akun dulu sebelum pilih paket & bayar di dalam Dashboard)
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+
+  const openRegister = (planObj = null) => {
+    if (auth?.isAuthenticated) {
+      const resolvedPlan = planObj && typeof planObj === 'object' ? planObj : null;
+      onGoToDashboard?.(resolvedPlan);
+      return;
+    }
     setIsRegisterModalOpen(true);
   };
 
   // Interactive Crowd Meter Tab: 'pagi' | 'siang' | 'sore' | 'malam'
-  const [crowdTime, setCrowdTime] = useState('sore');
+  const [crowdTime, setCrowdTime] = useState(gymSettings?.currentCrowdStatus || 'sore');
 
   // Interactive Pricing Calculator State
   const [workoutDaysPerWeek, setWorkoutDaysPerWeek] = useState(4);
-  const [selectedPlanCategory, setSelectedPlanCategory] = useState('all'); // 'all' | 'monthly' | 'daily'
   const [showComparisonModal, setShowComparisonModal] = useState(false);
 
   // Facility filter: 'all' | 'strength' | 'cardio' | 'functional' | 'amenity'
@@ -59,22 +73,22 @@ export default function GymLandingView({
   // FAQ Accordion State (open question id)
   const [openFaq, setOpenFaq] = useState(0);
 
-  // 3 Pilihan Paket Resmi Trisis Gym (Strict Sesuai Arahan Owner)
+  // 3 Pilihan Paket Resmi Trisis Gym (Dinamis dari Pengaturan Admin)
   const plans = [
     {
       id: 'per_visit',
       category: 'daily',
-      name: 'Per-Visit (Harian Flex)',
-      price: 'Rp 25.000',
-      numericPrice: 25000,
+      name: gymSettings?.planPerVisitName || 'Per-Visit (Harian Flex)',
+      price: `Rp ${pricePerVisit.toLocaleString('id-ID')}`,
+      numericPrice: pricePerVisit,
       period: '/ kunjungan',
       badge: 'Fleksibel',
       badgeColor: 'bg-zinc-800 text-zinc-300 border-zinc-700',
-      desc: 'Bayar sekali untuk latihan fleksibel hari ini tanpa komitmen bulanan.',
+      desc: gymSettings?.planPerVisitDesc || 'Bayar sekali untuk latihan fleksibel hari ini tanpa komitmen bulanan.',
       features: [
         'Akses penuh semua alat beban & kardio',
         'Locker harian gratis & shower bersih',
-        'Berlaku satu hari penuh (06:00 - 22:00 WIB)',
+        `Berlaku satu hari penuh (${openingHours})`,
         'Tanpa biaya pendaftaran awal'
       ],
       popular: false
@@ -82,13 +96,13 @@ export default function GymLandingView({
     {
       id: 'bulanan',
       category: 'monthly',
-      name: 'Paket Bulanan (Monthly Pass)',
-      price: 'Rp 100.000',
-      numericPrice: 100000,
+      name: gymSettings?.planMonthlyName || 'Paket Bulanan (Monthly Pass)',
+      price: `Rp ${priceMonthly.toLocaleString('id-ID')}`,
+      numericPrice: priceMonthly,
       period: '/ bulan',
       badge: 'Paling Diminati',
       badgeColor: 'bg-amber-400/10 text-amber-400 border-amber-400/30',
-      desc: 'Pilihan paling favorit untuk konsistensi pembentukan otot dan kebugaran.',
+      desc: gymSettings?.planMonthlyDesc || 'Pilihan paling favorit untuk konsistensi pembentukan otot dan kebugaran.',
       features: [
         'Akses tak terbatas 30 hari penuh',
         'Kartu member digital & QR Code resmi',
@@ -101,13 +115,13 @@ export default function GymLandingView({
     {
       id: 'tahunan',
       category: 'monthly',
-      name: 'Paket Tahunan (Annual Pass)',
-      price: 'Rp 1.200.000',
-      numericPrice: 1200000,
+      name: gymSettings?.planAnnualName || 'Paket Tahunan (Annual Pass)',
+      price: `Rp ${priceAnnual.toLocaleString('id-ID')}`,
+      numericPrice: priceAnnual,
       period: '/ tahun',
       badge: 'Nilai Terbaik VIP',
       badgeColor: 'bg-amber-400/10 text-amber-300 border-amber-400/30',
-      desc: 'Komitmen transformasi 1 tahun dengan harga paling hemat & benefit VIP.',
+      desc: gymSettings?.planAnnualDesc || 'Komitmen transformasi 1 tahun dengan harga paling hemat & benefit VIP.',
       features: [
         'Akses 365 hari penuh tanpa batas',
         'Free Exclusive Shaker & Merchandise Trisis Gym',
@@ -119,32 +133,32 @@ export default function GymLandingView({
     }
   ];
 
-  // Facilities with Authentic Trisis Gym Photos & Equipment
+  // Facilities with Authentic Trisis Gym Photos & Equipment (Dapat diatur Admin)
   const facilities = [
     {
       id: 'strength',
       category: 'strength',
-      title: 'Free Weights & Dumbbell Zone',
+      title: gymSettings?.facility1Title || 'Free Weights & Dumbbell Zone',
       tag: 'Dumbbell & Benches',
-      desc: 'Area angkat beban lengkap dengan rak dumbbell bertingkat, adjustable incline benches, sepeda statis DHZ Fitness, dan logo 3D Trisis Gym yang ikonik.',
+      desc: gymSettings?.facility1Desc || 'Area angkat beban lengkap dengan rak dumbbell bertingkat, adjustable incline benches, sepeda statis DHZ Fitness, dan logo 3D Trisis Gym yang ikonik.',
       image: '/images/facilities/trisis_080449.jpg',
       highlights: ['Rak Dumbbell Lengkap & Rapi', 'Adjustable Incline Benches', 'Sepeda Statis DHZ Fitness', 'Mirror Wall & 3D Logo Sign']
     },
     {
       id: 'power',
       category: 'power',
-      title: 'Olympic Bench & Power Area',
+      title: gymSettings?.facility2Title || 'Olympic Bench & Power Area',
       tag: 'Mural & Bench Press',
-      desc: 'Stasiun bench press kokoh dengan Olympic barbell, bumper plate berstandar, dan mural bodybuilder berenergi tinggi dengan pencahayaan neon ambient.',
+      desc: gymSettings?.facility2Desc || 'Stasiun bench press kokoh dengan Olympic barbell, bumper plate berstandar, dan mural bodybuilder berenergi tinggi dengan pencahayaan neon ambient.',
       image: '/images/facilities/trisis_mural.jpg',
       highlights: ['Olympic Flat & Incline Bench', 'Olympic Barbell & Bumper Plates', 'Mural Bodybuilder Ikonik', 'Pencahayaan LED Ambient Biru-Ungu']
     },
     {
       id: 'machine',
       category: 'machine',
-      title: 'BRTW Machine & Cable Zone',
+      title: gymSettings?.facility3Title || 'BRTW Machine & Cable Zone',
       tag: 'Mesin Beban & Kabel',
-      desc: 'Rangkaian alat isolasi pin-loaded merk BRTW terawat, stasiun cable crossover, dan cermin dinding luas untuk koreksi postur repetisi secara presisi.',
+      desc: gymSettings?.facility3Desc || 'Rangkaian alat isolasi pin-loaded merk BRTW terawat, stasiun cable crossover, dan cermin dinding luas untuk koreksi postur repetisi secara presisi.',
       image: '/images/facilities/trisis_machine.jpg',
       highlights: ['Selectorized Machine BRTW', 'Cable Station & Lat Pulldown', 'Cermin Luas Koreksi Form', 'Lantai Karet Rubber Gym']
     },
@@ -159,39 +173,39 @@ export default function GymLandingView({
     }
   ];
 
-  // Crowd Time Slots Info (Jam Buka Resmi: 07.30 - 21.30 WIB)
+  // Crowd Time Slots Info (Dinamis dari Pengaturan Admin)
   const crowdSlots = {
     pagi: {
-      time: '07.30 - 10.30 WIB',
-      percent: 30,
-      label: 'Sangat Tenang',
+      time: gymSettings?.crowdPagiTime || '07.30 - 11.00 WIB',
+      percent: Number(gymSettings?.crowdPagiPercent ?? 25),
+      label: gymSettings?.crowdPagiLabel || 'Lengang & Fokus',
       color: 'text-emerald-400 bg-emerald-950/50 border-emerald-800/40',
       barColor: 'bg-emerald-500',
-      note: 'Waktu terbaik untuk latihan fokus tanpa antre alat sama sekali. Udara pagi segar dan tenang.'
+      note: gymSettings?.crowdPagiNote || 'Waktu terbaik untuk latihan fokus tanpa antre alat sama sekali. Udara pagi segar dan tenang.'
     },
     siang: {
-      time: '11.00 - 15.00 WIB',
-      percent: 45,
-      label: 'Cukup Lengang',
+      time: gymSettings?.crowdSiangTime || '11.00 - 15.30 WIB',
+      percent: Number(gymSettings?.crowdSiangPercent ?? 45),
+      label: gymSettings?.crowdSiangLabel || 'Cukup Lengang',
       color: 'text-blue-400 bg-blue-950/50 border-blue-800/40',
       barColor: 'bg-blue-500',
-      note: 'Ideal untuk mahasiswa atau pekerja dengan jam istirahat fleksibel. Ruang latihan sangat leluasa.'
+      note: gymSettings?.crowdSiangNote || 'Ideal untuk mahasiswa atau pekerja dengan jam istirahat fleksibel. Ruang latihan sangat leluasa.'
     },
     sore: {
-      time: '16.00 - 19.30 WIB',
-      percent: 75,
-      label: 'Ramai & Berenergi',
+      time: gymSettings?.crowdSoreTime || '16.00 - 19.30 WIB',
+      percent: Number(gymSettings?.crowdSorePercent ?? 75),
+      label: gymSettings?.crowdSoreLabel || 'Ramai & Berenergi',
       color: 'text-amber-400 bg-amber-950/50 border-amber-800/40',
       barColor: 'bg-amber-500',
-      note: 'Jam puncak sepulang kuliah dan kerja. Suasana sangat bersemangat dan saling memotivasi.'
+      note: gymSettings?.crowdSoreNote || 'Jam puncak sepulang kuliah dan kerja. Suasana sangat bersemangat dan saling memotivasi.'
     },
     malam: {
-      time: '19.30 - 21.30 WIB',
-      percent: 40,
-      label: 'Kondusif & Rileks',
+      time: gymSettings?.crowdMalamTime || '19.30 - 21.30 WIB',
+      percent: Number(gymSettings?.crowdMalamPercent ?? 40),
+      label: gymSettings?.crowdMalamLabel || 'Kondusif & Rileks',
       color: 'text-sky-300 bg-sky-950/50 border-sky-800/40',
       barColor: 'bg-sky-500',
-      note: 'Suasana mulai tenang kembali, cocok untuk sesi latihan malam santai sebelum tutup pukul 21.30 WIB.'
+      note: gymSettings?.crowdMalamNote || 'Suasana mulai tenang kembali, cocok untuk sesi latihan malam santai sebelum tutup pukul 21.30 WIB.'
     }
   };
 
@@ -199,11 +213,11 @@ export default function GymLandingView({
   const faqs = [
     {
       q: 'Apakah pemula yang belum pernah gym akan dibimbing?',
-      a: 'Pasti! Tim trainer kami siap menyambut, mengenalkan fungsi setiap alat, dan memberikan arahan bentuk gerakan (form) yang aman di sesi awal agar kamu tidak canggung atau cedera.'
+      a: `Pasti! Tim trainer kami (${trainerOnDuty}) siap menyambut, mengenalkan fungsi setiap alat, dan memberikan arahan bentuk gerakan (form) yang aman di sesi awal agar kamu tidak canggung atau cedera.`
     },
     {
       q: 'Berapa biaya membership di Trisis Gym?',
-      a: 'Trisis Gym menyediakan 3 pilihan transparan tanpa biaya pendaftaran tersembunyi: Per-Visit Harian (Rp 25.000 / kunjungan), Paket Bulanan (Rp 100.000 / bulan), dan Paket Tahunan (Rp 1.200.000 / tahun).'
+      a: `Trisis Gym menyediakan 3 pilihan transparan tanpa biaya pendaftaran tersembunyi: Per-Visit Harian (Rp ${pricePerVisit.toLocaleString('id-ID')} / kunjungan), Paket Bulanan (Rp ${priceMonthly.toLocaleString('id-ID')} / bulan), dan Paket Tahunan (Rp ${priceAnnual.toLocaleString('id-ID')} / tahun).`
     },
     {
       q: 'Bagaimana cara kerja kartu member digital dan presensi?',
@@ -211,7 +225,7 @@ export default function GymLandingView({
     },
     {
       q: 'Apakah bisa latihan harian tanpa komitmen langganan bulanan?',
-      a: 'Bisa banget! Kami menyediakan paket Per-Visit seharga Rp 25.000 per kunjungan dengan akses penuh ke semua alat beban, kardio, dan locker gratis.'
+      a: `Bisa banget! Kami menyediakan paket Per-Visit seharga Rp ${pricePerVisit.toLocaleString('id-ID')} per kunjungan dengan akses penuh ke semua alat beban, kardio, dan locker gratis.`
     },
     {
       q: 'Fasilitas apa saja yang sudah termasuk gratis?',
@@ -219,82 +233,70 @@ export default function GymLandingView({
     }
   ];
 
-  // Filtered packages
-  const filteredPlans = plans.filter((p) => {
-    if (selectedPlanCategory === 'all') return true;
-    return p.category === selectedPlanCategory;
-  });
-
   // Filtered facilities
   const filteredFacilities = facilities.filter((f) => {
     if (facilityFilter === 'all') return true;
     return f.category === facilityFilter;
   });
 
-  // Calculation for Interactive Savings Slider
+  // Calculation for Interactive Savings Slider (Menggunakan harga dinamis dari Admin)
   const monthlySessions = workoutDaysPerWeek * 4;
-  const costIfPerVisit = monthlySessions * 25000;
-  const monthlySavings = costIfPerVisit - 100000;
-  const annualSavings = (costIfPerVisit * 12) - 1200000;
-  const costPerSessionMonthly = Math.round(100000 / monthlySessions);
-  const costPerSessionAnnual = Math.round(1200000 / (monthlySessions * 12));
+  const costIfPerVisit = monthlySessions * pricePerVisit;
+  const monthlySavings = costIfPerVisit - priceMonthly;
+  const costPerSessionMonthly = Math.round(priceMonthly / monthlySessions);
 
   return (
     <div className="min-h-screen bg-[#090A0E] text-zinc-100 font-sans selection:bg-amber-400 selection:text-neutral-950">
 
       {/* ============================================================== */}
-      {/* 1. TOP NAVBAR — FLUID, MODERN & ELEGANT */}
+      {/* 1. FLOATING GLASS DOCK NAVBAR — MODERN 2026 ARCHITECTURAL NAV */}
       {/* ============================================================== */}
-      <header className="sticky top-0 z-40 bg-[#090A0E]/80 backdrop-blur-xl border-b border-white/[0.06] px-4 md:px-8 py-3 transition-all duration-300">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          {/* Brand Logo (Unboxed, Natural Floating PNG) */}
-          <a href="#hero" className="flex items-center gap-3 group cursor-pointer select-none">
-            <img 
-              src="/logo.png" 
-              alt="Trisis Gym Logo" 
-              className="h-10 sm:h-11 w-auto object-contain drop-shadow-[0_2px_10px_rgba(245,158,11,0.25)] transition-transform duration-200 group-hover:scale-105" 
+      <header className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.25rem)] max-w-6xl rounded-full bg-neutral-950/80 backdrop-blur-2xl border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.8)] px-3.5 sm:px-6 py-2 sm:py-2.5 transition-all duration-300">
+        <div className="flex items-center justify-between gap-2">
+          {/* Brand Logo */}
+          <a href="#hero" className="flex items-center gap-2 sm:gap-2.5 group cursor-pointer select-none pl-0.5 shrink-0">
+            <img
+              src="/logo.png"
+              alt="Trisis Gym Logo"
+              className="h-8 sm:h-10 w-auto object-contain shrink-0 drop-shadow-[0_2px_10px_rgba(245,158,11,0.3)] transition-transform duration-300 group-hover:scale-105"
             />
             <div className="flex flex-col">
-              <span className="font-extrabold text-base sm:text-lg tracking-tight text-white leading-tight group-hover:text-amber-300 transition-colors">
-                TRISIS<span className="text-amber-400 font-extrabold">GYM</span>
+              <span className="font-black text-[13px] sm:text-base tracking-tight text-white leading-tight group-hover:text-amber-300 transition-colors whitespace-nowrap">
+                TRISIS<span className="text-amber-400">GYM</span>
               </span>
-              <p className="text-[10px] text-zinc-400 font-medium tracking-wide leading-none mt-0.5">Fitness Club • Est. Bogor</p>
+              <span className="text-[8px] sm:text-[9px] text-zinc-400 font-semibold tracking-wider uppercase leading-none mt-0.5 whitespace-nowrap">
+                Bogor Club
+              </span>
             </div>
           </a>
 
-          {/* Desktop Nav Links (Sleek Floating Pill Navigation) */}
-          <nav className="hidden md:flex items-center gap-1 bg-zinc-900/80 border border-white/[0.08] rounded-full px-3 py-1 text-xs font-medium text-zinc-300 backdrop-blur-md">
-            <a href="#hero" className="px-3.5 py-1.5 rounded-full hover:text-white hover:bg-white/[0.06] transition-all duration-200">Beranda</a>
-            <a href="#kepadatan" className="px-3.5 py-1.5 rounded-full hover:text-white hover:bg-white/[0.06] transition-all duration-200">Live Crowd</a>
-            <a href="#fasilitas" className="px-3.5 py-1.5 rounded-full hover:text-white hover:bg-white/[0.06] transition-all duration-200">Fasilitas</a>
-            <a href="#kalkulator" className="px-3.5 py-1.5 rounded-full hover:text-white hover:bg-white/[0.06] transition-all duration-200">Kalkulator</a>
-            <a href="#paket" className="px-3.5 py-1.5 rounded-full hover:text-white hover:bg-white/[0.06] transition-all duration-200">Pilihan Paket</a>
-            <a href="#faq" className="px-3.5 py-1.5 rounded-full hover:text-white hover:bg-white/[0.06] transition-all duration-200">FAQ</a>
+          {/* Desktop Nav Links Inside Glass Pill */}
+          <nav className="hidden md:flex items-center gap-1 bg-white/[0.04] border border-white/[0.08] rounded-full p-1 text-xs font-semibold text-zinc-300">
+            <a href="#hero" className="px-4 py-1.5 rounded-full hover:text-white hover:bg-white/10 transition-all">Beranda</a>
+            <a href="#simulasi" className="px-4 py-1.5 rounded-full hover:text-white hover:bg-white/10 transition-all">Jam & Kalkulator</a>
+            <a href="#paket" className="px-4 py-1.5 rounded-full hover:text-white hover:bg-white/10 transition-all">Paket Member</a>
+            <a href="#fasilitas" className="px-4 py-1.5 rounded-full hover:text-white hover:bg-white/10 transition-all">Fasilitas</a>
+            <a href="#lokasi" className="px-4 py-1.5 rounded-full hover:text-white hover:bg-white/10 transition-all">Lokasi & FAQ</a>
           </nav>
 
-          {/* Action Buttons: Login / Dashboard / Logout (Pill Style) */}
-          <div className="flex items-center gap-2.5">
+          {/* Action Buttons — Single Line on Mobile & Desktop */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {auth?.isAuthenticated ? (
               <>
-                <div className="hidden lg:flex items-center gap-2 text-xs bg-white/[0.04] border border-white/[0.08] px-3.5 py-1.5 rounded-full">
-                  <User className="w-3.5 h-3.5 text-zinc-300" />
-                  <span className="font-bold text-white">{auth.user?.name?.split(' ')[0]}</span>
-                  <span className="text-[10px] text-amber-400 font-bold uppercase">({auth.user?.role || 'Member'})</span>
-                </div>
-
                 <button
                   onClick={onGoToDashboard}
-                  className="text-xs font-bold px-4 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-neutral-950 transition-all cursor-pointer flex items-center gap-1.5 shadow-md shadow-amber-400/20 active:scale-95"
+                  className="text-[11px] sm:text-xs font-bold px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full btn-gold-luxury cursor-pointer flex items-center gap-1 whitespace-nowrap"
                 >
-                  <span>Buka Dashboard</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <span>Dashboard</span>
+                  <span className="hidden sm:inline">({auth.user?.name?.split(' ')[0]})</span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
 
                 {onLogout && (
                   <button
                     onClick={onLogout}
                     title="Keluar dari Akun"
-                    className="text-xs font-bold px-3.5 py-2 rounded-full bg-zinc-800/80 hover:bg-zinc-700 text-rose-400 border border-zinc-700/60 transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
+                    className="text-xs font-semibold p-2 sm:px-3.5 sm:py-2 rounded-full bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 border border-white/10 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
                   >
                     <LogOut className="w-3.5 h-3.5 text-rose-400" />
                     <span className="hidden sm:inline">Keluar</span>
@@ -305,18 +307,19 @@ export default function GymLandingView({
               <>
                 <button
                   onClick={onOpenLogin}
-                  className="text-xs font-medium px-4 py-2 rounded-full text-zinc-200 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-all duration-200 cursor-pointer flex items-center gap-1.5 active:scale-95"
+                  className="text-[11px] sm:text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-zinc-200 hover:text-white bg-white/[0.07] hover:bg-white/12 border border-white/12 transition-all cursor-pointer whitespace-nowrap"
                 >
-                  <User className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Login Member</span>
+                  <span className="sm:hidden">Masuk</span>
+                  <span className="hidden sm:inline">Masuk Portal</span>
                 </button>
 
                 <button
                   onClick={() => openRegister('bulanan')}
-                  className="text-xs font-bold px-5 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-neutral-950 transition-all duration-200 cursor-pointer flex items-center gap-1.5 shadow-md shadow-amber-400/20 hover:shadow-amber-400/35 hover:-translate-y-0.5 active:translate-y-0"
+                  className="text-[11px] sm:text-xs font-bold px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full btn-gold-luxury cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
                 >
-                  <Zap className="w-3.5 h-3.5 fill-neutral-950 text-neutral-950" />
-                  <span>Daftar Member</span>
+                  <span className="sm:hidden">Daftar</span>
+                  <span className="hidden sm:inline">Daftar Member</span>
+                  <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                 </button>
               </>
             )}
@@ -325,182 +328,217 @@ export default function GymLandingView({
       </header>
 
       {/* ============================================================== */}
-      {/* 2. HERO SECTION — CLEAN, MINIMALIST & ELEGAN */}
+      {/* 2. HERO SECTION — FULL-BLEED CINEMATIC PHOTO BEHIND TEXT */}
       {/* ============================================================== */}
-      <section id="hero" className="relative overflow-hidden pt-14 pb-20 md:pt-24 md:pb-30 px-4 md:px-8 border-b border-white/[0.08] bg-[#090A0E] flex items-center justify-center min-h-[580px]">
-        {/* Real Gym Community Background Banner — Bright, Clear & Vibrant */}
-        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none select-none">
+      <section id="hero" className="relative overflow-hidden min-h-[88vh] sm:min-h-[92vh] flex items-center justify-center pt-22 pb-12 sm:pt-32 sm:pb-22 px-4 md:px-8 border-b border-white/[0.08]">
+        {/* Full-Screen Gym Community Photo Behind Text */}
+        <div className="absolute inset-0 z-0 pointer-events-none select-none overflow-hidden">
           <img
             src="/gym-hero-banner.jpg"
             alt="Suasana Komunitas Trisis Gym Bogor"
-            className="w-full h-full object-cover object-[center_32%] filter brightness-[0.70] contrast-[1.08] saturate-[1.05] scale-105"
+            className="w-full h-full object-cover object-[center_26%] brightness-[0.62] contrast-[1.08] saturate-[1.06] scale-[1.01]"
           />
-          {/* Soft Gradient Overlay: Keeps top & bottom seamless while letting center gym photo shine bright */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#090A0E]/80 via-black/35 to-[#090A0E]" />
-          {/* Soft Focused Shadow behind text for razor-sharp legibility */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] h-[440px] bg-black/40 rounded-full blur-[75px]" />
-
-          {/* Ambient Warm Golden Atmospheric Glow */}
-          <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[540px] h-[360px] bg-amber-500/10 rounded-full blur-[140px]" />
+          {/* Smooth Cinematic Vignette so text stays razor-sharp while photo shines full-screen */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#07080C]/80 via-[#07080C]/40 to-[#07080C]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(7,8,12,0.25)_0%,rgba(7,8,12,0.78)_100%)]" />
         </div>
 
-        <div className="max-w-3xl mx-auto space-y-5 text-center relative z-10">
-          {/* Minimalist Brand Tag */}
-          <div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-zinc-900/80 border border-white/10 text-zinc-300 text-xs font-medium tracking-wide backdrop-blur-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-              <span>Trisis Fitness Club • Est. Bogor, Indonesia</span>
+        {/* Centered or Left-Aligned Modern & Elegant Content Over Full-Screen Photo */}
+        <div className={`max-w-5xl mx-auto relative z-10 space-y-5 sm:space-y-7 w-full ${gymSettings?.heroLayoutMode === 'left' ? 'text-left' : 'text-center'}`}>
+          <ScrollReveal animation="animate__fadeInUp" className="space-y-4 sm:space-y-5">
+            {/* Compact Single-Line Status Pill */}
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-neutral-950/75 backdrop-blur-md border border-white/15 text-[11px] sm:text-xs font-semibold text-zinc-200 shadow-lg max-w-full">
+              <span className={`w-2 h-2 rounded-full shrink-0 status-dot-live ${isOpen ? 'bg-emerald-400' : 'bg-rose-500'}`} />
+              <span className="truncate">
+                <span className="hidden sm:inline">{clubTagline} • </span>
+                <span className="sm:hidden">Trisis Gym Bogor • </span>
+                {isOpen ? `Buka ${openingHours}` : 'Tutup Sementara'}
+              </span>
             </div>
-          </div>
 
-          {/* Main Headline (Clean, Strong, Confident with shadow for high contrast) */}
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-[1.12] drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]">
-            Latihan Lebih Terarah, <br />
-            Bangun Fisik Impian di <span className="text-amber-400">Trisis Gym</span>.
-          </h1>
+            <h1 className="text-[30px] sm:text-5xl md:text-[64px] font-black text-white tracking-tight leading-[1.12] sm:leading-[1.06] drop-shadow-[0_6px_24px_rgba(0,0,0,0.85)] px-1 sm:px-0">
+              {heroTitle}
+            </h1>
 
-          {/* Subtitle (1 Concise & Meaningful Sentence with crisp shadow) */}
-          <p className="text-sm sm:text-base md:text-lg text-zinc-200 font-medium max-w-xl mx-auto leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-            Fasilitas fitness modern di Bogor dengan alat beban lengkap, suasana fokus, dan portal pintar untuk perkembangan latihan Anda.
-          </p>
+            <p className={`text-xs sm:text-base md:text-lg text-zinc-200/95 max-w-md sm:max-w-2xl leading-relaxed drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)] px-2 sm:px-0 ${gymSettings?.heroLayoutMode === 'left' ? '' : 'mx-auto'}`}>
+              {heroSubtitle}
+            </p>
 
-          {/* Dual CTAs (Sleek, High-End Athletic Pill Buttons) */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
-            <button
-              onClick={() => openRegister('bulanan')}
-              className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wider uppercase transition-all duration-200 shadow-xl shadow-amber-400/20 hover:shadow-amber-400/35 hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Daftar Member Sekarang</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3.5 pt-1 sm:pt-2 max-w-sm sm:max-w-none ${gymSettings?.heroLayoutMode === 'left' ? 'justify-start' : 'mx-auto justify-center'}`}>
+              <button
+                onClick={() => openRegister('bulanan')}
+                className="w-full sm:w-auto px-6 sm:px-8 py-3.5 sm:py-4 rounded-full btn-gold-luxury text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Daftar Member Sekarang</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
 
-            <button
-              onClick={onOpenLogin}
-              className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/15 hover:border-white/30 text-white font-medium text-xs tracking-wider uppercase transition-all duration-200 backdrop-blur-md hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <User className="w-4 h-4 text-zinc-300" />
-              <span>Login Member</span>
-            </button>
-          </div>
+              <button
+                onClick={onOpenLogin}
+                className="w-full sm:w-auto px-6 sm:px-7 py-3.5 sm:py-4 rounded-full bg-neutral-950/75 hover:bg-neutral-900/90 backdrop-blur-md border border-white/20 hover:border-amber-400/50 text-white font-semibold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xl"
+              >
+                <User className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Buka Dashboard Member</span>
+              </button>
+            </div>
 
-          {/* Minimalist Footnote Line (Clean & Unobtrusive) */}
-          <div className="pt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs text-zinc-300 font-normal">
-            <span>50+ Unit Alat Lengkap</span>
-            <span className="text-zinc-600 hidden sm:inline">•</span>
-            <span className="text-amber-300 font-medium">Mulai Rp 25.000 / Sesi</span>
-            <span className="text-zinc-600 hidden sm:inline">•</span>
-            <span>Buka Setiap Hari (07:30 – 21:30 WIB)</span>
-          </div>
+            {announcementActive && announcementText && (
+              <div className={`max-w-xl px-3.5 py-2 rounded-2xl bg-neutral-950/75 backdrop-blur-md border border-amber-400/30 text-[11px] sm:text-xs font-medium text-amber-200/95 leading-snug ${gymSettings?.heroLayoutMode === 'left' ? '' : 'mx-auto'}`}>
+                📢 {announcementText}
+              </div>
+            )}
+          </ScrollReveal>
+
+          {/* Floating Glassmorphic Stat Bar Over Full-Bleed Photo (Symmetrical 2x2 on Mobile, 1x4 on Desktop) */}
+          {gymSettings?.showHeroStats !== false && (
+            <ScrollReveal animation="animate__fadeInUp" delay={140}>
+              <div className="mt-4 sm:mt-8 p-2.5 sm:p-5 rounded-3xl bg-neutral-950/75 backdrop-blur-xl border border-white/15 shadow-2xl grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 sm:divide-x divide-white/10 text-center">
+                <div className="p-2.5 sm:p-0 rounded-2xl bg-white/[0.03] sm:bg-transparent border border-white/[0.06] sm:border-0">
+                  <strong className="text-xl sm:text-3xl font-black text-white block">
+                    <AnimatedCounter value={equipmentCount} suffix="+" />
+                  </strong>
+                  <span className="text-[11px] sm:text-xs text-zinc-300 font-medium">Unit Alat Beban</span>
+                </div>
+                <div className="p-2.5 sm:p-0 rounded-2xl bg-white/[0.03] sm:bg-transparent border border-white/[0.06] sm:border-0">
+                  <strong className="text-xl sm:text-3xl font-black text-white block">
+                    <AnimatedCounter value={googleRating} decimals={1} />
+                    <span className="text-amber-400 text-sm sm:text-base ml-1">★</span>
+                  </strong>
+                  <span className="text-[11px] sm:text-xs text-zinc-300 font-medium">{googleReviewCount}+ Ulasan Google</span>
+                </div>
+                <div className="p-2.5 sm:p-0 rounded-2xl bg-white/[0.03] sm:bg-transparent border border-white/[0.06] sm:border-0">
+                  <strong className="text-xl sm:text-3xl font-black text-amber-400 block">
+                    <AnimatedCounter value={Math.round(pricePerVisit / 1000)} prefix="Rp " suffix="rb" />
+                  </strong>
+                  <span className="text-[11px] sm:text-xs text-zinc-300 font-medium">Harian / Visit</span>
+                </div>
+                <div className="p-2.5 sm:p-0 rounded-2xl bg-white/[0.03] sm:bg-transparent border border-white/[0.06] sm:border-0">
+                  <strong className="text-xl sm:text-3xl font-black text-white block">
+                    <AnimatedCounter value={Math.round(priceMonthly / 1000)} prefix="Rp " suffix="rb" />
+                  </strong>
+                  <span className="text-[11px] sm:text-xs text-zinc-300 font-medium">Paket Bulanan</span>
+                </div>
+              </div>
+            </ScrollReveal>
+          )}
         </div>
       </section>
 
       {/* ============================================================== */}
-      {/* 3. FITUR INTERAKTIF: LIVE CROWD & KALKULATOR (2-KOLOM COMPACT) */}
+      {/* 2B. INFINITE SCROLLING FEATURE MARQUEE TICKER */}
       {/* ============================================================== */}
-      <section id="kepadatan" className="py-8 md:py-10 px-4 md:px-8 max-w-6xl mx-auto space-y-5">
-        <div className="text-center space-y-1 max-w-xl mx-auto">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-3 py-0.5 rounded-full border border-amber-400/20">
-            Fitur Cerdas Member
-          </span>
-          <h2 className="text-xl md:text-2xl font-extrabold text-white tracking-tight">
-            Live Kepadatan & Kalkulator Penghematan
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Pantau jam latihan terbaik bebas antre dan kalkulasikan efisiensi biaya membership Anda.
-          </p>
+      {gymSettings?.showMarquee !== false && (
+      <div className="bg-[#0B0D14] border-b border-white/[0.07] py-3 overflow-hidden select-none">
+        <div className="animate-marquee flex items-center gap-8 text-xs font-bold uppercase tracking-wider text-zinc-400">
+          {[
+            'Dumbbell Rack Lengkap 2.5kg – 50kg',
+            'Mesin Latihan Beban BRTW Terawat',
+            'Kartu Member Digital & QR Presensi',
+            'Rekomendasi Workout Split Random Forest',
+            'Kalkulasi Kalori & Makronutrisi Harian',
+            'Parkir Luas, Loker & Kamar Mandi Bersih',
+            'Dumbbell Rack Lengkap 2.5kg – 50kg',
+            'Mesin Latihan Beban BRTW Terawat',
+            'Kartu Member Digital & QR Presensi',
+            'Rekomendasi Workout Split Random Forest',
+            'Kalkulasi Kalori & Makronutrisi Harian',
+            'Parkir Luas, Loker & Kamar Mandi Bersih'
+          ].map((item, i) => (
+            <span key={i} className="flex items-center gap-3 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+              <span className="text-zinc-300">{item}</span>
+            </span>
+          ))}
         </div>
+      </div>
+      )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-          {/* KOLOM 1: LIVE GYM CROWD METER */}
-          <div className="bg-[#111319] border border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between space-y-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-amber-400" />
-                  <h3 className="text-sm font-bold text-white">Status Kepadatan Alat</h3>
+      {/* ============================================================== */}
+      {/* 3. INTERACTIVE STUDIO WIDGET: ESTIMASI JAM & SIMULASI BIAYA */}
+      {/* ============================================================== */}
+      {gymSettings?.showCrowdSection !== false && (
+      <section id="simulasi" className="py-12 md:py-16 px-4 md:px-8 max-w-6xl mx-auto">
+        <ScrollReveal animation="animate__fadeInUp" className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          {/* Left Interactive Widget: Jam Operasional & Estimasi Kepadatan */}
+          <div className="card-luxury rounded-2xl p-6 flex flex-col justify-between space-y-5">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-white">Panduan Jam & Kepadatan Live</h3>
+                  <p className="text-xs text-zinc-400">Pelatih Bertugas: <strong className="text-zinc-200">{trainerOnDuty}</strong></p>
                 </div>
-                <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded font-bold">
-                  Live Update
+                <span className={`text-xs font-semibold flex items-center gap-1.5 ${isOpen ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  <span className={`w-2 h-2 rounded-full status-dot-live ${isOpen ? 'bg-emerald-400' : 'bg-rose-500'}`} />
+                  <span>{isOpen ? 'Buka' : 'Tutup'}</span>
                 </span>
               </div>
 
-              {/* Slot Tabs */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-2">
                 {[
-                  { id: 'pagi', title: 'Pagi', time: '06-10' },
-                  { id: 'siang', title: 'Siang', time: '11-15' },
-                  { id: 'sore', title: 'Sore', time: '16-19' },
-                  { id: 'malam', title: 'Malam', time: '20-22' }
+                  { id: 'pagi', title: 'Pagi', time: '07–11' },
+                  { id: 'siang', title: 'Siang', time: '11–15' },
+                  { id: 'sore', title: 'Sore', time: '16–19' },
+                  { id: 'malam', title: 'Malam', time: '19–21' }
                 ].map((slot) => {
                   const isActive = crowdTime === slot.id;
                   return (
                     <button
                       key={slot.id}
                       onClick={() => setCrowdTime(slot.id)}
-                      className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
-                        isActive 
-                          ? 'border-zinc-700 bg-zinc-800 text-white font-bold' 
-                          : 'border-white/[0.06] hover:bg-zinc-800/50 text-zinc-400'
+                      className={`p-2.5 rounded-xl border text-center transition-all duration-200 cursor-pointer ${
+                        isActive
+                          ? 'border-amber-400/50 bg-amber-400/10 text-white font-bold -translate-y-0.5'
+                          : 'border-white/[0.06] bg-zinc-900/60 hover:bg-zinc-800/70 text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
                       <strong className="block text-xs">{slot.title}</strong>
-                      <span className="text-[9px] text-zinc-400">{slot.time} WIB</span>
+                      <span className="text-[10px] text-zinc-400">{slot.time}</span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Status Display Card */}
-              <div className="p-3.5 rounded-xl bg-zinc-900/70 border border-white/[0.06] space-y-2.5">
+              <div className="p-4 rounded-xl bg-zinc-900/70 border border-white/[0.06] space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-300 font-medium">Jam: {crowdSlots[crowdTime].time} WIB</span>
-                  <span className="font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded text-[10px]">
+                  <span className="text-zinc-300 font-medium">Pukul {crowdSlots[crowdTime].time}</span>
+                  <span className="font-bold text-amber-400">
                     {crowdSlots[crowdTime].label} ({crowdSlots[crowdTime].percent}%)
                   </span>
                 </div>
 
                 <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
-                  <div 
-                    className="h-full bg-amber-400 transition-all duration-500 rounded-full"
+                  <div
+                    className="h-full bg-amber-400 transition-all duration-500 ease-out rounded-full"
                     style={{ width: `${crowdSlots[crowdTime].percent}%` }}
                   />
                 </div>
 
-                <p className="text-[11px] text-zinc-300 leading-relaxed">
-                  💡 <strong className="text-amber-400">Tips:</strong> {crowdSlots[crowdTime].note}
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  {crowdSlots[crowdTime].note}
                 </p>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-white/[0.04] text-[10px] text-zinc-500 flex items-center justify-between">
-              <span>Sensor Kapasitas Trisis Gym</span>
-              <span>Kapasitas Maksimal: 75 Orang</span>
+            <div className="pt-2 border-t border-white/[0.05] text-xs text-zinc-500 flex items-center justify-between">
+              <span>Pengunjung di Gym Saat Ini</span>
+              <span className="text-amber-400 font-bold">{currentOccupancy} / {maxCapacity} Orang</span>
             </div>
           </div>
 
-          {/* KOLOM 2: KALKULATOR PENGHEMATAN BIAYA */}
-          <div id="kalkulator" className="bg-[#111319] border border-amber-500/25 rounded-2xl p-5 flex flex-col justify-between space-y-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
-                  <h3 className="text-sm font-bold text-white">Simulasi Biaya Membership</h3>
+          {/* Right Interactive Widget: Kalkulator Efisiensi Biaya Latihan */}
+          <div className="card-luxury rounded-2xl p-6 flex flex-col justify-between space-y-5">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-white">Kalkulator Biaya Latihan</h3>
+                  <p className="text-xs text-zinc-400">Geser frekuensi latihan mingguan Anda</p>
                 </div>
-                <span className="text-[10px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded">
-                  Hemat s/d 70%
+                <span className="text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-lg">
+                  {workoutDaysPerWeek}x / Minggu
                 </span>
               </div>
 
-              {/* Frequency Range Slider */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <label htmlFor="frequency-slider" className="font-semibold text-zinc-300">
-                    Target Sesi per Minggu:
-                  </label>
-                  <span className="font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-lg border border-amber-400/20 text-xs">
-                    {workoutDaysPerWeek} Hari / Minggu
-                  </span>
-                </div>
+              <div className="space-y-2 pt-1">
                 <input
                   id="frequency-slider"
                   type="range"
@@ -509,571 +547,511 @@ export default function GymLandingView({
                   step="1"
                   value={workoutDaysPerWeek}
                   onChange={(e) => setWorkoutDaysPerWeek(Number(e.target.value))}
-                  className="w-full accent-amber-400 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
+                  aria-label="Frekuensi latihan per minggu"
+                  className="w-full accent-amber-400 h-2 bg-zinc-800 rounded-lg cursor-pointer"
                 />
+                <div className="flex justify-between text-[11px] text-zinc-500">
+                  <span>1x seminggu</span>
+                  <span>3x seminggu</span>
+                  <span>6x seminggu</span>
+                </div>
               </div>
 
-              {/* Price Comparison Row */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-3 rounded-xl bg-zinc-900/80 border border-amber-400/20 space-y-0.5">
-                  <span className="text-[10px] text-zinc-400 block">Paket Bulanan:</span>
-                  <span className="text-base font-extrabold text-amber-400">
+              <div className="grid grid-cols-2 gap-3 text-xs pt-1">
+                <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-amber-400/30 space-y-1">
+                  <span className="text-[11px] text-zinc-400 block">Dengan Paket Bulanan:</span>
+                  <strong className="text-lg font-extrabold text-amber-400 block tabular-nums">
                     Rp {costPerSessionMonthly.toLocaleString('id-ID')}
-                  </span>
-                  <span className="text-[9px] text-zinc-500 block">/ sesi ({monthlySessions}x latihan)</span>
-                  <span className="text-[10px] font-bold text-emerald-400 block pt-0.5">
-                    Hemat Rp {Math.max(0, monthlySavings).toLocaleString('id-ID')}/bln
-                  </span>
+                  </strong>
+                  <span className="text-[11px] text-zinc-400 block">per sesi ({monthlySessions} sesi/bln)</span>
                 </div>
 
-                <div className="p-3 rounded-xl bg-zinc-900/80 border border-white/[0.04] space-y-0.5">
-                  <span className="text-[10px] text-zinc-400 block">Bayar Harian:</span>
-                  <span className="text-base font-bold text-zinc-300">
+                <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-white/[0.06] space-y-1">
+                  <span className="text-[11px] text-zinc-400 block">Jika Bayar Harian:</span>
+                  <strong className="text-lg font-bold text-zinc-200 block tabular-nums">
                     Rp {costIfPerVisit.toLocaleString('id-ID')}
+                  </strong>
+                  <span className="text-[11px] text-emerald-400 font-semibold block">
+                    Hemat Rp {Math.max(0, monthlySavings).toLocaleString('id-ID')}/bln
                   </span>
-                  <span className="text-[9px] text-zinc-500 block">total / bulan (Rp 25k/sesi)</span>
-                  <span className="text-[10px] text-zinc-500 block pt-0.5">Tanpa diskon paket</span>
                 </div>
               </div>
             </div>
 
             <button
               onClick={() => openRegister('bulanan')}
-              className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-md shadow-amber-400/15"
+              className="w-full py-3 rounded-xl btn-gold-luxury text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Daftar Paket Bulanan (Rp 100k)</span>
-              <ArrowRight className="w-3.5 h-3.5 text-neutral-950" />
+              <span>Ambil Paket Bulanan (Rp {priceMonthly.toLocaleString('id-ID')})</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
-        </div>
+        </ScrollReveal>
       </section>
+      )}
 
       {/* ============================================================== */}
+      {/* 4. PILIHAN PAKET MEMBERSHIP (ELEVATED 3D TILT + STAGGERED REVEAL) */}
       {/* ============================================================== */}
-      {/* 4. PILIHAN PAKET MEMBERSHIP (PRICING & TAWARAN) */}
-      {/* ============================================================== */}
-      <section id="paket" className="py-8 md:py-10 px-4 md:px-8 max-w-6xl mx-auto space-y-6">
-        <div className="text-center space-y-1 max-w-xl mx-auto">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-3 py-0.5 rounded-full border border-amber-400/20">
-            Tawaran Membership
-          </span>
-          <h2 className="text-xl md:text-2xl font-extrabold text-white tracking-tight">
-            Pilihan Paket Transparan Tanpa Komitmen Ribet
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Pilih paket yang paling sesuai dengan target dan frekuensi latihanmu.
-          </p>
-        </div>
-
-        {/* Category Tabs & Compare Button */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-zinc-900/80 rounded-xl text-xs font-semibold w-full sm:w-auto border border-white/[0.04]">
-            <button
-              onClick={() => setSelectedPlanCategory('all')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                selectedPlanCategory === 'all'
-                  ? 'bg-zinc-800 text-white font-bold border border-zinc-700/80'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Semua Paket (3)
-            </button>
-            <button
-              onClick={() => setSelectedPlanCategory('monthly')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                selectedPlanCategory === 'monthly'
-                  ? 'bg-zinc-800 text-white font-bold border border-zinc-700/80'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Bulanan & Tahunan
-            </button>
-            <button
-              onClick={() => setSelectedPlanCategory('daily')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                selectedPlanCategory === 'daily'
-                  ? 'bg-zinc-800 text-white font-bold border border-zinc-700/80'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Harian (Per-Visit)
-            </button>
+      {gymSettings?.showPricingSection !== false && (
+      <section id="paket" className="py-16 md:py-22 px-4 md:px-8 max-w-6xl mx-auto space-y-10">
+        <ScrollReveal animation="animate__fadeInUp" className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="text-xs font-bold uppercase tracking-widest text-amber-400 block">
+              Investasi Kebugaran
+            </span>
+            <h2 className="text-2xl md:text-4xl font-black text-white tracking-tight">
+              Pilihan Paket Keanggotaan
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-400">
+              Tiga pilihan transparan tanpa biaya administrasi tersembunyi.{' '}
+              <span className="text-amber-300/90 font-medium">
+                Buat akun member terlebih dahulu — pemilihan paket &amp; pembayaran dilakukan setelah masuk ke Dashboard Member.
+              </span>
+            </p>
           </div>
 
           <button
             onClick={() => setShowComparisonModal(true)}
-            className="text-xs font-semibold text-amber-400 hover:underline flex items-center gap-1.5 cursor-pointer py-1"
+            className="px-4 py-2.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-1.5 cursor-pointer self-start sm:self-auto transition-all"
           >
-            <Layers className="w-3.5 h-3.5 text-amber-400" />
-            <span>Bandingkan Detail Semua Fitur Paket</span>
+            <Layers className="w-3.5 h-3.5" />
+            <span>Bandingkan Tabel Benefit →</span>
           </button>
-        </div>
+        </ScrollReveal>
 
-        {/* Pricing Cards Grid — 3 Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-          {filteredPlans.map((p) => (
-            <div
-              key={p.id}
-              className={`rounded-2xl p-5 border flex flex-col justify-between transition-all duration-200 ${
-                p.popular
-                  ? 'border-amber-400/50 bg-[#141620] relative ring-1 ring-amber-400/30 shadow-xl shadow-amber-400/5'
-                  : 'bg-[#111319] border-white/[0.08] hover:border-zinc-700'
-              }`}
-            >
-              <div>
-                {/* Top Badge */}
-                <div className="flex items-center justify-between mb-2.5 min-h-[22px]">
-                  {p.badge ? (
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${p.badgeColor}`}>
-                      {p.badge}
-                    </span>
-                  ) : <span />}
-                  {p.popular && (
-                    <span className="text-[10px] font-bold text-neutral-950 bg-amber-400 px-2 py-0.5 rounded flex items-center gap-1 shadow-sm">
-                      ⭐ Rekomendasi
-                    </span>
-                  )}
-                </div>
-
-                <h3 className="font-bold text-sm sm:text-base text-white">{p.name}</h3>
-                <p className="text-xs text-zinc-400 mt-0.5 min-h-[30px] leading-relaxed">{p.desc}</p>
-
-                <div className="my-3 pt-3 border-t border-white/[0.06]">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-white">{p.price}</span>
-                  <span className="text-xs text-zinc-400 font-medium ml-1">{p.period}</span>
-                </div>
-
-                {/* Features list */}
-                <ul className="space-y-2 text-xs text-zinc-300 mb-5">
-                  {p.features.slice(0, 4).map((feat, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <Check className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <button
-                onClick={() => openRegister(p.id)}
-                className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+        {/* Pricing Cards Grid — 3 Cards with Elevated Center Card & 3D Tilt */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch pt-2">
+          {plans.map((p, idx) => (
+            <ScrollReveal key={p.id} animation="animate__fadeInUp" delay={idx * 110} className="flex">
+              <Tilt3DCard
+                intensity={7}
+                scale={1.02}
+                className={`w-full rounded-3xl p-7 flex flex-col justify-between transition-all ${
                   p.popular
-                    ? 'bg-amber-400 hover:bg-amber-300 text-neutral-950 shadow-md shadow-amber-400/20'
-                    : 'bg-zinc-800/80 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-700/60'
+                    ? 'md:-translate-y-3 bg-gradient-to-b from-[#1B1F30] via-[#131622] to-[#0E1018] border-2 border-amber-400/60 shadow-[0_24px_60px_-15px_rgba(245,158,11,0.22)]'
+                    : 'card-luxury'
                 }`}
               >
-                <span>Pilih & Daftar Paket Ini</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                      {p.id === 'per_visit' ? 'Harian Flex' : p.id === 'bulanan' ? 'Monthly Pass' : 'Annual Pass'}
+                    </span>
+                    {p.popular && (
+                      <span className="text-[10px] font-black uppercase tracking-wider text-neutral-950 bg-amber-400 px-3 py-1 rounded-full shadow-md">
+                        Paling Populer
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="font-extrabold text-lg text-white">{p.name}</h3>
+                  <p className="text-xs text-zinc-400 leading-relaxed mt-1">{p.desc}</p>
+
+                  <div className="my-6 pt-5 border-t border-white/[0.08] flex items-baseline gap-1.5">
+                    <span className="text-3xl sm:text-4xl font-black text-white tracking-tight">{p.price}</span>
+                    <span className="text-xs text-zinc-400 font-medium">{p.period}</span>
+                  </div>
+
+                  <ul className="space-y-3 text-xs text-zinc-200 mb-7">
+                    {p.features.slice(0, 4).map((feat, fIdx) => (
+                      <li key={fIdx} className="flex items-start gap-2.5">
+                        <span className="w-4 h-4 rounded-full bg-amber-400/15 border border-amber-400/30 flex items-center justify-center shrink-0 mt-0.5">
+                          <Check className="w-2.5 h-2.5 text-amber-400 stroke-[3]" />
+                        </span>
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  onClick={() => openRegister(p)}
+                  className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer ${
+                    p.popular
+                      ? 'btn-gold-luxury'
+                      : 'bg-white/[0.06] hover:bg-white/12 text-white border border-white/10 transition-all'
+                  }`}
+                >
+                  <span>{auth?.isAuthenticated ? 'Pilih Paket di Dashboard' : 'Buat Akun untuk Pilih Paket'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </Tilt3DCard>
+            </ScrollReveal>
           ))}
         </div>
       </section>
+      )}
 
       {/* ============================================================== */}
-      {/* 5. FASILITAS GYM (COMPACT MODERN GRID) */}
+      {/* 5. FASILITAS GYM (IMMERSIVE FULL-BLEED OVERLAY BENTO CARDS) */}
       {/* ============================================================== */}
-      <section id="fasilitas" className="py-8 md:py-10 px-4 md:px-8 max-w-6xl mx-auto space-y-6">
-        <div className="text-center space-y-1 max-w-xl mx-auto">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-3 py-0.5 rounded-full border border-amber-400/20">
-            Fasilitas Standar Modern
-          </span>
-          <h2 className="text-xl md:text-2xl font-extrabold text-white tracking-tight">
-            Ruang Latihan Nyaman & Peralatan Terawat
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Jelajahi setiap sudut Trisis Gym yang dirancang untuk mendukung target latihanmu.
-          </p>
-        </div>
+      {gymSettings?.showFacilitySection !== false && (
+      <section id="fasilitas" className="py-16 md:py-22 px-4 md:px-8 max-w-6xl mx-auto space-y-8">
+        <ScrollReveal animation="animate__fadeInUp" className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="text-xs font-bold uppercase tracking-widest text-amber-400 block">
+              Ruang & Peralatan
+            </span>
+            <h2 className="text-2xl md:text-4xl font-black text-white tracking-tight">
+              {gymSettings?.facilityTitle || 'Fasilitas Trisis Gym'}
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-400">
+              {gymSettings?.facilitySubtitle || 'Klik pada foto area untuk melihat rincian kelengkapan alat.'}
+            </p>
+          </div>
 
-        {/* Facility Category Filters */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          {[
-            { id: 'all', label: 'Semua Fasilitas' },
-            { id: 'strength', label: '🏋️ Area Beban' },
-            { id: 'power', label: '⚡ Bench & Power' },
-            { id: 'machine', label: '⚙️ Mesin BRTW' },
-            { id: 'amenity', label: '🚿 Loker & Resepsionis' }
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setFacilityFilter(cat.id)}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-xl transition-all cursor-pointer border ${
-                facilityFilter === cat.id
-                  ? 'bg-zinc-800 text-white border-zinc-700/80 font-bold'
-                  : 'bg-[#111319] text-zinc-400 border-white/[0.08] hover:bg-zinc-800'
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
+          <div className="flex items-center gap-1.5 bg-zinc-900/80 border border-white/[0.08] p-1.5 rounded-full overflow-x-auto max-w-full">
+            {[
+              { id: 'all', label: 'Semua' },
+              { id: 'strength', label: 'Area Beban' },
+              { id: 'power', label: 'Bench & Rack' },
+              { id: 'machine', label: 'Mesin BRTW' },
+              { id: 'amenity', label: 'Loker & Area' }
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setFacilityFilter(cat.id)}
+                className={`text-xs font-semibold px-3.5 sm:px-4 py-1.5 rounded-full transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                  facilityFilter === cat.id
+                    ? 'bg-amber-400 text-neutral-950 font-bold shadow-sm'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        </ScrollReveal>
 
-        {/* Facility Cards Grid with Compact Height */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredFacilities.map((fac) => (
-            <div
-              key={fac.id}
-              onClick={() => setSelectedFacilityModal(fac)}
-              className="bg-[#111319] rounded-2xl overflow-hidden border border-white/[0.08] hover:border-zinc-700 transition-all duration-200 group cursor-pointer flex flex-col justify-between"
-            >
-              {/* Facility Image Cover with compact height */}
-              <div className="relative w-full h-48 sm:h-52 overflow-hidden bg-zinc-900">
+        {/* Immersive Full-Bleed Photo Overlay Bento Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {filteredFacilities.map((fac, idx) => (
+            <ScrollReveal key={fac.id} animation="animate__zoomIn" delay={idx * 90}>
+              <Tilt3DCard
+                intensity={6}
+                scale={1.015}
+                onClick={() => setSelectedFacilityModal(fac)}
+                className="relative h-72 sm:h-80 w-full rounded-3xl overflow-hidden border border-white/12 group cursor-pointer shadow-2xl"
+              >
                 <img
                   src={fac.image}
                   alt={fac.title}
-                  className="w-full h-full object-cover object-[center_35%] group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover object-[center_35%] transition-transform duration-700 ease-out group-hover:scale-110"
                   loading="lazy"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#111319] via-black/20 to-transparent" />
-                <div className="absolute top-2.5 left-2.5">
-                  <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-black/80 text-zinc-200 border border-white/10 backdrop-blur-md">
+                {/* Smooth Gradient Overlay */}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07080C] via-[#07080C]/45 to-transparent" />
+
+                {/* Top Floating Pill */}
+                <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+                  <span className="text-[11px] font-bold px-3.5 py-1 rounded-full bg-neutral-950/75 backdrop-blur-md text-amber-300 border border-white/15">
                     {fac.tag}
                   </span>
+                  <span className="text-[11px] font-bold px-3.5 py-1 rounded-full bg-amber-400 text-neutral-950 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
+                    Lihat Detail →
+                  </span>
                 </div>
-                <div className="absolute bottom-2.5 left-3 right-3 text-white">
-                  <h3 className="text-sm font-bold">{fac.title}</h3>
-                </div>
-              </div>
 
-              {/* Facility Description & Highlights */}
-              <div className="p-3.5 space-y-2">
-                <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2">{fac.desc}</p>
-
-                <div className="flex flex-wrap gap-1 pt-0.5">
-                  {fac.highlights.slice(0, 3).map((item, hIdx) => (
-                    <span 
-                      key={hIdx} 
-                      className="text-[9px] font-medium px-2 py-0.5 rounded-lg bg-zinc-800/80 border border-white/[0.04] text-zinc-300"
-                    >
-                      ✓ {item}
-                    </span>
-                  ))}
+                {/* Bottom Glassmorphic Info Overlay */}
+                <div className="absolute bottom-0 inset-x-0 p-6 space-y-1.5 transform transition-transform duration-300 group-hover:-translate-y-1">
+                  <h3 className="text-lg font-extrabold text-white group-hover:text-amber-300 transition-colors">
+                    {fac.title}
+                  </h3>
+                  <p className="text-xs text-zinc-300 leading-relaxed line-clamp-2">
+                    {fac.desc}
+                  </p>
                 </div>
-              </div>
-            </div>
+              </Tilt3DCard>
+            </ScrollReveal>
           ))}
         </div>
       </section>
+      )}
 
       {/* ============================================================== */}
-      {/* 5. FAQ & LOKASI GYM (2-KOLOM COMPACT) */}
+      {/* 6. LOKASI & PERTANYAAN UMUM (BENTO 2-COLUMN) */}
       {/* ============================================================== */}
-      <section id="faq" className="py-8 md:py-10 px-4 md:px-8 max-w-6xl mx-auto space-y-6 border-t border-white/[0.08]">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-          {/* KOLOM KIRI: PERTANYAAN UMUM (FAQ) */}
-          <div className="space-y-4">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-3 py-0.5 rounded-full border border-amber-400/20">
-                FAQ
+      <section id="faq" className="py-16 md:py-22 px-4 md:px-8 max-w-6xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* KOLOM KIRI: PERTANYAAN UMUM (FAQ) — 6 COLS */}
+          <ScrollReveal animation="animate__fadeInLeft" className="lg:col-span-6 space-y-5">
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold uppercase tracking-widest text-amber-400 block">
+                Informasi Member
               </span>
-              <h2 className="text-xl md:text-2xl font-extrabold text-white tracking-tight mt-1">
-                Pertanyaan yang Sering Diajukan
+              <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight">
+                Pertanyaan Umum (FAQ)
               </h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Hal penting seputar latihan, fasilitas, dan membership di Trisis Gym.
+              <p className="text-xs sm:text-sm text-zinc-400">
+                Hal penting seputar latihan, fasilitas, dan sistem keanggotaan.
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-3">
               {faqs.map((faq, fIdx) => {
                 const isOpen = openFaq === fIdx;
                 return (
                   <div
                     key={fIdx}
-                    className="bg-[#111319] border border-white/[0.08] rounded-xl overflow-hidden transition-all"
+                    className={`rounded-2xl overflow-hidden transition-all duration-300 border ${
+                      isOpen
+                        ? 'bg-[#141722] border-amber-400/40 shadow-lg'
+                        : 'card-luxury'
+                    }`}
                   >
                     <button
                       onClick={() => setOpenFaq(isOpen ? null : fIdx)}
-                      className="w-full p-3.5 flex items-center justify-between text-left hover:bg-zinc-800/40 transition-colors cursor-pointer gap-2.5"
+                      className="w-full p-4 sm:p-5 flex items-center justify-between text-left cursor-pointer gap-3"
                     >
-                      <span className="text-xs font-bold text-white flex items-center gap-2">
-                        <HelpCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span className="text-xs sm:text-sm font-bold text-white">
                         {faq.q}
                       </span>
-                      <div className="shrink-0 text-zinc-400">
-                        {isOpen ? <ChevronUp className="w-3.5 h-3.5 text-amber-400" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </div>
+                      <span className={`w-7 h-7 rounded-full bg-white/[0.06] flex items-center justify-center shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-180 bg-amber-400/20 text-amber-400' : 'text-zinc-400'}`}>
+                        <ChevronDown className="w-4 h-4" />
+                      </span>
                     </button>
 
                     {isOpen && (
-                      <div className="px-3.5 pb-3.5 pt-0 text-xs text-zinc-300 leading-relaxed border-t border-white/[0.06] bg-zinc-900/40">
-                        <p className="pt-2 text-[11.5px]">{faq.a}</p>
+                      <div className="px-4 sm:px-5 pb-5 pt-1 text-xs sm:text-sm text-zinc-300 leading-relaxed border-t border-white/[0.06]">
+                        {faq.a}
                       </div>
                     )}
                   </div>
                 );
               })}
             </div>
-          </div>
+          </ScrollReveal>
 
-          {/* KOLOM KANAN: LOKASI & JAM OPERASIONAL TRISIS GYM */}
-          <div id="lokasi" className="space-y-4 bg-[#111319] p-5 md:p-6 rounded-2xl border border-white/[0.08]">
-            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
-                  Lokasi & Akses
-                </span>
-                <h3 className="text-base font-bold text-white mt-1">TRISIS GYM CENTRE</h3>
-              </div>
-              <a
-                href="https://www.google.com/maps/place/TRISIS+GYM+CENTRE/@-6.7129809,106.8290947,17z/data=!3m1!4b1!4m6!3m5!1s0x2e69cb001c39a4d9:0x6c2226826afce7ef!8m2!3d-6.7129809!4d106.8290947!16s%2Fg%2F11wnbh0200?entry=ttu"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/25 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-300 transition-colors cursor-pointer group"
-              >
-                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                <span>4.9</span>
-                <span className="text-[10px] text-zinc-400 font-normal group-hover:text-zinc-300">(57 Ulasan Google)</span>
-              </a>
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              <a
-                href="https://www.google.com/maps/place/TRISIS+GYM+CENTRE/@-6.7129809,106.8290947,17z/data=!3m1!4b1!4m6!3m5!1s0x2e69cb001c39a4d9:0x6c2226826afce7ef!8m2!3d-6.7129809!4d106.8290947!16s%2Fg%2F11wnbh0200?entry=ttu"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-start gap-2.5 p-3 rounded-xl bg-zinc-900/80 hover:bg-zinc-800/80 border border-white/[0.06] hover:border-amber-400/30 transition-all group block"
-              >
-                <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <strong className="block text-white text-xs group-hover:text-amber-300 transition-colors">Alamat Resmi</strong>
-                    <span className="text-[10px] text-amber-400 flex items-center gap-1 font-semibold">
-                      Buka di Maps <ExternalLink className="w-3 h-3" />
-                    </span>
-                  </div>
-                  <span className="text-zinc-300 text-[11px] leading-relaxed block mt-0.5">
-                    Jl. Kp. Curug Dengdeng, Caringin, Kec. Caringin, Kabupaten Bogor, Jawa Barat 16740
+          {/* KOLOM KANAN: LOKASI & INTERACTIVE MAPS — 6 COLS */}
+          <ScrollReveal animation="animate__fadeInRight" delay={120} className="lg:col-span-6">
+            <div id="lokasi" className="card-luxury p-6 md:p-7 rounded-3xl space-y-5">
+              <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 block">
+                    Lokasi Cabang Utama
                   </span>
+                  <h3 className="text-lg font-extrabold text-white mt-0.5">TRISIS GYM CENTRE</h3>
                 </div>
-              </a>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-white/[0.06]">
-                  <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="block text-white text-xs">Jam Operasional</strong>
-                    <span className="text-zinc-300 text-[11px]">Buka Setiap Hari</span>
-                    <span className="text-zinc-400 text-[10px] block">07.30 – 21.30 WIB</span>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-zinc-900/80 border border-white/[0.06]">
-                  <Phone className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="block text-white text-xs">Kontak / Telepon</strong>
-                    <span className="text-zinc-300 text-[11px] font-medium">0821-3013-3208</span>
-                    <span className="text-emerald-400 text-[10px] block font-semibold">WhatsApp Kasir Aktif</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Embedded Google Maps Frame for Direct Interactive Preview */}
-              <div className="relative w-full h-44 rounded-xl overflow-hidden border border-white/[0.08] bg-zinc-900 group">
-                <iframe
-                  title="Lokasi TRISIS GYM CENTRE di Google Maps"
-                  src="https://maps.google.com/maps?q=-6.7129809,106.8290947&z=17&output=embed"
-                  className="w-full h-full border-0 filter grayscale-[15%] contrast-[1.05]"
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
                 <a
                   href="https://www.google.com/maps/place/TRISIS+GYM+CENTRE/@-6.7129809,106.8290947,17z/data=!3m1!4b1!4m6!3m5!1s0x2e69cb001c39a4d9:0x6c2226826afce7ef!8m2!3d-6.7129809!4d106.8290947!16s%2Fg%2F11wnbh0200?entry=ttu"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="absolute bottom-2.5 right-2.5 px-3 py-1.5 rounded-lg bg-neutral-950/90 hover:bg-black text-amber-400 hover:text-amber-300 border border-amber-400/30 text-[10px] font-bold flex items-center gap-1.5 shadow-lg backdrop-blur-md transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/30 px-3 py-1.5 rounded-full text-xs font-bold text-amber-300 hover:bg-amber-400/25 transition-colors"
                 >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>Buka Layar Penuh</span>
-                  <ExternalLink className="w-3 h-3" />
+                  <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                  <span>{googleRating} ({googleReviewCount})</span>
                 </a>
               </div>
-            </div>
 
-            <div className="flex flex-col sm:flex-row gap-2 pt-1">
-              <a
-                href="https://www.google.com/maps/place/TRISIS+GYM+CENTRE/@-6.7129809,106.8290947,17z/data=!3m1!4b1!4m6!3m5!1s0x2e69cb001c39a4d9:0x6c2226826afce7ef!8m2!3d-6.7129809!4d106.8290947!16s%2Fg%2F11wnbh0200?entry=ttu"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-1/2 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-amber-400/20 active:scale-95"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                <span>Petunjuk Arah Google Maps</span>
-              </a>
-
-              <a
-                href="https://wa.me/6282130133208?text=Halo%20Admin%20Trisis%20Gym%20Centre,%20saya%20ingin%20tanya%20info%20membership%20dan%20latihan"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95"
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span>WhatsApp: 0821-3013-3208</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ============================================================== */}
-      {/* 9. FOOTER — PRESTISIUS, LENGKAP & ELEGAN */}
-      {/* ============================================================== */}
-      <footer className="bg-[#06070A] border-t border-white/[0.08] pt-14 pb-8 px-4 md:px-8 text-xs text-zinc-400 relative overflow-hidden">
-        {/* Subtle Ambient Glow at top */}
-        <div className="absolute top-0 right-1/4 w-[400px] h-[200px] bg-amber-500/5 rounded-full blur-[130px] pointer-events-none" />
-
-        <div className="max-w-6xl mx-auto space-y-12 relative z-10">
-          {/* Main Footer Grid: 4 Columns */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
-            {/* Col 1: Brand & Identity (4 Cols) */}
-            <div className="lg:col-span-4 space-y-4">
-              <a href="#hero" className="flex items-center gap-3 group inline-flex select-none">
-                <img 
-                  src="/logo.png" 
-                  alt="Trisis Gym Logo" 
-                  className="h-11 w-auto object-contain drop-shadow-[0_2px_8px_rgba(245,158,11,0.25)] transition-transform duration-200 group-hover:scale-105" 
-                />
-                <div className="flex flex-col">
-                  <span className="font-black text-lg tracking-tight text-white leading-tight">
-                    TRISIS<span className="text-amber-400 font-extrabold">GYM</span>
+              <div className="space-y-3 text-xs">
+                <div className="p-3.5 rounded-2xl bg-zinc-950/60 border border-white/[0.06] space-y-1">
+                  <strong className="block text-white">Alamat Lengkap</strong>
+                  <span className="text-zinc-300 leading-relaxed block">
+                    {addressText}
                   </span>
-                  <p className="text-[10px] text-zinc-400 font-medium tracking-wide leading-none mt-0.5">Fitness Club • Est. Bogor, Indonesia</p>
                 </div>
-              </a>
 
-              <p className="text-xs text-zinc-400 leading-relaxed max-w-sm">
-                Pusat kebugaran fisik berfasilitas lengkap di Caringin, Kabupaten Bogor. Suasana latihan fokus, ramah pemula, dan portal pintar untuk kemajuan latihan Anda.
-              </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-zinc-950/60 border border-white/[0.06]">
+                    <strong className="block text-white">Jam Operasional</strong>
+                    <span className="text-emerald-400 font-semibold block mt-0.5">Setiap Hari: {openingHours}</span>
+                  </div>
 
-              {/* Live Operational Status Pill */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-white/10 text-zinc-300 text-[11px] font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Buka Setiap Hari: 07:30 – 21:30 WIB</span>
+                  <div className="p-3.5 rounded-2xl bg-zinc-950/60 border border-white/[0.06]">
+                    <strong className="block text-white">WhatsApp Resepsionis</strong>
+                    <span className="text-zinc-200 font-semibold block mt-0.5">{whatsappNumber}</span>
+                  </div>
+                </div>
+
+                <div className="relative w-full h-48 rounded-2xl overflow-hidden border border-white/10 bg-zinc-900">
+                  <iframe
+                    title="Lokasi TRISIS GYM CENTRE di Google Maps"
+                    src="https://maps.google.com/maps?q=-6.7129809,106.8290947&z=17&output=embed"
+                    className="w-full h-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
               </div>
 
-              {/* Quick Actions: WhatsApp & Instagram */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <a
+                  href="https://www.google.com/maps/place/TRISIS+GYM+CENTRE/@-6.7129809,106.8290947,17z/data=!3m1!4b1!4m6!3m5!1s0x2e69cb001c39a4d9:0x6c2226826afce7ef!8m2!3d-6.7129809!4d106.8290947!16s%2Fg%2F11wnbh0200?entry=ttu"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-3 rounded-2xl btn-gold-luxury text-xs flex items-center justify-center gap-2"
+                >
+                  <MapPin className="w-4 h-4" />
+                  <span>Rute Google Maps</span>
+                </a>
+
                 <a
                   href="https://wa.me/6282130133208?text=Halo%20Admin%20Trisis%20Gym%20Centre,%20saya%20ingin%20tanya%20info%20membership%20dan%20latihan"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 hover:text-emerald-300 font-semibold text-xs transition-all cursor-pointer"
+                  className="py-3 rounded-2xl bg-white/[0.07] hover:bg-white/12 border border-white/10 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all"
                 >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span>WhatsApp: 0821-3013-3208</span>
+                  <Phone className="w-4 h-4 text-emerald-400" />
+                  <span>Chat WhatsApp Kasir</span>
                 </a>
+              </div>
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
 
+      {/* ============================================================== */}
+      {/* 7. MODERN ARCHITECTURAL FOOTER + PRE-FOOTER CTA BANNER */}
+      {/* ============================================================== */}
+      <footer className="relative bg-[#050609] border-t border-white/[0.08] pt-16 pb-10 px-4 md:px-8 overflow-hidden">
+        <div className="max-w-6xl mx-auto space-y-14 relative z-10">
+          {/* Floating Pre-Footer Conversion Banner */}
+          <ScrollReveal animation="animate__fadeInUp">
+            <div className="rounded-3xl p-8 md:p-10 bg-gradient-to-r from-[#171B29] via-[#121520] to-[#1D1910] border border-amber-400/30 shadow-2xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative overflow-hidden">
+              <div className="space-y-2 max-w-xl relative z-10">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-[11px] font-bold text-amber-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 status-dot-live" />
+                  <span>Mulai Latihan Hari Ini</span>
+                </span>
+                <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                  Siap Bergabung di Komunitas Trisis Gym Bogor?
+                </h3>
+                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                  Aktifkan kartu member digital Anda dalam hitungan detik, dapatkan panduan jadwal latihan, dan nikmati akses penuh ke seluruh fasilitas.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0 relative z-10">
+                <button
+                  onClick={() => openRegister('bulanan')}
+                  className="px-7 py-3.5 rounded-full btn-gold-luxury text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>Daftar Member Baru</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={onOpenLogin}
+                  className="px-6 py-3.5 rounded-full bg-white/[0.07] hover:bg-white/12 border border-white/15 text-white font-semibold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  Masuk Portal
+                </button>
+              </div>
+            </div>
+          </ScrollReveal>
+
+          {/* 4-Column Architectural Footer Links (2-Column Grid on Mobile) */}
+          <div className="grid grid-cols-2 lg:grid-cols-12 gap-6 sm:gap-8 text-xs text-zinc-400">
+            <div className="col-span-2 lg:col-span-5 space-y-4">
+              <a href="#hero" className="inline-flex items-center gap-3 group select-none">
+                <img src="/logo.png" alt="Trisis Gym Logo" className="h-11 w-auto object-contain" />
+                <div>
+                  <span className="font-black text-lg tracking-tight text-white block leading-none">
+                    TRISIS<span className="text-amber-400">GYM</span>
+                  </span>
+                  <span className="text-[10px] text-zinc-400 uppercase tracking-widest block mt-1">
+                    Fitness Club • Caringin, Bogor
+                  </span>
+                </div>
+              </a>
+              <p className="text-xs text-zinc-400 leading-relaxed max-w-sm">
+                Pusat kebugaran modern dengan peralatan beban lengkap, lingkungan latihan suportif, dan sistem keanggotaan digital terintegrasi.
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <a
                   href="https://www.instagram.com/trisis_gym/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-800/80 hover:bg-zinc-800 border border-white/10 text-zinc-300 hover:text-white font-medium text-xs transition-all cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/10 border border-white/10 text-zinc-200 font-semibold transition-all inline-flex items-center gap-1.5"
                 >
-                  <span>@trisis_gym</span>
-                  <ExternalLink className="w-3 h-3 text-zinc-400" />
+                  <span>Instagram {instagramHandle}</span>
+                  <ExternalLink className="w-3 h-3 text-amber-400" />
                 </a>
-              </div>
-            </div>
-
-            {/* Col 2: Navigasi Website (2 Cols) */}
-            <div className="lg:col-span-2 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Eksplorasi</h4>
-              <ul className="space-y-2 text-xs">
-                <li><a href="#hero" className="hover:text-amber-400 transition-colors">Beranda Utama</a></li>
-                <li><a href="#kepadatan" className="hover:text-amber-400 transition-colors">Live Okupansi Alat</a></li>
-                <li><a href="#kalkulator" className="hover:text-amber-400 transition-colors">Kalkulator Penghematan</a></li>
-                <li><a href="#fasilitas" className="hover:text-amber-400 transition-colors">Fasilitas & Alat Beban</a></li>
-                <li><a href="#paket" className="hover:text-amber-400 transition-colors">Pilihan Paket Member</a></li>
-                <li><a href="#lokasi" className="hover:text-amber-400 transition-colors">Peta & Lokasi Gym</a></li>
-                <li><a href="#faq" className="hover:text-amber-400 transition-colors">Tanya Jawab (FAQ)</a></li>
-              </ul>
-            </div>
-
-            {/* Col 3: Portal & Fitur Pintar (3 Cols) */}
-            <div className="lg:col-span-3 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Layanan & Member</h4>
-              <ul className="space-y-2 text-xs">
-                <li>
-                  <button onClick={onOpenLogin} className="hover:text-amber-400 transition-colors text-left cursor-pointer">
-                    Masuk Portal Member
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => openRegister('bulanan')} className="hover:text-amber-400 transition-colors text-left cursor-pointer">
-                    Daftar Akun Member Baru
-                  </button>
-                </li>
-                <li><span className="text-zinc-500">QR Code Presensi Mandiri</span></li>
-                <li><span className="text-zinc-500">Rekomendasi Workout Split</span></li>
-                <li><span className="text-zinc-500">Kalkulator Makronutrisi Harian</span></li>
-                <li><span className="text-zinc-500">Pelacak Konsistensi & Streak</span></li>
-              </ul>
-            </div>
-
-            {/* Col 4: Alamat & Kontak (3 Cols) */}
-            <div className="lg:col-span-3 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Lokasi & Jam Buka</h4>
-              <div className="space-y-2.5 text-xs text-zinc-400">
-                <a 
-                  href="https://www.google.com/maps/place/TRISIS+GYM+CENTRE/@-6.7129809,106.8290947,17z/data=!3m1!4b1!4m6!3m5!1s0x2e69cb001c39a4d9:0x6c2226826afce7ef!8m2!3d-6.7129809!4d106.8290947!16s%2Fg%2F11wnbh0200?entry=ttu"
+                <a
+                  href="https://wa.me/6282130133208"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-start gap-2 hover:text-zinc-200 transition-colors group block"
+                  className="px-3.5 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition-all inline-flex items-center gap-1.5"
                 >
-                  <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                  <div>
-                    <span className="text-zinc-200 font-semibold block group-hover:text-amber-300">TRISIS GYM CENTRE</span>
-                    <p className="leading-relaxed text-[11px] mt-0.5 text-zinc-400">
-                      Jl. Kp. Curug Dengdeng, Caringin, Kec. Caringin, Kabupaten Bogor, Jawa Barat 16740.
-                    </p>
-                    <span className="text-[10px] text-amber-400 flex items-center gap-1 mt-1 font-semibold">
-                      Buka di Google Maps <ExternalLink className="w-2.5 h-2.5" />
-                    </span>
-                  </div>
+                  <Phone className="w-3 h-3" />
+                  <span>{whatsappNumber}</span>
                 </a>
+              </div>
+            </div>
 
-                <div className="flex items-start gap-2 pt-1 border-t border-white/[0.04]">
-                  <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="text-zinc-300 block">Buka Setiap Hari:</strong>
-                    <span>07:30 – 21:30 WIB</span>
-                  </div>
-                </div>
+            <div className="lg:col-span-2 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Navigasi</h4>
+              <ul className="space-y-2.5">
+                <li><a href="#hero" className="hover:text-amber-400 transition-colors">Beranda Utama</a></li>
+                <li><a href="#simulasi" className="hover:text-amber-400 transition-colors">Jam & Kalkulator</a></li>
+                <li><a href="#paket" className="hover:text-amber-400 transition-colors">Paket Membership</a></li>
+                <li><a href="#fasilitas" className="hover:text-amber-400 transition-colors">Fasilitas Alat</a></li>
+                <li><a href="#faq" className="hover:text-amber-400 transition-colors">Lokasi & FAQ</a></li>
+              </ul>
+            </div>
+
+            <div className="lg:col-span-2 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Portal Digital</h4>
+              <ul className="space-y-2.5">
+                <li>
+                  <button onClick={onOpenLogin} className="hover:text-amber-400 transition-colors cursor-pointer">
+                    Login Member
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => openRegister('bulanan')} className="hover:text-amber-400 transition-colors cursor-pointer">
+                    Registrasi Online
+                  </button>
+                </li>
+                <li className="text-zinc-500">Kartu Member 3D & QR</li>
+                <li className="text-zinc-500">Workout Split Random Forest</li>
+                <li className="text-zinc-500">Kalkulator Makronutrisi</li>
+              </ul>
+            </div>
+
+            <div className="lg:col-span-3 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Jam & Alamat</h4>
+              <p className="leading-relaxed text-zinc-400">
+                {addressText}
+              </p>
+              <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-1">
+                <span className={`text-[11px] font-bold flex items-center gap-1.5 ${isOpen ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full status-dot-live ${isOpen ? 'bg-emerald-400' : 'bg-rose-500'}`} />
+                  {isOpen ? 'Buka Setiap Hari' : 'Tutup Sementara'}
+                </span>
+                <strong className="text-white block text-xs">{openingHours}</strong>
               </div>
             </div>
           </div>
 
-          {/* Bottom Divider & Legal / Copyright Bar */}
-          <div className="pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-zinc-500">
-            <div className="flex items-center gap-2">
-              <span className="text-zinc-400">© 2026 Trisis Gym Bogor.</span>
-              <span>Hak cipta dilindungi undang-undang.</span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="text-zinc-400">Tanpa Biaya Admin Tersembunyi</span>
-              <span className="text-zinc-700 hidden sm:inline">•</span>
-              <span className="text-zinc-400">Aplikasi Member Resmi</span>
-              <span className="text-zinc-700 hidden sm:inline">•</span>
-              <span className="text-zinc-400 font-medium">Bogor, Jawa Barat</span>
-            </div>
+          {/* Bottom Copyright Bar */}
+          <div className="pt-6 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-zinc-500">
+            <span>© 2026 Trisis Gym Centre Bogor. Seluruh hak cipta dilindungi.</span>
+            <span>Portal Member & Rekomendasi Latihan Terintegrasi</span>
           </div>
+        </div>
+
+        {/* Giant Subtle Architectural Watermark Typography */}
+        <div
+          aria-hidden="true"
+          className="mt-6 text-center font-black tracking-tighter leading-none text-[13vw] text-white/[0.025] select-none pointer-events-none"
+        >
+          TRISIS GYM
         </div>
       </footer>
 
       {/* ============================================================== */}
-      {/* 10. MODAL ALUR PENDAFTARAN & PEMBAYARAN MEMBER LENGKAP */}
+      {/* MODAL BUAT AKUN MEMBER (PILIH PAKET & BAYAR DI DASHBOARD) */}
       {/* ============================================================== */}
       <RegisterMemberModal
         isOpen={isRegisterModalOpen}
         onClose={() => setIsRegisterModalOpen(false)}
-        initialPlanId={registerPlanId}
         onRegisterComplete={(newMember, autoEnter) => {
           if (onRegisterComplete) {
-            onRegisterComplete(newMember, autoEnter);
+            return onRegisterComplete(newMember, autoEnter);
           }
         }}
+        onGoogleSuccess={onGoogleSuccess}
         onOpenLogin={onOpenLogin}
       />
 
@@ -1082,21 +1060,21 @@ export default function GymLandingView({
       {/* ============================================================== */}
       {selectedFacilityModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md bg-[#111319] border border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden space-y-4">
-            <div className="relative h-64 sm:h-72 w-full bg-zinc-900">
+          <div className="relative w-full max-w-md card-luxury rounded-2xl shadow-2xl overflow-hidden space-y-4 animate-scale-in">
+            <div className="relative h-64 sm:h-72 w-full bg-zinc-900 overflow-hidden">
               <img
                 src={selectedFacilityModal.image}
                 alt={selectedFacilityModal.title}
-                className="w-full h-full object-cover object-[center_35%]"
+                className="w-full h-full object-cover object-[center_35%] animate-subtle-zoom"
               />
               <button
                 onClick={() => setSelectedFacilityModal(null)}
-                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/70 text-zinc-300 flex items-center justify-center shadow-md cursor-pointer hover:bg-black hover:text-white"
+                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/70 text-zinc-300 flex items-center justify-center shadow-md cursor-pointer hover:bg-black hover:text-white transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
               <div className="absolute bottom-3 left-3">
-                <span className="text-[10px] font-bold px-3 py-1 rounded-full bg-zinc-900/90 border border-white/[0.08] text-zinc-200">
+                <span className="text-[10px] font-bold px-3 py-1 rounded-full bg-zinc-900/90 border border-amber-400/30 text-amber-300">
                   {selectedFacilityModal.tag}
                 </span>
               </div>
@@ -1122,7 +1100,7 @@ export default function GymLandingView({
 
               <button
                 onClick={() => setSelectedFacilityModal(null)}
-                className="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white font-semibold text-xs transition-colors cursor-pointer mt-2"
+                className="w-full py-2.5 rounded-xl btn-gold-luxury text-neutral-950 font-bold text-xs transition-all cursor-pointer mt-2"
               >
                 Tutup Pratinjau
               </button>
@@ -1136,7 +1114,7 @@ export default function GymLandingView({
       {/* ============================================================== */}
       {showComparisonModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl bg-[#111319] border border-white/[0.08] rounded-2xl shadow-2xl p-5 md:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="relative w-full max-w-2xl card-luxury rounded-2xl shadow-2xl p-5 md:p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-scale-in">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
               <div>
                 <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">Perbandingan Menyeluruh</span>

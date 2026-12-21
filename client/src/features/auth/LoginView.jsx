@@ -1,46 +1,23 @@
-import React, { useState, useEffect } from 'react';
-import { KeyRound, Mail, ArrowRight, ShieldCheck, ArrowLeft, Zap, X, AlertCircle, Settings, ExternalLink, CheckCircle2 } from 'lucide-react';
-import StatusBadge from '../../components/StatusBadge';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { KeyRound, Mail, ArrowRight, ShieldCheck, ArrowLeft, Zap, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { apiService } from '../../services/apiService';
-import { getGoogleClientId, setGoogleClientId, isGoogleClientConfigured, triggerGoogleOAuth } from '../../utils/googleAuth';
-import GoogleCloudConfigModal from '../../components/GoogleCloudConfigModal';
+import { renderGoogleSignInButton } from '../../utils/googleAuth';
+import { ScrollReveal, Tilt3DCard } from '../../components/Motion';
 
 export default function LoginView({ onLoginSuccess, onBackToLanding, onOpenRegister }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  // Google Cloud Console OAuth State
-  const [isGoogleConfigModalOpen, setIsGoogleConfigModalOpen] = useState(false);
-  const [customClientIdInput, setCustomClientIdInput] = useState('');
-  const [currentClientId, setCurrentClientId] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleReady, setGoogleReady] = useState(false);
+  const [googleLoadError, setGoogleLoadError] = useState('');
+  const [error, setError] = useState('');
+  const googleButtonRef = useRef(null);
 
-  useEffect(() => {
-    const id = getGoogleClientId();
-    setCurrentClientId(id);
-    setCustomClientIdInput(id);
-
-    // Inisialisasi Google Identity Services jika SDK dan Client ID tersedia
-    if (id && window.google?.accounts?.id) {
-      try {
-        window.google.accounts.id.initialize({
-          client_id: id,
-          callback: handleGoogleCredentialResponse,
-          auto_select: false,
-          cancel_on_tap_outside: true,
-        });
-      } catch (e) {
-        console.warn('GIS initialize warning:', e.message);
-      }
-    }
-  }, []);
-
-  // Callback dari Google Identity Services saat pengguna memilih akun di Google
-  const handleGoogleCredentialResponse = async (response) => {
-    if (!response || !response.credential) {
-      setError('Gagal menerima kredensial dari Google Cloud.');
+  const handleGoogleCredentialResponse = useCallback(async (credential) => {
+    if (!credential) {
+      setError('Gagal menerima ID Token dari Google Cloud Console.');
       return;
     }
 
@@ -48,55 +25,46 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, onOpenRegis
     setError('');
 
     try {
-      const result = await apiService.googleLogin({
-        credential: response.credential
-      });
+      const result = await apiService.googleLogin({ credential });
 
       if (result.success && result.user) {
         onLoginSuccess(result.user);
       } else {
-        setError(result.message || 'Verifikasi akun Google gagal.');
+        setError(result.message || 'Verifikasi ID Token Google gagal di server.');
       }
     } catch (err) {
-      setError(err.message || 'Terjadi kesalahan saat otentikasi Google.');
+      setError(err.message || 'Terjadi kesalahan saat memverifikasi akun Google.');
     } finally {
       setGoogleLoading(false);
     }
-  };
+  }, [onLoginSuccess]);
 
-  // Handler Klik Tombol Masuk dengan Google (Google Cloud Console OAuth 2.0)
-  const handleGoogleSignInClick = () => {
-    setError('');
+  useEffect(() => {
+    let active = true;
 
-    if (!isGoogleClientConfigured()) {
-      setIsGoogleConfigModalOpen(true);
-      return;
-    }
-
-    setGoogleLoading(true);
-    triggerGoogleOAuth({
-      onSuccess: async (googleData) => {
-        try {
-          const result = await apiService.googleLogin(googleData);
-          if (result.success && result.user) {
-            onLoginSuccess(result.user);
-          } else {
-            setError(result.message || 'Login Google gagal diverifikasi di server.');
-          }
-        } catch (err) {
-          setError(err.message || 'Gagal memproses login Google.');
-        } finally {
-          setGoogleLoading(false);
+    const mountGoogleButton = async () => {
+      if (!googleButtonRef.current) return;
+      const ok = await renderGoogleSignInButton(googleButtonRef.current, {
+        text: 'signin_with',
+        onCredential: (credential) => {
+          if (active) handleGoogleCredentialResponse(credential);
+        },
+        onError: (err) => {
+          if (active) setGoogleLoadError(err?.message || 'Tombol Google Sign-In tidak dapat dimuat.');
         }
-      },
-      onError: (err) => {
-        setGoogleLoading(false);
-        setError(err.message || 'Autentikasi Google Cloud gagal atau dibatalkan.');
+      });
+      if (active && ok) {
+        setGoogleReady(true);
+        setGoogleLoadError('');
       }
-    });
-  };
+    };
 
-  // Handler Login Email & Sandi Standar
+    mountGoogleButton();
+    return () => {
+      active = false;
+    };
+  }, [handleGoogleCredentialResponse]);
+
   const handleLogin = async (e) => {
     e?.preventDefault();
     setLoading(true);
@@ -124,195 +92,198 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, onOpenRegis
   };
 
   return (
-    <div className="min-h-screen bg-[#090A0E] text-zinc-100 flex flex-col justify-center px-4 py-8 relative">
-      <div className="w-full max-w-sm mx-auto space-y-5">
-        {/* Tombol Kembali ke Halaman Utama / Profil Gym */}
+    <div className="min-h-screen bg-[#07080C] text-zinc-100 flex flex-col justify-between px-4 pt-22 pb-8 relative overflow-hidden">
+      {/* Full-Screen Gym Community Photo Behind Login View */}
+      <div className="absolute inset-0 z-0 pointer-events-none select-none overflow-hidden">
+        <img
+          src="/gym-hero-banner.jpg"
+          alt="Suasana Trisis Gym Bogor"
+          className="w-full h-full object-cover object-[center_28%] brightness-[0.46] contrast-[1.08] saturate-[1.05] scale-[1.02]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#07080C]/85 via-[#07080C]/55 to-[#07080C]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(7,8,12,0.25)_0%,rgba(7,8,12,0.84)_100%)]" />
+      </div>
+
+      {/* Floating Glass Top Dock Bar */}
+      <header className="fixed top-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] max-w-5xl rounded-full bg-neutral-950/80 backdrop-blur-2xl border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.8)] px-3.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          <img src="/logo.png" alt="Trisis Gym Logo" className="h-8 w-auto object-contain shrink-0" />
+          <span className="font-black text-[13px] sm:text-sm tracking-tight text-white whitespace-nowrap">
+            TRISIS<span className="text-amber-400">GYM</span>
+          </span>
+        </div>
+
         {onBackToLanding && (
           <button
             onClick={onBackToLanding}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/12 border border-white/12 text-[11px] sm:text-xs font-semibold text-zinc-200 hover:text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Kembali ke Beranda Gym</span>
+            <ArrowLeft className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="sm:hidden">Beranda</span>
+            <span className="hidden sm:inline">Kembali ke Beranda</span>
           </button>
         )}
+      </header>
 
-        {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-zinc-900 border border-amber-400/30 flex items-center justify-center overflow-hidden p-1 shadow-lg shadow-amber-400/15 animate-float-slow">
-            <img src="/logo.png" alt="Trisis Gym Logo" className="w-full h-full object-contain" />
+      <div className="w-full max-w-md mx-auto my-auto space-y-5 relative z-10">
+        {/* Brand Header Over Full-Bleed Photo */}
+        <ScrollReveal animation="animate__fadeInUp" className="text-center space-y-2">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-neutral-950/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-zinc-200">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 status-dot-live" />
+            <span>Portal Member Trisis Gym</span>
           </div>
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-white">
-              TRISIS <span className="text-amber-400 font-black">GYM</span>
-            </h1>
-            <p className="text-xs text-zinc-400 font-medium">Est. Bogor, Indonesia • Member Portal</p>
-          </div>
-          <div className="inline-block pt-0.5">
-            <StatusBadge status="AKTIF" size="sm" />
-          </div>
-        </div>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white drop-shadow-lg">
+            Masuk ke <span className="text-amber-400">Akun Member</span>
+          </h1>
+        </ScrollReveal>
 
-        {/* Card Login */}
-        <div className="bg-[#111319] border border-white/[0.08] rounded-2xl p-6 md:p-7 space-y-4 shadow-xl">
-          <div>
-            <h2 className="text-base font-bold text-white">Masuk ke Portal Member</h2>
-            <p className="text-xs text-zinc-400 mt-0.5">Autentikasi akun Anda untuk mengakses dashboard.</p>
-          </div>
-
-          {error && (
-            <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-              <span>{error}</span>
+        {/* Clean & Intuitive Member Login Card */}
+        <ScrollReveal animation="animate__fadeInUp" delay={80}>
+          <Tilt3DCard intensity={4} scale={1.005} className="rounded-3xl bg-neutral-950/80 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-6 sm:p-7 space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-white">Masuk Akun</h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Masukkan email dan kata sandi Anda untuk mengakses kartu member, jadwal latihan, & nutrisi.
+              </p>
             </div>
-          )}
 
-          {/* 1. TOMBOL UTAMA: GOOGLE CLOUD CONSOLE OAUTH 2.0 */}
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              onClick={handleGoogleSignInClick}
-              disabled={googleLoading}
-              className="w-full min-h-[44px] rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 font-bold text-xs flex items-center justify-center gap-2.5 transition-all cursor-pointer shadow-md shadow-white/5 active:scale-[0.99] disabled:opacity-50"
-            >
-              {googleLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-zinc-900 border-t-transparent rounded-full animate-spin" />
-                  <span>Menghubungkan ke Google...</span>
-                </>
-              ) : (
-                <>
-                  {/* Multicolored Google 'G' SVG Logo */}
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-                  </svg>
-                  <span>Masuk dengan Google</span>
-                </>
-              )}
-            </button>
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                <span>{error}</span>
+              </div>
+            )}
 
-            {/* Quick Link Konfigurasi Google Cloud Console Client ID */}
-            <div className="flex items-center justify-between px-1 text-[10px] text-zinc-500">
-              <span className="flex items-center gap-1">
-                {isGoogleClientConfigured() ? (
+            {/* 1. FORM LOGIN EMAIL & KATA SANDI (DI ATAS) */}
+            <form onSubmit={handleLogin} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Alamat Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="nama@email.com"
+                    autoComplete="email"
+                    className="w-full pl-10 pr-3.5 py-3 bg-zinc-900/85 border border-white/10 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                  Kata Sandi
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    className="w-full pl-10 pr-10 py-3 bg-zinc-900/85 border border-white/10 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(prev => !prev)}
+                    title={showPassword ? 'Sembunyikan Kata Sandi' : 'Lihat Kata Sandi'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-gold-luxury w-full min-h-[46px] rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {loading ? (
                   <>
-                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                    <span className="text-emerald-400/90 font-medium">Google Cloud OAuth Aktif</span>
+                    <div className="w-4 h-4 border-2 border-neutral-950 border-t-transparent rounded-full animate-spin" />
+                    <span>Memverifikasi Akun...</span>
                   </>
                 ) : (
-                  <span>Google Cloud OAuth 2.0</span>
+                  <>
+                    <span>Masuk ke Dashboard</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
                 )}
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsGoogleConfigModalOpen(true)}
-                className="text-amber-400 hover:text-amber-300 font-semibold cursor-pointer underline flex items-center gap-1"
-              >
-                <Settings className="w-2.5 h-2.5" />
-                <span>Atur Client ID</span>
               </button>
-            </div>
-          </div>
+            </form>
 
-          {/* Divider */}
-          <div className="flex items-center gap-3 pt-1">
-            <div className="h-[1px] bg-white/[0.08] flex-1" />
-            <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">atau dengan email</span>
-            <div className="h-[1px] bg-white/[0.08] flex-1" />
-          </div>
-
-          {/* 2. FORM LOGIN EMAIL & KATA SANDI */}
-          <form onSubmit={handleLogin} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                Alamat Email
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="budi.santoso@trisisgym.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 bg-zinc-900/80 border border-white/[0.08] rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
-                  required
-                />
-              </div>
+            {/* 2. DIVIDER */}
+            <div className="flex items-center gap-3 py-0.5">
+              <div className="h-[1px] bg-white/[0.08] flex-1" />
+              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">atau masuk dengan</span>
+              <div className="h-[1px] bg-white/[0.08] flex-1" />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                Kata Sandi
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 bg-zinc-900/80 border border-white/[0.08] rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
-                  required
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full min-h-[44px] rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md shadow-amber-400/20 disabled:opacity-50"
-            >
-              {loading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-neutral-950 border-t-transparent rounded-full animate-spin" />
-                  <span>Memverifikasi Akun...</span>
-                </>
-              ) : (
-                <>
-                  <span>Masuk ke Dashboard</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
+            {/* 3. TOMBOL RESMI GOOGLE IDENTITY SERVICES (GOOGLE CLOUD CONSOLE) */}
+            <div className="space-y-2">
+              {googleLoading && (
+                <div className="w-full min-h-[44px] rounded-full bg-zinc-900 border border-white/15 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-2">
+                  <div className="w-4 h-4 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                  <span>Memverifikasi ID Token Google di server...</span>
+                </div>
               )}
-            </button>
-          </form>
 
-          {/* 3. PROMPT DAFTAR MEMBER BARU */}
-          {onOpenRegister && (
-            <div className="p-3 rounded-xl bg-amber-400/[0.05] border border-amber-400/20 text-center space-y-1">
-              <span className="text-[11px] text-zinc-400 block">Belum punya kartu member Trisis Gym?</span>
-              <button
-                type="button"
-                onClick={onOpenRegister}
-                className="text-xs font-bold text-amber-400 hover:text-amber-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span>Daftar Member Baru Sekarang</span>
-              </button>
+              <div
+                ref={googleButtonRef}
+                className={`w-full flex justify-center min-h-[44px] ${googleLoading ? 'hidden' : ''}`}
+              />
+
+              {!googleReady && !googleLoadError && !googleLoading && (
+                <p className="text-[11px] text-center text-zinc-400">
+                  Memuat tombol Google Sign-In resmi...
+                </p>
+              )}
+
+              {googleLoadError && (
+                <p className="text-[11px] text-center text-amber-300/90 bg-amber-500/10 border border-amber-400/25 rounded-xl px-3 py-2">
+                  {googleLoadError}
+                </p>
+              )}
             </div>
-          )}
-        </div>
+
+            {/* 4. PROMPT DAFTAR MEMBER BARU */}
+            {onOpenRegister && (
+              <div className="p-3.5 rounded-2xl bg-amber-400/[0.06] border border-amber-400/20 text-center space-y-1">
+                <span className="text-[11px] text-zinc-300 block">Belum punya akun & kartu member Trisis Gym?</span>
+                <button
+                  type="button"
+                  onClick={onOpenRegister}
+                  className="text-xs font-bold text-amber-400 hover:text-amber-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                  <span>Daftar Member Baru Sekarang</span>
+                </button>
+              </div>
+            )}
+          </Tilt3DCard>
+        </ScrollReveal>
 
         {/* Security Notice */}
-        <div className="flex items-center gap-2 justify-center text-xs text-zinc-500 font-medium">
+        <div className="flex items-center gap-2 justify-center text-xs text-zinc-400 font-medium">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Autentikasi Aman • Trisis Gym Bogor</span>
+          <span>Verifikasi Google ID Token, Cookie HttpOnly & Bcrypt Aktif</span>
         </div>
       </div>
 
-      {/* MODAL SETUP GOOGLE CLOUD CONSOLE OAUTH 2.0 */}
-      <GoogleCloudConfigModal
-        isOpen={isGoogleConfigModalOpen}
-        onClose={() => setIsGoogleConfigModalOpen(false)}
-        onSaved={(newId) => {
-          setCurrentClientId(newId);
-          setTimeout(() => {
-            handleGoogleSignInClick();
-          }, 200);
-        }}
-      />
+      {/* Giant Subtle Architectural Watermark */}
+      <div
+        aria-hidden="true"
+        className="relative z-10 text-center font-black tracking-tighter leading-none text-[12vw] text-white/[0.03] select-none pointer-events-none mt-6"
+      >
+        TRISIS GYM
+      </div>
     </div>
   );
 }

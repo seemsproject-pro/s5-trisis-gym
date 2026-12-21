@@ -7,13 +7,16 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "db:init": "node src/scripts/initDb.js"
+    "db:init": "node src/scripts/initDb.js",
+    "test": "node --test test/*.test.js",
+    "test:mysql": "node --test test/mysql-live.verify.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "google-auth-library": "^11.3.4",
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.18.2"
   }

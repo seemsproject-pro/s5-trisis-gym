@@ -245,19 +245,25 @@ export const EXERCISE_DATABASE = {
  */
 export function getExerciseDetails(exerciseName) {
   if (!exerciseName) return null;
-  // Cek match langsung
-  if (EXERCISE_DATABASE[exerciseName]) {
-    return EXERCISE_DATABASE[exerciseName];
+  let item = EXERCISE_DATABASE[exerciseName];
+
+  if (!item) {
+    const foundKey = Object.keys(EXERCISE_DATABASE).find(k => 
+      exerciseName.toLowerCase().includes(k.toLowerCase()) || 
+      k.toLowerCase().includes(exerciseName.toLowerCase())
+    );
+    if (foundKey) {
+      item = EXERCISE_DATABASE[foundKey];
+    }
   }
 
-  // Cek partial match
-  const foundKey = Object.keys(EXERCISE_DATABASE).find(k => 
-    exerciseName.toLowerCase().includes(k.toLowerCase()) || 
-    k.toLowerCase().includes(exerciseName.toLowerCase())
-  );
-
-  if (foundKey) {
-    return EXERCISE_DATABASE[foundKey];
+  if (item) {
+    return {
+      ...item,
+      targetMuscle: item.primaryMuscles?.[0] || 'Otot Utama',
+      setsReps: `${item.recommendedSets} × ${item.recommendedReps}`,
+      restTime: item.restSeconds
+    };
   }
 
   // Fallback generik jika belum ada di database
@@ -265,6 +271,9 @@ export function getExerciseDetails(exerciseName) {
     name: exerciseName,
     category: 'Latihan Terpandu',
     equipment: 'Standar Gym Trisis',
+    targetMuscle: 'Kelompok Otot Target',
+    setsReps: '3 - 4 Set × 8 - 12 Reps',
+    restTime: '60 - 90 Detik',
     primaryMuscles: ['Kelompok Otot Target'],
     secondaryMuscles: ['Otot Pendukung & Stabilitas'],
     recommendedSets: '3 - 4 Set',

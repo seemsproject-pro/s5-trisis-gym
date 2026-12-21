@@ -3,90 +3,24 @@
     {
       "id": "usr_admin_001",
       "email": "admin@trisisgym.com",
-      "password_hash": "$2b$10$t3x1b21paRuP7R0oVcqCeOLMVI3aeZfJ3jIOu10rrdIoq0kzgmxC.",
+      "password_hash": "$2b$10$qKKs2i4CCdmx3s.JX/vorOiFFHmniRvNkLFS.0.EuIuxnu2GOspRC",
       "full_name": "Admin Trisis Gym",
       "phone": "0811-2233-4455",
       "role": "admin",
       "member_id": "TRISIS-STAFF-001",
       "is_active": 1,
-      "created_at": "2026-11-07T08:04:20.183Z"
+      "created_at": "2026-11-23T12:05:48.887Z"
     },
     {
       "id": "usr_m_089",
       "email": "budi.santoso@trisisgym.com",
-      "password_hash": "$2b$10$D8ezlE.TnVOeC6xtAncVWuGkzpp7D/E2KYk6ryy0QuBPsJbXqgbmy",
+      "password_hash": "$2b$10$Deqf/bppPwZs/9sq0belCOLHDMl/hpMiuEVxu9gHyJ1vgUObo6gou",
       "full_name": "Budi Santoso",
       "phone": "0812-3456-7890",
       "role": "member",
       "member_id": "TRISIS-2026-089",
       "is_active": 1,
-      "created_at": "2026-11-07T08:04:20.184Z"
-    },
-    {
-      "id": "usr_63d4b639-16e1-46db-820b-b9a9129571c5",
-      "email": "syams.dzul@trisisgym.com",
-      "password_hash": "$2b$10$hidtfoB1PeIs.b4S7vGxpuVG3Q35Dmjlz3W/AD1r0Uh.89lQAWdEK",
-      "full_name": "Muhammad Syams",
-      "phone": "081298765432",
-      "role": "member",
-      "member_id": "TRISIS-R-2026-947",
-      "is_active": 1,
-      "created_at": "2026-11-09T00:28:17.687Z"
-    },
-    {
-      "id": "usr_3ec3f28e-3342-470b-afc3-c13161fc340d",
-      "email": "syamsdzq@gmail.com",
-      "password_hash": "$2b$10$fJgyacp.tmWkNv1nZZ1lDO8sP219bwv5.EBIch8g4.vCPm24H6hxu",
-      "full_name": "SEM",
-      "phone": "8138355980",
-      "role": "member",
-      "member_id": "TRISIS-R-2026-328",
-      "is_active": 1,
-      "created_at": "2026-11-09T01:24:22.721Z"
-    },
-    {
-      "id": "usr_9ca043d5-7ff5-4a20-91a1-3c5ed63db199",
-      "email": "googleuser@gmail.com",
-      "password_hash": "$2b$10$R2lMAj4aNHVjAJjZAsvYheixwo1YuALC8kdpxkyUH1QcljwDppHNq",
-      "full_name": "Google User Trisis",
-      "phone": null,
-      "role": "member",
-      "member_id": "TRISIS-G-2026-747",
-      "is_active": 1,
-      "created_at": "2026-11-09T01:43:34.821Z"
-    },
-    {
-      "id": "usr_a4565071-750c-4930-9f66-e5263253cfc7",
-      "email": "syams.dzul@gmail.com",
-      "password_hash": "$2b$10$xnAVwFee6SbtQZ0hHjG73OnKR6blvStX8ARSpHwS5oz8d4s1xs6va",
-      "full_name": "Muhammad Syams",
-      "phone": null,
-      "role": "member",
-      "member_id": "TRISIS-G-2026-910",
-      "is_active": 1,
-      "created_at": "2026-11-09T02:08:46.993Z"
-    },
-    {
-      "id": "usr_f2004034-ecd7-4fd1-a898-e5be4fff3c21",
-      "email": "siti.nur@gmail.com",
-      "password_hash": "$2b$10$d45IHFN.ovL3lVYaDfNlE.mfl7L/tk38mRkyULfPNDQSb8bTf0SEi",
-      "full_name": "Siti Nurhaliza",
-      "phone": null,
-      "role": "member",
-      "member_id": "TRISIS-G-2026-716",
-      "is_active": 1,
-      "created_at": "2026-11-09T02:57:21.994Z"
-    },
-    {
-      "id": "usr_b272403f-6228-4b26-a5c2-c8de1cf10282",
-      "email": "2411070084@stikomelrahma.ac.id",
-      "password_hash": "$2b$10$oZLqgf1J7kE1Kijjg5TPQOqp5ZLL2D38cjRdb3c/gFoWn7AhMcQe2",
-      "full_name": "Muhammad Syams Dzulqarnain",
-      "phone": null,
-      "role": "member",
-      "member_id": "TRISIS-G-2026-892",
-      "is_active": 1,
-      "created_at": "2026-11-09T07:52:20.256Z"
+      "created_at": "2026-11-23T12:05:48.887Z"
     }
   ],
   "memberships": [
@@ -99,66 +33,6 @@
       "start_date": "2026-01-10",
       "end_date": "2027-01-10",
       "price_paid": 1950000
-    },
-    {
-      "id": "mem_1794184097691",
-      "user_id": "usr_63d4b639-16e1-46db-820b-b9a9129571c5",
-      "plan_id": "bulanan",
-      "plan_name": "Paket Bulanan (Monthly Pass)",
-      "status": "active",
-      "start_date": "2026-11-09",
-      "end_date": "2026-12-09",
-      "price_paid": 185000
-    },
-    {
-      "id": "mem_1794187462729",
-      "user_id": "usr_3ec3f28e-3342-470b-afc3-c13161fc340d",
-      "plan_id": "bulanan",
-      "plan_name": "Paket Bulanan (Monthly Pass)",
-      "status": "active",
-      "start_date": "2026-11-09",
-      "end_date": "2026-12-09",
-      "price_paid": 185000
-    },
-    {
-      "id": "mem_1794188614823",
-      "user_id": "usr_9ca043d5-7ff5-4a20-91a1-3c5ed63db199",
-      "plan_id": "bulanan",
-      "plan_name": "Paket Bulanan (Monthly Pass)",
-      "status": "active",
-      "start_date": "2026-11-09",
-      "end_date": "2026-12-09",
-      "price_paid": 100000
-    },
-    {
-      "id": "mem_1794190126996",
-      "user_id": "usr_a4565071-750c-4930-9f66-e5263253cfc7",
-      "plan_id": "bulanan",
-      "plan_name": "Paket Bulanan (Monthly Pass)",
-      "status": "active",
-      "start_date": "2026-11-09",
-      "end_date": "2026-12-09",
-      "price_paid": 100000
-    },
-    {
-      "id": "mem_1794193042005",
-      "user_id": "usr_f2004034-ecd7-4fd1-a898-e5be4fff3c21",
-      "plan_id": "bulanan",
-      "plan_name": "Paket Bulanan (Monthly Pass)",
-      "status": "active",
-      "start_date": "2026-11-09",
-      "end_date": "2026-12-09",
-      "price_paid": 100000
-    },
-    {
-      "id": "mem_1794210740258",
-      "user_id": "usr_b272403f-6228-4b26-a5c2-c8de1cf10282",
-      "plan_id": "bulanan",
-      "plan_name": "Paket Bulanan (Monthly Pass)",
-      "status": "active",
-      "start_date": "2026-11-09",
-      "end_date": "2026-12-09",
-      "price_paid": 100000
     }
   ],
   "profiles": [
@@ -174,64 +48,10 @@
       "experience_level": "intermediate",
       "days_per_week": 4,
       "medical_notes": "Tidak ada riwayat cedera kronis",
-      "updated_at": "2026-11-07T08:04:20.184Z"
-    },
-    {
-      "id": "prof_1794184097692",
-      "user_id": "usr_63d4b639-16e1-46db-820b-b9a9129571c5",
-      "fitness_goal": "muscle_building",
-      "updated_at": "2026-11-09T00:28:17.693Z"
-    },
-    {
-      "id": "prof_1794187462731",
-      "user_id": "usr_3ec3f28e-3342-470b-afc3-c13161fc340d",
-      "fitness_goal": "fat_loss",
-      "updated_at": "2026-11-09T07:09:45.139Z",
-      "age": 23,
-      "gender": "male",
-      "height_cm": 172,
-      "weight_kg": 68,
-      "target_weight_kg": 72,
-      "experience_level": "intermediate",
-      "days_per_week": 4,
-      "medical_notes": null
-    },
-    {
-      "id": "prof_1794188614825",
-      "user_id": "usr_9ca043d5-7ff5-4a20-91a1-3c5ed63db199",
-      "fitness_goal": "general_fitness",
-      "updated_at": "2026-11-09T01:43:34.825Z"
-    },
-    {
-      "id": "prof_1794190126997",
-      "user_id": "usr_a4565071-750c-4930-9f66-e5263253cfc7",
-      "fitness_goal": "general_fitness",
-      "updated_at": "2026-11-09T02:08:46.997Z"
-    },
-    {
-      "id": "prof_1794193042006",
-      "user_id": "usr_f2004034-ecd7-4fd1-a898-e5be4fff3c21",
-      "fitness_goal": "general_fitness",
-      "updated_at": "2026-11-09T02:57:22.006Z"
-    },
-    {
-      "id": "prof_1794210740260",
-      "user_id": "usr_b272403f-6228-4b26-a5c2-c8de1cf10282",
-      "fitness_goal": "general_fitness",
-      "updated_at": "2026-11-09T07:52:20.260Z"
+      "updated_at": "2026-11-23T12:05:48.887Z"
     }
   ],
   "checkins": [
-    {
-      "id": "chk_4188d295-3bce-448f-b564-3be1e40a2d69",
-      "user_id": "usr_m_089",
-      "member_id": "TRISIS-2026-089",
-      "checkin_date": "2026-11-07",
-      "checkin_time": "15:14:47",
-      "location": "Trisis Gym — Kasir & Turnstile Utama",
-      "method": "QR_SCAN_KASIR",
-      "notes": "Presensi Scan QR Kasir"
-    },
     {
       "id": "chk_101",
       "user_id": "usr_m_089",
@@ -252,6 +72,74 @@
     "max_capacity": 75,
     "announcement_text": "Pemberitahuan: Sesi kelas Functional & HIIT hari Jumat pukul 16.30 WIB. Silakan daftar di kasir!",
     "announcement_active": 1,
-    "trainer_on_duty": "Coach Randy (Strength) & Coach Maya (Fitness)"
-  }
+    "trainer_on_duty": "Coach Randy (Strength) & Coach Maya (Fitness)",
+    "isOpen": true,
+    "openingHours": "06:00 – 22:00 WIB",
+    "currentCrowdStatus": "sore",
+    "currentOccupancy": 38,
+    "maxCapacity": 75,
+    "announcementText": "Pemberitahuan: Sesi kelas Functional & HIIT hari Jumat pukul 16.30 WIB. Silakan daftar di kasir!",
+    "announcementActive": true,
+    "trainerOnDuty": "Coach Randy (Strength) & Coach Maya (Fitness)",
+    "clubTagline": "Trisis Fitness Club • Caringin, Bogor",
+    "heroTitle": "Bangun Fisik Impian di Ruang Latihan Modern.",
+    "heroSubtitle": "Dilengkapi lebih dari 50 unit alat beban & mesin terawat, kartu member digital ber-QR, serta rekomendasi program latihan berbasis profil tubuh Anda.",
+    "equipmentCount": 50,
+    "googleRating": 4.9,
+    "googleReviewCount": 57,
+    "whatsappNumber": "0821-3013-3208",
+    "instagramHandle": "@trisis_gym",
+    "addressText": "Jl. Kp. Curug Dengdeng, Caringin, Kec. Caringin, Kabupaten Bogor, Jawa Barat 16740",
+    "pricePerVisit": 25000,
+    "priceMonthly": 100000,
+    "priceAnnual": 1200000,
+    "planPerVisitName": "Per-Visit (Harian Flex)",
+    "planPerVisitDesc": "Pilihan fleksibel buat kamu yang ingin coba fasilitas atau hanya latihan sesekali saat akhir pekan.",
+    "planMonthlyName": "Paket Bulanan (Monthly Pass)",
+    "planMonthlyDesc": "Pilihan paling favorit untuk latihan rutin membentuk otot dan kebugaran tanpa batas kunjungan.",
+    "planAnnualName": "Paket Tahunan (Annual Pass)",
+    "planAnnualDesc": "Komitmen penuh 1 tahun untuk transformasi tubuh maksimal dengan fasilitas dan prioritas terlengkap.",
+    "crowdPagiPercent": 25,
+    "crowdPagiLabel": "Lengang & Fokus",
+    "crowdPagiTime": "07.30 - 11.00 WIB",
+    "crowdPagiNote": "Waktu paling nyaman untuk latihan sirkuit atau compound lift tanpa perlu bergantian alat.",
+    "crowdSiangPercent": 45,
+    "crowdSiangLabel": "Cukup Lengang",
+    "crowdSiangTime": "11.00 - 15.30 WIB",
+    "crowdSiangNote": "Ideal untuk mahasiswa atau pekerja dengan jam istirahat fleksibel. Ruang latihan sangat leluasa.",
+    "crowdSorePercent": 75,
+    "crowdSoreLabel": "Ramai & Berenergi",
+    "crowdSoreTime": "16.00 - 19.30 WIB",
+    "crowdSoreNote": "Jam puncak sepulang kuliah dan kerja. Suasana sangat bersemangat dan saling memotivasi.",
+    "crowdMalamPercent": 40,
+    "crowdMalamLabel": "Kondusif & Rileks",
+    "crowdMalamTime": "19.30 - 21.30 WIB",
+    "crowdMalamNote": "Suasana mulai tenang kembali, cocok untuk sesi latihan malam santai sebelum tutup pukul 21.30 WIB.",
+    "heroLayoutMode": "centered",
+    "showHeroStats": true,
+    "showMarquee": true,
+    "showCrowdSection": true,
+    "showPricingSection": true,
+    "showFacilitySection": true,
+    "showLocationSection": true,
+    "facilityTitle": "Dirancang untuk Latihan Serius.",
+    "facilitySubtitle": "Tiga zona utama di Trisis Gym dipelihara secara berkala untuk memastikan kenyamanan, keamanan, dan kebersihan bagi setiap member.",
+    "facility1Title": "50+ Alat Beban & Mesin Terawat",
+    "facility1Desc": "Mulai dari squat rack, smith machine, cable crossover, hingga dumbbell set lengkap tersedia untuk menunjang progres latihan Anda tanpa antre panjang.",
+    "facility2Title": "Area Kardio & Pemanasan",
+    "facility2Desc": "Dilengkapi treadmill elektrik, stationary bike, dan area matras fungsional.",
+    "facility3Title": "Loker, Shower & Ruang Ganti",
+    "facility3Desc": "Ruang ganti pria & wanita terpisah, loker penyimpanan aman, serta area parkir luas.",
+    "dashboardSubtitle": "Pantau jadwal latihan, target nutrisi harian, dan akses kartu member digital Anda dalam satu layar.",
+    "dashboardCoachTip": "Pastikan pemanasan dinamis 5–10 menit sebelum memulai set beban utama hari ini.",
+    "showMemberActivityRing": true,
+    "showMemberDigitalPass": true,
+    "showMemberWorkoutPreview": true,
+    "showMemberMacroPreview": true,
+    "profileHeroTitle": "Profil & Target Fisik",
+    "profileHeroSubtitle": "Data antropometri dan frekuensi latihan Anda menjadi dasar kalkulasi program Workout Split & target makronutrisi harian.",
+    "profileCoachNote": "Perbarui berat badan Anda setiap 2 minggu sekali agar target kalori dan rekomendasi latihan tetap presisi.",
+    "showProfileBmiCard": true
+  },
+  "revoked_tokens": []
 }

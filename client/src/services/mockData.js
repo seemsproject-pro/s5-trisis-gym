@@ -31,8 +31,8 @@ const INITIAL_ACCOUNT = {
   role: 'member'
 };
 
-// Seed Akun Admin Kasir / Pengelola Gym
-const INITIAL_ADMIN_ACCOUNT = {
+// Seed Akun Admin Kasir / Pengelola Gym (referensi internal, tidak dipakai langsung di client)
+const _INITIAL_ADMIN_ACCOUNT = {
   id: 'usr_admin_001',
   name: 'Admin Trisis Gym',
   email: 'admin@trisisgym.com',
@@ -117,16 +117,82 @@ const INITIAL_MEMBERS = [
   }
 ];
 
-// Seed Pengaturan Operasional Dashboard Gym yang Diatur Admin
+// Seed Pengaturan Operasional, Beranda Utama, & Dashboard Member yang Diatur Admin
 const INITIAL_GYM_SETTINGS = {
   isOpen: true,
-  openingHours: '06:00 – 22:00 WIB',
+  openingHours: '07.30 – 21.30 WIB',
   currentCrowdStatus: 'sore', // 'pagi' | 'siang' | 'sore' | 'malam'
   currentOccupancy: 38, // orang
   maxCapacity: 75, // orang
   announcementText: 'Pemberitahuan: Sesi kelas Functional & HIIT hari Jumat pukul 16.30 WIB. Silakan daftar di kasir!',
   announcementActive: true,
-  trainerOnDuty: 'Coach Randy (Strength) & Coach Maya (Fitness)'
+  trainerOnDuty: 'Coach Randy (Strength) & Coach Maya (Fitness)',
+  // Variabel Konten Halaman Utama (Landing Page CMS)
+  clubTagline: 'Trisis Fitness Club • Caringin, Bogor',
+  heroTitle: 'Bangun Fisik Impian di Ruang Latihan Modern.',
+  heroSubtitle: 'Dilengkapi lebih dari 50 unit alat beban & mesin terawat, kartu member digital ber-QR, serta rekomendasi program latihan berbasis profil tubuh Anda.',
+  equipmentCount: 50,
+  googleRating: 4.9,
+  googleReviewCount: 57,
+  whatsappNumber: '0821-3013-3208',
+  instagramHandle: '@trisis_gym',
+  addressText: 'Jl. Kp. Curug Dengdeng, Caringin, Kec. Caringin, Kabupaten Bogor, Jawa Barat 16740',
+  // Variabel Harga & Detail Paket Membership
+  pricePerVisit: 25000,
+  priceMonthly: 100000,
+  priceAnnual: 1200000,
+  planPerVisitName: 'Per-Visit (Harian Flex)',
+  planPerVisitDesc: 'Pilihan fleksibel buat kamu yang ingin coba fasilitas atau hanya latihan sesekali saat akhir pekan.',
+  planMonthlyName: 'Paket Bulanan (Monthly Pass)',
+  planMonthlyDesc: 'Pilihan paling favorit untuk latihan rutin membentuk otot dan kebugaran tanpa batas kunjungan.',
+  planAnnualName: 'Paket Tahunan (Annual Pass)',
+  planAnnualDesc: 'Komitmen penuh 1 tahun untuk transformasi tubuh maksimal dengan fasilitas dan prioritas terlengkap.',
+  // Variabel Persentase & Catatan Jam Kepadatan
+  crowdPagiPercent: 25,
+  crowdPagiLabel: 'Lengang & Fokus',
+  crowdPagiTime: '07.30 - 11.00 WIB',
+  crowdPagiNote: 'Waktu paling nyaman untuk latihan sirkuit atau compound lift tanpa perlu bergantian alat.',
+  crowdSiangPercent: 45,
+  crowdSiangLabel: 'Cukup Lengang',
+  crowdSiangTime: '11.00 - 15.30 WIB',
+  crowdSiangNote: 'Ideal untuk mahasiswa atau pekerja dengan jam istirahat fleksibel. Ruang latihan sangat leluasa.',
+  crowdSorePercent: 75,
+  crowdSoreLabel: 'Ramai & Berenergi',
+  crowdSoreTime: '16.00 - 19.30 WIB',
+  crowdSoreNote: 'Jam puncak sepulang kuliah dan kerja. Suasana sangat bersemangat dan saling memotivasi.',
+  crowdMalamPercent: 40,
+  crowdMalamLabel: 'Kondusif & Rileks',
+  crowdMalamTime: '19.30 - 21.30 WIB',
+  crowdMalamNote: 'Suasana mulai tenang kembali, cocok untuk sesi latihan malam santai sebelum tutup pukul 21.30 WIB.',
+  // Variabel Layout & Visibilitas Seksi Halaman Utama (Beranda)
+  heroLayoutMode: 'centered',
+  showHeroStats: true,
+  showMarquee: true,
+  showCrowdSection: true,
+  showPricingSection: true,
+  showFacilitySection: true,
+  showLocationSection: true,
+  // Variabel Konten Fasilitas Gym di Beranda
+  facilityTitle: 'Dirancang untuk Latihan Serius.',
+  facilitySubtitle: 'Tiga zona utama di Trisis Gym dipelihara secara berkala untuk memastikan kenyamanan, keamanan, dan kebersihan bagi setiap member.',
+  facility1Title: '50+ Alat Beban & Mesin Terawat',
+  facility1Desc: 'Mulai dari squat rack, smith machine, cable crossover, hingga dumbbell set lengkap tersedia untuk menunjang progres latihan Anda tanpa antre panjang.',
+  facility2Title: 'Area Kardio & Pemanasan',
+  facility2Desc: 'Dilengkapi treadmill elektrik, stationary bike, dan area matras fungsional.',
+  facility3Title: 'Loker, Shower & Ruang Ganti',
+  facility3Desc: 'Ruang ganti pria & wanita terpisah, loker penyimpanan aman, serta area parkir luas.',
+  // Variabel Layout & Konten Halaman Dashboard Member
+  dashboardSubtitle: 'Pantau jadwal latihan, target nutrisi harian, dan akses kartu member digital Anda dalam satu layar.',
+  dashboardCoachTip: 'Pastikan pemanasan dinamis 5–10 menit sebelum memulai set beban utama hari ini.',
+  showMemberActivityRing: true,
+  showMemberDigitalPass: true,
+  showMemberWorkoutPreview: true,
+  showMemberMacroPreview: true,
+  // Variabel Layout & Konten Halaman Profil Member
+  profileHeroTitle: 'Profil & Target Fisik',
+  profileHeroSubtitle: 'Data antropometri dan frekuensi latihan Anda menjadi dasar kalkulasi program Workout Split & target makronutrisi harian.',
+  profileCoachNote: 'Perbarui berat badan Anda setiap 2 minggu sekali agar target kalori dan rekomendasi latihan tetap presisi.',
+  showProfileBmiCard: true
 };
 
 // Seed Profil Kebugaran Awal
@@ -219,100 +285,13 @@ export const mockDataService = {
     });
   },
 
-  login(email, password) {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const isAdmin = cleanEmail === 'admin@trisisgym.com' || cleanEmail.includes('admin');
-
-    if (isAdmin) {
-      if (password && password !== 'admin1234') {
-        throw new Error('Kata sandi salah. Silakan periksa kembali kata sandi Anda.');
-      }
-      const user = { ...INITIAL_ADMIN_ACCOUNT, email: cleanEmail || INITIAL_ADMIN_ACCOUNT.email };
-      const authState = { isAuthenticated: true, user };
-      setStoredItem(STORAGE_KEYS.AUTH, authState);
-      this.setActiveRole('admin');
-      return Promise.resolve({ success: true, user });
-    }
-
-    // Cari dari daftar member yang terdaftar di localStorage
-    const members = this.getMembers();
-    const foundMember = members.find(
-      (m) => m.email?.toLowerCase() === cleanEmail || m.memberId?.toLowerCase() === cleanEmail
-    );
-
-    if (!foundMember) {
-      throw new Error('Email atau akun belum terdaftar. Silakan daftar member terlebih dahulu.');
-    }
-
-    const expectedPassword = foundMember.password || 'password123';
-    if (password && password !== expectedPassword) {
-      throw new Error('Kata sandi salah. Silakan periksa kembali kata sandi Anda.');
-    }
-
-    const user = {
-      id: foundMember.id,
-      name: foundMember.name,
-      email: foundMember.email,
-      phone: foundMember.phone,
-      memberId: foundMember.memberId,
-      planName: foundMember.planName,
-      planId: foundMember.planId,
-      validUntil: foundMember.validUntil,
-      status: foundMember.status || 'Aktif',
-      role: 'member'
-    };
-
-    const authState = { isAuthenticated: true, user };
-    setStoredItem(STORAGE_KEYS.AUTH, authState);
-    this.setActiveRole('member');
-    return Promise.resolve({ success: true, user });
+  login() {
+    // Keamanan: Autentikasi tidak boleh diverifikasi dengan password hardcode di bundle frontend
+    throw new Error('Server autentikasi tidak dapat dijangkau. Pastikan backend API aktif untuk masuk.');
   },
 
-  googleLogin({ email, name }) {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const members = this.getMembers();
-    let foundMember = members.find((m) => m.email?.toLowerCase() === cleanEmail);
-
-    if (!foundMember) {
-      const randomNum = Math.floor(100 + Math.random() * 900);
-      foundMember = {
-        id: `usr_g_${Date.now()}`,
-        name: name?.trim() || cleanEmail.split('@')[0],
-        email: cleanEmail,
-        phone: '0812-Google-Auth',
-        memberId: `TRISIS-G-2026-${randomNum}`,
-        planId: null,
-        planName: 'Belum Ada Paket',
-        validUntil: null,
-        status: 'Menunggu Pembayaran',
-        hasPaid: false,
-        pricePaid: 'Rp 0',
-        joinedAt: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-      };
-      members.push(foundMember);
-      setStoredItem(STORAGE_KEYS.MEMBERS, members);
-    }
-
-    const isPaid = Boolean(foundMember.hasPaid || (foundMember.status === 'Aktif' && foundMember.planId));
-
-    const user = {
-      id: foundMember.id,
-      name: foundMember.name,
-      email: foundMember.email,
-      phone: foundMember.phone,
-      memberId: foundMember.memberId,
-      planName: isPaid ? foundMember.planName : 'Belum Ada Paket (Perlu Pembayaran)',
-      planId: isPaid ? foundMember.planId : null,
-      validUntil: isPaid ? foundMember.validUntil : null,
-      status: isPaid ? 'Aktif' : 'Menunggu Pembayaran',
-      hasPaid: isPaid,
-      role: 'member'
-    };
-
-    const authState = { isAuthenticated: true, user };
-    setStoredItem(STORAGE_KEYS.AUTH, authState);
-    this.setActiveRole('member');
-    return Promise.resolve({ success: true, user });
+  googleLogin() {
+    throw new Error('Server autentikasi tidak dapat dijangkau. Verifikasi Google harus dilakukan melalui backend API.');
   },
 
   activateMembership(planId = 'bulanan') {
@@ -528,7 +507,11 @@ export const mockDataService = {
   // 7. FITUR MANAJEMEN ADMIN & PENGATURAN DASHBOARD UTAMA (MODUL 9)
   // =========================================================================
   getGymSettings() {
-    return getStoredItem(STORAGE_KEYS.GYM_SETTINGS, INITIAL_GYM_SETTINGS);
+    const stored = getStoredItem(STORAGE_KEYS.GYM_SETTINGS, {});
+    return {
+      ...INITIAL_GYM_SETTINGS,
+      ...(stored && typeof stored === 'object' ? stored : {})
+    };
   },
 
   updateGymSettings(newSettings) {
@@ -559,7 +542,6 @@ export const mockDataService = {
       name: memberData.name || 'Member Baru',
       email: memberData.email || 'member@trisisgym.com',
       phone: memberData.phone || '0812-0000-0000',
-      password: memberData.password || 'password123',
       planName: memberData.planName || defaultPlanName,
       planId: planId,
       status: 'Aktif',

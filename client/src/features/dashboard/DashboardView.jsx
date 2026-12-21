@@ -1,34 +1,36 @@
-import React from 'react';
-import { 
-  Flame, 
-  CalendarCheck, 
-  CreditCard, 
-  ArrowRight, 
-  Sparkles, 
-  Dumbbell, 
-  Utensils, 
-  Clock, 
+import React, { useState } from 'react';
+import {
+  Flame,
+  CreditCard,
+  ArrowRight,
+  Dumbbell,
+  Utensils,
   ChevronRight,
-  TrendingUp,
   User,
-  ShieldCheck,
   QrCode,
   Megaphone,
-  Users,
   Lock,
-  AlertCircle,
-  Check,
-  Zap
+  Zap,
+  Activity
 } from 'lucide-react';
 import StatusBadge from '../../components/StatusBadge';
-import { calculateWorkoutSplit, calculateMacroEstimates } from '../../services/baselineCalculators';
+import { calculateWorkoutSplit, calculateMacroEstimates } from '../../services/randomForestClient';
+import { ScrollReveal, Tilt3DCard, AnimatedCounter } from '../../components/Motion';
 
-export default function DashboardView({ 
-  user, 
-  profile, 
-  stats, 
-  onOpenCheckIn, 
-  onOpenCard, 
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 4 && hour < 11) return 'Selamat Pagi';
+  if (hour >= 11 && hour < 15) return 'Selamat Siang';
+  if (hour >= 15 && hour < 18) return 'Selamat Sore';
+  return 'Selamat Malam';
+}
+
+export default function DashboardView({
+  user,
+  profile,
+  stats,
+  onOpenCheckIn,
+  onOpenCard,
   onNavigateTab,
   onOpenPayment
 }) {
@@ -36,517 +38,625 @@ export default function DashboardView({
   const workoutSplit = calculateWorkoutSplit(profile);
   const macroEstimates = calculateMacroEstimates(profile);
 
-  // Hitung persentase target kehadiran mingguan
+  // Interactive Day Preview on Dashboard
+  const scheduleDays = workoutSplit?.schedule || workoutSplit?.scheduleDetails?.days || [];
+  const [selectedDayIdx, setSelectedDayIdx] = useState(0);
+  const currentDayPlan = scheduleDays[selectedDayIdx] || scheduleDays[0] || null;
+
+  // Hitung persentase target kehadiran mingguan & SVG Ring
   const targetDays = profile?.daysPerWeek || 4;
   const currentStreak = stats?.currentStreak || 0;
   const streakProgress = Math.min(100, Math.round((currentStreak / targetDays) * 100));
+  const ringRadius = 36;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference - (streakProgress / 100) * ringCircumference;
+
+  // Hitung BMI
+  const heightM = (Number(profile?.height) || 172) / 100;
+  const weightKg = Number(profile?.weight) || 68;
+  const bmiValue = heightM > 0 ? (weightKg / (heightM * heightM)).toFixed(1) : '23.0';
+
+  // Kalkulasi proporsi ring makronutrisi
+  const pPct = macroEstimates?.macros?.protein?.percentage || 30;
+  const cPct = macroEstimates?.macros?.carbs?.percentage || 45;
+  const fPct = macroEstimates?.macros?.fat?.percentage || 25;
+
+  const occupancy = stats?.gymSettings?.currentOccupancy || 35;
+  const maxCap = stats?.gymSettings?.maxCapacity || 75;
+  const occPct = Math.min(100, Math.round((occupancy / maxCap) * 100));
+  const openingHours = stats?.gymSettings?.openingHours || '07.30 – 21.30 WIB';
+  const trainerOnDuty = stats?.gymSettings?.trainerOnDuty || 'Coach Randy & Coach Maya';
+  const pricePerVisit = Number(stats?.gymSettings?.pricePerVisit ?? 25000);
+  const priceMonthly = Number(stats?.gymSettings?.priceMonthly ?? 100000);
+  const priceAnnual = Number(stats?.gymSettings?.priceAnnual ?? 1200000);
 
   return (
-    <div className="space-y-4 md:space-y-5 pb-8 animate-in fade-in duration-200">
-      {/* 0. Live Announcement Banner (Diatur oleh Admin) */}
+    <div className="space-y-5 pb-10">
+      {/* 0. Live Broadcast Banner (Jika diaktifkan Admin) */}
       {stats?.gymSettings?.announcementActive && stats?.gymSettings?.announcementText && (
-        <section className="bg-[#111319] border border-amber-500/30 rounded-2xl p-4 md:p-5 flex items-start gap-3.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-400/10 text-amber-400 border border-amber-400/20 flex items-center justify-center shrink-0 mt-0.5">
-            <Megaphone className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
-                PENGUMUMAN
-              </span>
-              <span className="text-[10px] text-zinc-400 hidden sm:inline">Siaran Langsung Admin</span>
-            </div>
-            <p className="text-xs text-zinc-200 font-medium mt-1 leading-relaxed">
+        <ScrollReveal animation="animate__fadeInUp">
+          <section className="card-luxury border-amber-400/30 rounded-2xl px-4 py-3 flex items-center gap-3">
+            <span className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-400 flex items-center justify-center shrink-0">
+              <Megaphone className="w-4 h-4" />
+            </span>
+            <p className="text-xs text-zinc-200 font-medium leading-relaxed flex-1">
               {stats.gymSettings.announcementText}
             </p>
-          </div>
-        </section>
+          </section>
+        </ScrollReveal>
       )}
 
-      {/* 0.1 Live Gym Status & Okupansi (Diatur oleh Admin) */}
-      {stats?.gymSettings && (
-        <section className="bg-[#111319] rounded-2xl p-4 md:p-5 border border-white/[0.08]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
-            <div className="flex items-center gap-3">
-              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${stats.gymSettings.isOpen ? 'bg-emerald-400' : 'bg-rose-500'}`} />
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs md:text-sm font-bold text-white">
-                    {stats.gymSettings.isOpen ? 'Trisis Gym Buka' : 'Trisis Gym Tutup Sementara'}
-                  </h3>
-                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded ${
-                    stats.gymSettings.isOpen ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                  }`}>
-                    {stats.gymSettings.isOpen ? 'BUKA' : 'TUTUP'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-zinc-400 mt-0.5 flex flex-wrap items-center gap-2">
-                  <span><Clock className="w-3 h-3 inline mr-1 text-amber-400" />{stats.gymSettings.openingHours || '06:00 – 22:00 WIB'}</span>
-                  <span>•</span>
-                  <span className="text-zinc-300 font-medium">{stats.gymSettings.trainerOnDuty || 'Staff & Trainer Siaga'}</span>
+      {/* 0A. Banner Pengingat Lengkapi Profil Akun Google */}
+      {user?.role === 'member' && user?.profileCompleted === false && (
+        <ScrollReveal animation="animate__fadeInUp">
+          <section className="card-luxury border-amber-400/45 bg-amber-500/[0.08] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/35 text-amber-300 flex items-center justify-center shrink-0">
+                <User className="w-4 h-4" />
+              </span>
+              <div className="space-y-0.5">
+                <h2 className="text-xs sm:text-sm font-extrabold text-amber-300">
+                  Profil Akun Google Anda Belum Lengkap
+                </h2>
+                <p className="text-[11px] text-zinc-200 leading-relaxed">
+                  Lengkapi nomor WhatsApp, tinggi/berat badan, dan tujuan latihan agar rekomendasi Workout Split &amp; Makro akurat.
                 </p>
               </div>
             </div>
-
-            {/* Okupansi Gym Realtime */}
-            <div className="flex items-center gap-3 sm:text-right">
-              <div>
-                <span className="text-[10px] text-zinc-400 uppercase tracking-wider block font-medium">Kepadatan Saat Ini</span>
-                <div className="flex items-center sm:justify-end gap-1.5 mt-0.5">
-                  <Users className="w-3.5 h-3.5 text-zinc-400" />
-                  <span className="text-xs font-bold text-white">
-                    {stats.gymSettings.currentOccupancy || 0} / {stats.gymSettings.maxCapacity || 75} Orang
-                  </span>
-                  <span className="text-[10px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-1.5 py-0.5 rounded">
-                    {stats.gymSettings.currentCrowdStatus === 'pagi' ? 'Lengang' : stats.gymSettings.currentCrowdStatus === 'siang' ? 'Sedang' : stats.gymSettings.currentCrowdStatus === 'sore' ? 'Peak Hour' : 'Normal'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          {/* Progress Bar Okupansi */}
-          <div className="mt-3 flex items-center gap-3">
-            <div className="flex-1 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-amber-400 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, Math.round(((stats.gymSettings.currentOccupancy || 0) / (stats.gymSettings.maxCapacity || 75)) * 100))}%` }}
-              />
-            </div>
-            <span className="text-[10px] text-zinc-400 font-medium shrink-0 tabular-nums">
-              {Math.min(100, Math.round(((stats.gymSettings.currentOccupancy || 0) / (stats.gymSettings.maxCapacity || 75)) * 100))}% Terisi
-            </span>
-          </div>
-        </section>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('profile')}
+              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+            >
+              <span>Lengkapi Profil</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </section>
+        </ScrollReveal>
       )}
 
-      {/* 1. Header & Sapaan Pengguna + Streak Card with Real Gym Banner */}
-      <section className="bg-[#111319] rounded-2xl p-5 md:p-6 border border-white/[0.08] relative overflow-hidden">
-        {/* Real Gym Community Banner Background */}
-        <div className="absolute inset-0 z-0 opacity-40 pointer-events-none select-none">
-          <img
-            src="/gym-hero-banner.jpg"
-            alt="Suasana Komunitas Trisis Gym Bogor"
-            className="w-full h-full object-cover object-[center_30%] filter brightness-90 contrast-110"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#111319] via-[#111319]/80 to-[#111319]/70" />
-        </div>
-
-        <div className="relative z-10 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            {/* Minimal Avatar Circle */}
-            <div className="w-11 h-11 rounded-full bg-zinc-800 border border-zinc-700/80 text-zinc-200 flex items-center justify-center font-bold text-base shrink-0">
-              <User className="w-5 h-5 text-zinc-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base md:text-lg font-bold text-white tracking-tight">
-                  Halo, {user?.name?.split(' ')[0] || 'Budi'}
-                </h1>
-                <StatusBadge status="MEMBER" size="xs" />
-              </div>
-              <p className="text-xs text-zinc-400 font-medium mt-0.5">
-                Member Reguler • <span className="font-mono text-zinc-300">{user?.memberId || 'TRISIS-089'}</span>
-              </p>
-            </div>
-          </div>
-
-          {/* Clean Minimal Streak Pill */}
-          <div className="shrink-0 flex flex-col items-end">
-            <div className="bg-amber-400 text-neutral-950 font-bold text-xs px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-none">
-              <Flame className="w-3.5 h-3.5 fill-neutral-950 text-neutral-950" />
-              <span>{currentStreak} HARI STREAK</span>
-            </div>
-            <span className="text-[10px] text-zinc-400 font-medium mt-1">
-              Target {targetDays} sesi/minggu
-            </span>
-          </div>
-        </div>
-
-        {/* Progress Bar Konsistensi Sesi */}
-        <div className="mt-4 pt-4 border-t border-white/[0.06]">
-          <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="text-zinc-400 font-medium">Konsistensi Minggu Ini</span>
-            <span className="font-bold text-white">{currentStreak}/{targetDays} Sesi</span>
-          </div>
-          <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-amber-400 rounded-full transition-all duration-500"
-              style={{ width: `${streakProgress}%` }}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Pilihan Paket Membership (Tampil jika Belum Bayar atau ingin upgrade) */}
+      {/* 0B. PILIHAN PAKET MEMBERSHIP DI ATAS (KHUSUS AKUN BARU / BELUM AKTIF) */}
       {!isPaid && (
-        <section className="bg-[#111319] rounded-2xl p-5 md:p-6 border border-amber-500/30 relative overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/20 text-amber-400 flex items-center justify-center shrink-0">
-                <Zap className="w-5 h-5 text-amber-400" />
-              </div>
+        <ScrollReveal animation="animate__fadeInUp">
+          <section id="dashboard-choose-plan" className="card-luxury rounded-3xl p-5 sm:p-6 border-amber-400/40 bg-gradient-to-br from-amber-500/[0.06] via-[#12141E] to-[#0D0F17] space-y-4 shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm md:text-base font-bold text-white">
-                    Pilih & Aktifkan Paket Membership Anda
-                  </h2>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400/10 text-amber-400 border border-amber-400/20">
-                    MENUNGGU PEMBAYARAN
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Akun Anda telah terdaftar. Pilih salah satu dari 3 paket di bawah untuk mengaktifkan QR presensi kasir dan akses latihan.
+                <h2 className="text-base sm:text-lg font-extrabold text-white">Pilih &amp; Aktifkan Paket Membership Anda</h2>
+                <p className="text-xs text-zinc-300 mt-0.5">
+                  Akun member Anda sudah siap! Pilih salah satu paket di bawah untuk membuka akses Kartu 3D &amp; QR Presensi.
                 </p>
               </div>
-            </div>
-          </div>
-
-          {/* 3 Kartu Pilihan Paket Resmi Trisis Gym */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mt-4">
-            {/* Paket 1: Per-Visit */}
-            <div className="bg-zinc-900/60 rounded-xl p-4 border border-white/[0.06] hover:border-zinc-700 transition-all flex flex-col justify-between">
-              <div>
-                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">FLEKSIBEL</span>
-                <h3 className="text-sm font-bold text-white mt-0.5">Per-Visit (Harian)</h3>
-                <div className="mt-2 mb-3">
-                  <span className="text-xl font-extrabold text-white">Rp 25.000</span>
-                  <span className="text-[11px] text-zinc-400"> / kunjungan</span>
-                </div>
-                <p className="text-[11px] text-zinc-400 leading-relaxed mb-3">
-                  Masa berlaku berlaku <strong className="text-zinc-200">hari ini saja (s/d 21:30 WIB)</strong>. Akses seluruh fasilitas & alat gym.
-                </p>
-              </div>
-              <button
-                onClick={() => onOpenPayment({
-                  id: 'per_visit',
-                  name: 'Paket Per-Visit (Harian)',
-                  price: 25000,
-                  priceStr: 'Rp 25.000',
-                  durationStr: 'Hari Ini (s/d 21:30 WIB)'
-                })}
-                className="w-full py-2.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-white/[0.08]"
-              >
-                <span>Pilih & Bayar QRIS</span>
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
-              </button>
-            </div>
-
-            {/* Paket 2: Bulanan (Paling Populer) */}
-            <div className="bg-zinc-900/90 rounded-xl p-4 border-2 border-amber-400/60 relative flex flex-col justify-between shadow-lg shadow-amber-950/20">
-              <span className="absolute -top-2.5 right-3 bg-amber-400 text-neutral-950 text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                PALING POPULER
+              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 whitespace-nowrap">
+                Belum Memilih Paket
               </span>
-              <div>
-                <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">REKOMENDASI</span>
-                <h3 className="text-sm font-bold text-white mt-0.5">Paket Bulanan (Monthly)</h3>
-                <div className="mt-2 mb-3">
-                  <span className="text-xl font-extrabold text-white">Rp 100.000</span>
-                  <span className="text-[11px] text-zinc-400"> / bulan</span>
-                </div>
-                <p className="text-[11px] text-zinc-300 leading-relaxed mb-3">
-                  Masa aktif <strong className="text-amber-300">tepat 30 hari penuh</strong>. Akses setiap hari tanpa batas + program latihan & konsultasi nutrisi.
-                </p>
-              </div>
-              <button
-                onClick={() => onOpenPayment({
-                  id: 'bulanan',
-                  name: 'Paket Bulanan (Monthly Pass)',
-                  price: 100000,
-                  priceStr: 'Rp 100.000',
-                  durationStr: '30 Hari Penuh'
-                })}
-                className="w-full py-2.5 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md"
-              >
-                <span>Pilih & Bayar QRIS (30 Hari)</span>
-                <ChevronRight className="w-3.5 h-3.5 text-neutral-950" />
-              </button>
             </div>
 
-            {/* Paket 3: Tahunan (Paling Hemat) */}
-            <div className="bg-zinc-900/60 rounded-xl p-4 border border-white/[0.06] hover:border-zinc-700 transition-all flex flex-col justify-between">
-              <div>
-                <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">HEMAT BIAYA</span>
-                <h3 className="text-sm font-bold text-white mt-0.5">Paket Tahunan (Annual)</h3>
-                <div className="mt-2 mb-3">
-                  <span className="text-xl font-extrabold text-white">Rp 1.200.000</span>
-                  <span className="text-[11px] text-zinc-400"> / tahun</span>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { id: 'per_visit', name: stats?.gymSettings?.planPerVisitName || 'Per-Visit (Harian)', price: pricePerVisit, numericPrice: pricePerVisit, priceStr: `Rp ${pricePerVisit.toLocaleString('id-ID')}`, durationStr: '1 Hari Kunjungan', desc: stats?.gymSettings?.planPerVisitDesc || 'Akses penuh seluruh alat beban & kardio seharian.' },
+                { id: 'bulanan', name: stats?.gymSettings?.planMonthlyName || 'Paket Bulanan (Monthly)', price: priceMonthly, numericPrice: priceMonthly, priceStr: `Rp ${priceMonthly.toLocaleString('id-ID')}`, durationStr: '30 Hari Penuh', desc: stats?.gymSettings?.planMonthlyDesc || 'Akses tak terbatas 30 hari + kartu QR & program latihan.', popular: true },
+                { id: 'tahunan', name: stats?.gymSettings?.planAnnualName || 'Paket Tahunan (Annual)', price: priceAnnual, numericPrice: priceAnnual, priceStr: `Rp ${priceAnnual.toLocaleString('id-ID')}`, durationStr: '365 Hari (1 Tahun)', desc: stats?.gymSettings?.planAnnualDesc || 'Akses 1 tahun penuh + prioritas loker & sesi trainer.' }
+              ].map((pkg) => (
+                <div key={pkg.id} className={`rounded-2xl p-4 flex flex-col justify-between border ${pkg.popular ? 'bg-zinc-900 border-amber-400/50' : 'bg-zinc-900/60 border-white/[0.07]'}`}>
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-white">{pkg.name}</h3>
+                      {pkg.popular && <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950 shrink-0">POPULER</span>}
+                    </div>
+                    <strong className="text-xl font-extrabold text-amber-400 block mt-1.5">{pkg.priceStr}</strong>
+                    <span className="text-[10px] text-emerald-400 font-semibold block">{pkg.durationStr}</span>
+                    <p className="text-[11px] text-zinc-400 mt-1.5 mb-3 leading-relaxed">{pkg.desc}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenPayment(pkg)}
+                    className={`w-full py-2.5 rounded-xl font-bold text-xs cursor-pointer ${pkg.popular ? 'btn-gold-luxury' : 'bg-zinc-800 hover:bg-zinc-700 text-white'}`}
+                  >
+                    Pilih Paket &amp; Bayar
+                  </button>
                 </div>
-                <p className="text-[11px] text-zinc-400 leading-relaxed mb-3">
-                  Masa aktif <strong className="text-zinc-200">365 hari penuh</strong>. Gratis konsultasi instruktur & prioritas loker gym.
-                </p>
-              </div>
-              <button
-                onClick={() => onOpenPayment({
-                  id: 'tahunan',
-                  name: 'Paket Tahunan (Annual Pass)',
-                  price: 1200000,
-                  priceStr: 'Rp 1.200.000',
-                  durationStr: '365 Hari (1 Tahun)'
-                })}
-                className="w-full py-2.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-white/[0.08]"
-              >
-                <span>Pilih & Bayar QRIS</span>
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
-              </button>
+              ))}
             </div>
-          </div>
-        </section>
+          </section>
+        </ScrollReveal>
       )}
 
-      {/* 2. Kartu Membership & Presensi Gym Utama */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Presensi Check-In Card */}
-        <section className="bg-[#111319] rounded-2xl p-5 border border-white/[0.08] flex flex-col justify-between space-y-4">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-amber-400 flex items-center justify-center shrink-0">
-                <QrCode className="w-5 h-5 text-amber-400" />
+      {/* ====================================================================
+          ROW 1: MODERN BENTO HERO (7 COL) + 3D DIGITAL PASS WIDGET (5 COL)
+         ==================================================================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* BENTO 1: ATHLETIC COMMAND HERO + SVG ACTIVITY RING */}
+        <ScrollReveal animation="animate__fadeInLeft" className="lg:col-span-7 flex">
+          <section className="card-luxury rounded-3xl p-6 md:p-7 w-full flex flex-col justify-between relative overflow-hidden">
+            {/* Subtle Photographic Backdrop */}
+            <div className="absolute inset-0 z-0 pointer-events-none select-none opacity-25">
+              <img
+                src="/gym-hero-banner.jpg"
+                alt=""
+                className="w-full h-full object-cover object-[center_30%]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0D0F17] via-[#10121A]/90 to-[#10121A]/70" />
+            </div>
+
+            <div className="relative z-10 space-y-5">
+              {/* Top Status Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-zinc-900/90 border border-white/10 text-[11px] font-semibold text-zinc-300 max-w-full">
+                  <span className={`w-2 h-2 rounded-full shrink-0 status-dot-live ${stats?.gymSettings?.isOpen !== false ? 'bg-emerald-400' : 'bg-rose-500'}`} />
+                  <span className="truncate">
+                    <span className="sm:hidden">{stats?.gymSettings?.isOpen !== false ? 'Buka' : 'Tutup'}</span>
+                    <span className="hidden sm:inline">{stats?.gymSettings?.isOpen !== false ? `Gym Buka (${openingHours})` : 'Gym Tutup'}</span>
+                  </span>
+                  <span className="text-zinc-600 shrink-0">•</span>
+                  <span className="text-amber-400 font-bold whitespace-nowrap">{occupancy}/{maxCap} Orang ({occPct}%)</span>
+                </div>
+
+                <span className="text-[10px] sm:text-[11px] font-mono text-zinc-400 bg-zinc-900/80 border border-white/[0.06] px-2.5 py-1 rounded-lg whitespace-nowrap">
+                  {user?.memberId || 'TRISIS-2026-089'}
+                </span>
               </div>
-              <div>
-                <h2 className="text-sm font-bold text-white">Presensi QR Kasir</h2>
-                <p className="text-xs text-zinc-400 mt-0.5">Tunjukkan QR ke kasir saat tiba di gym</p>
+
+              {/* Greeting + SVG Weekly Activity Ring */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5 pt-1">
+                <div className="space-y-1.5">
+                  <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-amber-400">
+                    {getTimeGreeting()} • {trainerOnDuty}
+                  </p>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                    {user?.name || 'Budi Santoso'}
+                  </h1>
+                  <p className="text-xs text-zinc-300 max-w-md leading-relaxed">
+                    {stats?.gymSettings?.dashboardSubtitle || (
+                      <>Target latihan Anda minggu ini <strong className="text-white">{targetDays} sesi</strong> dengan fokus program <strong className="text-amber-300">{workoutSplit.recommendedSplit}</strong>.</>
+                    )}
+                  </p>
+                  {stats?.gymSettings?.dashboardCoachTip && (
+                    <p className="text-[11px] text-amber-300/90 bg-amber-400/10 border border-amber-400/20 px-3 py-1.5 rounded-xl mt-2 inline-block leading-snug">
+                      💡 Tips Coach: {stats.gymSettings.dashboardCoachTip}
+                    </p>
+                  )}
+                </div>
+
+                {/* Circular SVG Activity Ring (Full-width card on mobile, compact widget on desktop) */}
+                {stats?.gymSettings?.showMemberActivityRing !== false && (
+                <div className="flex items-center justify-between sm:justify-start gap-3.5 bg-zinc-950/75 border border-white/[0.08] rounded-2xl p-3.5 shrink-0 w-full sm:w-auto">
+                  <div className="relative w-20 h-20 flex items-center justify-center">
+                    <svg className="w-20 h-20 -rotate-90" viewBox="0 0 88 88">
+                      <circle
+                        cx="44"
+                        cy="44"
+                        r={ringRadius}
+                        stroke="rgba(255,255,255,0.08)"
+                        strokeWidth="7"
+                        fill="transparent"
+                      />
+                      <circle
+                        cx="44"
+                        cy="44"
+                        r={ringRadius}
+                        stroke="#F59E0B"
+                        strokeWidth="7"
+                        strokeLinecap="round"
+                        strokeDasharray={ringCircumference}
+                        strokeDashoffset={ringOffset}
+                        fill="transparent"
+                        className="transition-all duration-1000 ease-out"
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span className="text-sm font-black text-white tabular-nums">{streakProgress}%</span>
+                      <span className="text-[9px] text-zinc-400 uppercase font-bold">Mingguan</span>
+                    </div>
+                  </div>
+                  <div className="pr-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Progress Sesi</span>
+                    <strong className="text-base font-extrabold text-white block mt-0.5">
+                      {currentStreak} / {targetDays} Hari
+                    </strong>
+                    <span className="text-[11px] text-emerald-400 font-medium flex items-center gap-1 mt-0.5">
+                      <Flame className="w-3 h-3 fill-emerald-400" /> Konsisten
+                    </span>
+                  </div>
+                </div>
+                )}
               </div>
             </div>
-            <StatusBadge status={isPaid ? "ONLINE" : "BELUM AKTIF"} size="xs" />
-          </div>
 
-          {isPaid ? (
-            <button
-              onClick={onOpenCheckIn}
-              className="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <QrCode className="w-4 h-4 text-neutral-950" />
-              Buka QR Presensi
-            </button>
-          ) : (
-            <button
-              onClick={() => onOpenPayment({
-                id: 'bulanan',
-                name: 'Paket Bulanan (Monthly Pass)',
-                price: 100000,
-                priceStr: 'Rp 100.000',
-                durationStr: '30 Hari Penuh'
-              })}
-              className="w-full py-3 px-4 rounded-xl bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/40 text-amber-400 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <Lock className="w-4 h-4 text-amber-400" />
-              Aktifkan Paket untuk Presensi (Buka QR)
-            </button>
-          )}
-          
-          <div className="flex items-center gap-1.5 justify-center text-[11px] text-zinc-400">
-            {isPaid ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Tinggal di-scan petugas kasir / turnstile gym</span>
-              </>
-            ) : (
-              <>
-                <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-                <span>QR aktif setelah Anda menyelesaikan pembayaran paket</span>
-              </>
-            )}
-          </div>
-        </section>
-
-        {/* Digital Membership Pass Card */}
-        <section className="bg-[#111319] rounded-2xl p-5 border border-white/[0.08] flex flex-col justify-between space-y-4">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-amber-400 flex items-center justify-center shrink-0">
-                <CreditCard className="w-5 h-5 text-amber-400" />
-              </div>
-              <div>
-                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Membership</span>
-                <h3 className="text-sm font-bold text-white">
-                  {isPaid ? (user?.planName || 'Paket Bulanan (Monthly Pass)') : 'Belum Memilih Paket'}
-                </h3>
-              </div>
-            </div>
-            <StatusBadge status={isPaid ? "AKTIF" : "MENUNGGU BAYAR"} size="xs" />
-          </div>
-
-          <div className="bg-zinc-900/60 rounded-xl p-3 border border-white/[0.04] flex items-center justify-between text-xs">
-            <div>
-              <span className="text-[10px] text-zinc-400 block font-medium">Masa Berlaku</span>
-              <span className={`font-semibold ${isPaid ? 'text-zinc-200' : 'text-amber-400'}`}>
-                {isPaid ? (user?.validUntil || 'Aktif s/d 1 Bulan') : 'Belum Aktif (Perlu Bayar)'}
-              </span>
-            </div>
-            <div className="text-right">
-              <span className="text-[10px] text-zinc-400 block font-medium">Status Akses</span>
-              <span className={`font-semibold ${isPaid ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {isPaid ? 'Akses Penuh Cabang' : 'Akses Terkunci'}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onOpenCard}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1.5 border border-zinc-700/60 transition-all cursor-pointer"
-            >
-              <span>Kartu Member Digital</span>
-              <ChevronRight className="w-4 h-4 text-zinc-400" />
-            </button>
-            <button
-              onClick={() => onOpenPayment({
-                id: user?.planId || 'bulanan',
-                name: user?.planName || 'Paket Bulanan (Monthly Pass)',
-                price: user?.planId === 'tahunan' ? 1200000 : user?.planId === 'per_visit' ? 25000 : 100000,
-                priceStr: user?.planId === 'tahunan' ? 'Rp 1.200.000' : user?.planId === 'per_visit' ? 'Rp 25.000' : 'Rp 100.000',
-                durationStr: user?.planId === 'tahunan' ? '365 Hari' : user?.planId === 'per_visit' ? '1 Hari' : '30 Hari'
-              })}
-              title="Perpanjang atau ganti paket membership"
-              className="py-2.5 px-3 rounded-xl bg-amber-400/10 hover:bg-amber-400/20 text-amber-400 border border-amber-400/30 font-bold text-xs transition-all cursor-pointer shrink-0"
-            >
-              {isPaid ? 'Perpanjang' : 'Bayar Paket'}
-            </button>
-          </div>
-        </section>
-      </div>
-
-      {/* 3. Ringkasan Metrik Kehadiran (2 Kolom) */}
-      <section className="grid grid-cols-2 gap-3 md:gap-4">
-        {/* Total Check-ins */}
-        <div className="bg-[#111319] rounded-2xl p-4.5 md:p-5 border border-white/[0.08]">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium text-zinc-400">Total Hadir</span>
-            <div className="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-300 flex items-center justify-center">
-              <CalendarCheck className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl md:text-3xl font-bold text-white tabular-nums">
-              {stats?.totalCheckIns || 0}
-            </span>
-            <span className="text-xs text-zinc-400 font-medium">kali kunjungan</span>
-          </div>
-          <p className="text-[11px] text-emerald-400 font-medium mt-1.5 flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5" /> Presensi aktif tercatat
-          </p>
-        </div>
-
-        {/* Konsistensi Streak */}
-        <div className="bg-[#111319] rounded-2xl p-4.5 md:p-5 border border-white/[0.08]">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium text-zinc-400">Streak Latihan</span>
-            <div className="w-7 h-7 rounded-lg bg-amber-400/10 text-amber-400 flex items-center justify-center">
-              <Flame className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl md:text-3xl font-bold text-white tabular-nums">
-              {currentStreak}
-            </span>
-            <span className="text-xs text-zinc-400 font-medium">hari beruntun</span>
-          </div>
-          <p className="text-[11px] text-zinc-400 font-medium mt-1.5">
-            Target rutin {targetDays} hari / minggu
-          </p>
-        </div>
-      </section>
-
-      {/* 4. Rekomendasi Program & Nutrisi */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-zinc-800 text-zinc-300 flex items-center justify-center">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            </div>
-            <h2 className="text-sm font-bold text-white">Program & Nutrisi Anda</h2>
-          </div>
-          <button
-            onClick={() => onNavigateTab('recommendations')}
-            className="text-xs font-semibold text-zinc-400 hover:text-white flex items-center gap-0.5 transition-colors cursor-pointer"
-          >
-            Lihat Lengkap
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-          {/* Card Split Latihan */}
-          <div 
-            onClick={() => onNavigateTab('recommendations')}
-            className="bg-[#111319] hover:bg-[#151821] border border-white/[0.08] rounded-2xl p-5 transition-all cursor-pointer space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0">
-                  <Dumbbell className="w-5 h-5" />
+            {/* Bottom Metric Strip + Primary QR Check-In CTA */}
+            <div className="relative z-10 mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+              <div className="grid grid-cols-3 gap-2 sm:gap-6 text-center sm:text-left bg-zinc-950/55 sm:bg-transparent p-3 sm:p-0 rounded-2xl border border-white/[0.06] sm:border-0">
+                <div>
+                  <span className="text-[10px] sm:text-[11px] text-zinc-400 block">Total Hadir</span>
+                  <strong className="text-base sm:text-lg font-extrabold text-white tabular-nums">
+                    <AnimatedCounter value={stats?.totalCheckIns || 0} />
+                  </strong>
+                  <span className="text-[10px] text-zinc-500 ml-1">sesi</span>
+                </div>
+                <div className="border-x border-white/[0.06] sm:border-0 px-1 sm:px-0">
+                  <span className="text-[10px] sm:text-[11px] text-zinc-400 block">Streak Aktif</span>
+                  <strong className="text-base sm:text-lg font-extrabold text-amber-400 tabular-nums">
+                    <AnimatedCounter value={currentStreak} />
+                  </strong>
+                  <span className="text-[10px] text-zinc-500 ml-1">hari</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">Program Latihan</span>
-                  <h3 className="text-sm font-bold text-white">{workoutSplit.splitName}</h3>
+                  <span className="text-[10px] sm:text-[11px] text-zinc-400 block">Indeks BMI</span>
+                  <strong className="text-base sm:text-lg font-extrabold text-white tabular-nums">{bmiValue}</strong>
+                  <span className="text-[10px] text-emerald-400 ml-1 font-semibold block sm:inline">Ideal</span>
                 </div>
               </div>
-              <StatusBadge status="BASELINE" size="xs" />
-            </div>
-            <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
-              {workoutSplit.description}
-            </p>
-            <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs">
-              <span className="text-zinc-400">Frekuensi: {profile?.daysPerWeek || 4} hari / minggu</span>
-              <span className="font-semibold text-zinc-200 flex items-center gap-0.5">Detail <ChevronRight className="w-3 h-3 text-zinc-400" /></span>
-            </div>
-          </div>
 
-          {/* Card Target Nutrisi */}
-          <div 
+              {isPaid ? (
+                <button
+                  onClick={onOpenCheckIn}
+                  className="w-full sm:w-auto min-h-[44px] py-3 px-5 rounded-xl btn-gold-luxury text-xs flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                >
+                  <QrCode className="w-4 h-4 text-neutral-950" />
+                  <span>Scan QR Presensi</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('dashboard-choose-plan');
+                    if (el) {
+                      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    } else {
+                      onOpenPayment({
+                        id: 'bulanan',
+                        name: stats?.gymSettings?.planMonthlyName || 'Paket Bulanan (Monthly Pass)',
+                        price: priceMonthly,
+                        numericPrice: priceMonthly
+                      });
+                    }
+                  }}
+                  className="w-full sm:w-auto min-h-[44px] py-3 px-5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shrink-0 transition-all"
+                >
+                  <Lock className="w-4 h-4 text-amber-400" />
+                  <span>Pilih Paket Membership</span>
+                </button>
+              )}
+            </div>
+          </section>
+        </ScrollReveal>
+
+        {/* BENTO 2: 3D INTERACTIVE HOLOGRAPHIC MEMBER PASS WIDGET */}
+        {stats?.gymSettings?.showMemberDigitalPass !== false && (
+        <ScrollReveal animation="animate__fadeInRight" delay={100} className="lg:col-span-5 flex">
+          <Tilt3DCard
+            intensity={9}
+            scale={1.015}
+            className="w-full rounded-3xl p-6 flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-[#181C29] via-[#11141E] to-[#0B0D14] border border-amber-400/30 shadow-2xl"
+          >
+            {/* Subtle Metallic Grid Pattern */}
+            <div className="absolute inset-0 bento-grid-bg opacity-45 pointer-events-none" />
+            <div className="absolute -right-12 -top-12 w-40 h-40 rounded-full bg-amber-400/10 blur-2xl pointer-events-none" />
+
+            {/* Pass Header */}
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-zinc-900 border border-white/10 p-1.5 flex items-center justify-center">
+                  <img src="/logo.png" alt="Trisis Gym" className="w-full h-full object-contain" />
+                </div>
+                <div>
+                  <span className="text-xs font-black tracking-wider text-white block">TRISIS GYM PASS</span>
+                  <span className="text-[10px] text-zinc-400 block">Official Digital Membership</span>
+                </div>
+              </div>
+              <StatusBadge status={isPaid ? 'AKTIF' : 'MENUNGGU BAYAR'} size="xs" />
+            </div>
+
+            {/* Pass Middle: Member Identity & Plan */}
+            <div className="relative z-10 my-5 p-4 rounded-2xl bg-neutral-950/60 border border-white/[0.07] flex items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">Pemegang Kartu</span>
+                <strong className="text-base font-bold text-white truncate block">{user?.name || 'Budi Santoso'}</strong>
+                <span className="font-mono text-xs font-bold text-amber-400 block">
+                  {user?.memberId || 'TRISIS-2026-089'}
+                </span>
+              </div>
+
+              <button
+                onClick={onOpenCard}
+                title="Buka Kartu 3D & Barcode"
+                className="w-14 h-14 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-md hover:scale-105 transition-transform cursor-pointer"
+              >
+                <QrCode className="w-10 h-10 text-neutral-950" />
+              </button>
+            </div>
+
+            {/* Pass Footer: Plan Details & Actions */}
+            <div className="relative z-10 space-y-3">
+              <div className="flex items-center justify-between text-xs px-1">
+                <div>
+                  <span className="text-[10px] text-zinc-400 block">Paket Langganan</span>
+                  <strong className="text-zinc-100 font-semibold">
+                    {isPaid ? (user?.planName || 'Paket Bulanan (Monthly Pass)') : 'Belum Aktif'}
+                  </strong>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] text-zinc-400 block">Berlaku Sampai</span>
+                  <strong className="text-amber-300 font-semibold">
+                    {isPaid ? (user?.validUntil || '30 Hari Aktif') : '-'}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  onClick={onOpenCard}
+                  className="py-2.5 px-3 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 border border-white/10 transition-all cursor-pointer"
+                >
+                  <CreditCard className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Kartu 3D Penuh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenPayment({
+                    id: user?.planId || 'bulanan',
+                    name: user?.planName && user?.planId ? user.planName : (stats?.gymSettings?.planMonthlyName || 'Paket Bulanan (Monthly Pass)'),
+                    numericPrice: user?.planId === 'tahunan' ? priceAnnual : user?.planId === 'per_visit' ? pricePerVisit : priceMonthly
+                  })}
+                  className="py-2.5 px-3 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/30 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{isPaid ? 'Perpanjang / Ganti' : 'Pilih & Bayar'}</span>
+                </button>
+              </div>
+            </div>
+          </Tilt3DCard>
+        </ScrollReveal>
+        )}
+      </div>
+
+      {/* ====================================================================
+          ROW 2: INTERACTIVE WORKOUT DAY PREVIEW (7 COL) + MACRO RING CHART (5 COL)
+         ==================================================================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* BENTO 3: INTERACTIVE WORKOUT SPLIT & DAY SWITCHER */}
+        {stats?.gymSettings?.showMemberWorkoutPreview !== false && (
+        <ScrollReveal animation="animate__fadeInUp" delay={120} className="lg:col-span-7 flex">
+          <section className="card-luxury rounded-3xl p-6 w-full flex flex-col justify-between space-y-4">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-400/15 border border-amber-400/30 text-amber-400 flex items-center justify-center shrink-0">
+                    <Dumbbell className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base font-bold text-white">
+                        {workoutSplit.splitName || workoutSplit.recommendedSplit}
+                      </h2>
+                    </div>
+                    <p className="text-xs text-zinc-400">
+                      Rekomendasi Random Forest Classifier • Confidence {workoutSplit.confidenceScore || workoutSplit.confidence}%
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => onNavigateTab('recommendations')}
+                  className="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Panduan Lengkap</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Interactive Day Pill Selector right on Dashboard */}
+              {scheduleDays.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  {scheduleDays.map((d, idx) => {
+                    const isSelected = selectedDayIdx === idx;
+                    return (
+                      <button
+                        key={d.day || idx}
+                        type="button"
+                        onClick={() => setSelectedDayIdx(idx)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 transition-all cursor-pointer border ${
+                          isSelected
+                            ? 'bg-amber-400 text-neutral-950 border-amber-400 font-bold shadow-md shadow-amber-400/20'
+                            : 'bg-zinc-900/80 text-zinc-400 border-white/[0.06] hover:text-white hover:bg-zinc-800'
+                        }`}
+                      >
+                        Hari {d.day || idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Active Day Exercise Preview Box */}
+              {currentDayPlan && (
+                <div className="p-4 rounded-2xl bg-zinc-950/65 border border-white/[0.07] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
+                        Jadwal Hari {currentDayPlan.day}
+                      </span>
+                      <strong className="text-sm font-bold text-white">{currentDayPlan.focus || currentDayPlan.name}</strong>
+                    </div>
+                    <span className="text-[11px] text-zinc-400 font-medium">
+                      {currentDayPlan.exercises ? `${currentDayPlan.exercises.length} Gerakan` : 'Active Recovery'}
+                    </span>
+                  </div>
+
+                  {currentDayPlan.exercises && currentDayPlan.exercises.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {currentDayPlan.exercises.map((ex, i) => (
+                        <div
+                          key={i}
+                          onClick={() => onNavigateTab('recommendations')}
+                          className="p-2.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/[0.05] hover:border-amber-400/30 flex items-center justify-between text-xs cursor-pointer transition-all group"
+                        >
+                          <span className="font-medium text-zinc-200 group-hover:text-white truncate">{ex}</span>
+                          <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-amber-400 shrink-0" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-400">
+                      Hari pemulihan otot & jaringan saraf. Fokus pada peregangan ringan, hidrasi, dan tidur cukup.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs text-zinc-400">
+              <span>Frekuensi: <strong className="text-zinc-200">{targetDays} hari / minggu</strong></span>
+              <button
+                onClick={() => onNavigateTab('profile')}
+                className="text-zinc-300 hover:text-amber-400 font-medium cursor-pointer transition-colors"
+              >
+                Ubah Target Fisik →
+              </button>
+            </div>
+          </section>
+        </ScrollReveal>
+        )}
+
+        {/* BENTO 4: INTERACTIVE NUTRITION & SVG DONUT CHART */}
+        {stats?.gymSettings?.showMemberMacroPreview !== false && (
+        <ScrollReveal animation="animate__fadeInUp" delay={200} className="lg:col-span-5 flex">
+          <Tilt3DCard
+            intensity={5}
+            scale={1.01}
             onClick={() => onNavigateTab('recommendations')}
-            className="bg-[#111319] hover:bg-[#151821] border border-white/[0.08] rounded-2xl p-5 transition-all cursor-pointer space-y-3"
+            className="card-luxury-interactive rounded-3xl p-6 w-full flex flex-col justify-between space-y-5 cursor-pointer group"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-zinc-800 text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
                   <Utensils className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">Target Energi & Makro</span>
-                  <h3 className="text-sm font-bold text-white">
-                    {macroEstimates.targetCalories} <span className="text-xs font-normal text-zinc-400">kkal / hari</span>
-                  </h3>
+                  <h2 className="text-base font-bold text-white group-hover:text-emerald-400 transition-colors">
+                    Target Energi & Makro
+                  </h2>
+                  <p className="text-xs text-zinc-400">Formula Ilmiah Mifflin-St Jeor</p>
                 </div>
               </div>
-              <StatusBadge status="BASELINE" size="xs" />
+              <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all" />
             </div>
 
-            {/* 3 Mini Boxes untuk Makro */}
-            <div className="grid grid-cols-3 gap-2 text-center text-xs pt-1">
-              <div className="bg-zinc-900/60 rounded-xl py-2 px-1 border border-white/[0.04]">
-                <span className="block text-[10px] text-zinc-400 font-medium">Protein</span>
-                <span className="font-bold text-white">{macroEstimates.macros.protein.grams}g</span>
+            {/* Center Visual: Calorie Counter + Macro Distribution Bar */}
+            <div className="p-4 rounded-2xl bg-zinc-950/65 border border-white/[0.07] space-y-3.5">
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Kebutuhan Harian</span>
+                  <div className="flex items-baseline gap-1.5 mt-0.5">
+                    <strong className="text-2xl sm:text-3xl font-black text-white tabular-nums">
+                      <AnimatedCounter value={macroEstimates.targetCalories} formatLocale />
+                    </strong>
+                    <span className="text-xs font-semibold text-emerald-400">kkal / hari</span>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] text-zinc-400 block">TDEE Pemeliharaan</span>
+                  <span className="text-xs font-bold text-zinc-300 tabular-nums">{macroEstimates.tdee} kkal</span>
+                </div>
               </div>
-              <div className="bg-zinc-900/60 rounded-xl py-2 px-1 border border-white/[0.04]">
-                <span className="block text-[10px] text-zinc-400 font-medium">Karbo</span>
-                <span className="font-bold text-white">{macroEstimates.macros.carbs.grams}g</span>
+
+              {/* Multi-Segment Macro Proportion Bar */}
+              <div className="w-full h-2.5 rounded-full bg-zinc-900 overflow-hidden flex gap-0.5 p-0.5 border border-white/[0.05]">
+                <div style={{ width: `${pPct}%` }} className="h-full bg-amber-400 rounded-l-full transition-all duration-700" title={`Protein ${pPct}%`} />
+                <div style={{ width: `${cPct}%` }} className="h-full bg-emerald-400 transition-all duration-700" title={`Karbohidrat ${cPct}%`} />
+                <div style={{ width: `${fPct}%` }} className="h-full bg-sky-400 rounded-r-full transition-all duration-700" title={`Lemak ${fPct}%`} />
               </div>
-              <div className="bg-zinc-900/60 rounded-xl py-2 px-1 border border-white/[0.04]">
-                <span className="block text-[10px] text-zinc-400 font-medium">Lemak</span>
-                <span className="font-bold text-white">{macroEstimates.macros.fat.grams}g</span>
+
+              {/* 3 Macro Columns */}
+              <div className="grid grid-cols-3 gap-2.5 pt-1">
+                <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-white/[0.05]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-amber-400" />
+                    <span className="text-[10px] text-zinc-400 font-medium">Protein</span>
+                  </div>
+                  <strong className="text-sm font-extrabold text-white block mt-1">
+                    {macroEstimates.macros.protein.grams}g
+                  </strong>
+                  <span className="text-[10px] text-zinc-500">{pPct}% kal</span>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-white/[0.05]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                    <span className="text-[10px] text-zinc-400 font-medium">Karbo</span>
+                  </div>
+                  <strong className="text-sm font-extrabold text-white block mt-1">
+                    {macroEstimates.macros.carbs.grams}g
+                  </strong>
+                  <span className="text-[10px] text-zinc-500">{cPct}% kal</span>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-white/[0.05]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-sky-400" />
+                    <span className="text-[10px] text-zinc-400 font-medium">Lemak</span>
+                  </div>
+                  <strong className="text-sm font-extrabold text-white block mt-1">
+                    {macroEstimates.macros.fat.grams}g
+                  </strong>
+                  <span className="text-[10px] text-zinc-500">{fPct}% kal</span>
+                </div>
               </div>
             </div>
-          </div>
+
+            <div className="pt-1 flex items-center justify-between text-xs">
+              <span className="text-zinc-400">Termasuk rekomendasi menu harian</span>
+              <span className="font-bold text-emerald-400">Lihat Menu →</span>
+            </div>
+          </Tilt3DCard>
+        </ScrollReveal>
+        )}
+      </div>
+
+      {/* ====================================================================
+          ROW 3: QUICK SHORTCUT BAR KE RIWAYAT AKTIVITAS & PROFIL
+         ==================================================================== */}
+      <ScrollReveal animation="animate__fadeInUp" delay={260}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <button
+            onClick={() => onNavigateTab('activity')}
+            className="p-4 rounded-2xl card-luxury-interactive text-left flex items-center justify-between cursor-pointer group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/10 text-amber-400 flex items-center justify-center">
+                <Activity className="w-4 h-4" />
+              </div>
+              <div>
+                <strong className="text-xs font-bold text-white block group-hover:text-amber-400 transition-colors">
+                  Riwayat Presensi & Kehadiran
+                </strong>
+                <span className="text-[11px] text-zinc-400">Lihat catatan jam kedatangan Anda di Trisis Gym</span>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all" />
+          </button>
+
+          <button
+            onClick={() => onNavigateTab('profile')}
+            className="p-4 rounded-2xl card-luxury-interactive text-left flex items-center justify-between cursor-pointer group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-white/10 text-emerald-400 flex items-center justify-center">
+                <User className="w-4 h-4" />
+              </div>
+              <div>
+                <strong className="text-xs font-bold text-white block group-hover:text-emerald-400 transition-colors">
+                  Perbarui Parameter Tubuh & Analisis BMI
+                </strong>
+                <span className="text-[11px] text-zinc-400">
+                  Tinggi {profile?.height || 172} cm • Berat {profile?.weight || 68} kg • Berat Ideal Sistem:{' '}
+                  {(((Number(profile?.height) || 172) - 100) * (profile?.gender === 'female' ? 0.85 : 0.9)).toFixed(1)} kg
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all" />
+          </button>
         </div>
-      </section>
-
-      {/* 5. Pintasan Riwayat Aktivitas */}
-      <section className="pt-1">
-        <button
-          onClick={() => onNavigateTab('activity')}
-          className="w-full py-3.5 px-5 rounded-2xl bg-[#111319] hover:bg-[#151821] border border-white/[0.08] text-zinc-300 text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer"
-        >
-          <span className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-300 flex items-center justify-center">
-              <Clock className="w-3.5 h-3.5" />
-            </div>
-            <span>Lihat Riwayat Presensi & Aktivitas</span>
-          </span>
-          <ArrowRight className="w-4 h-4 text-zinc-500" />
-        </button>
-      </section>
+      </ScrollReveal>
     </div>
   );
 }

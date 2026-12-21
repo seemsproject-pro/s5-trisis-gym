@@ -5,11 +5,10 @@ import {
   X, 
   Bot, 
   User, 
-  Key, 
   HelpCircle,
   RotateCcw
 } from 'lucide-react';
-import { askGeminiCoach, isGeminiKeyConfigured } from '../services/geminiService';
+import { askGeminiCoach, fetchCoachServerStatus } from '../services/geminiService';
 
 const SUGGESTIONS = [
   'Berapa jeda istirahat ideal antar set?',
@@ -29,8 +28,7 @@ export default function GeminiCoachModal({
   onClose, 
   profile, 
   workoutSplit, 
-  macroEstimates,
-  onOpenApiKeyModal 
+  macroEstimates
 }) {
   const [messages, setMessages] = useState([
     {
@@ -41,9 +39,17 @@ export default function GeminiCoachModal({
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isConfigured, setIsConfigured] = useState(false);
   const messagesEndRef = useRef(null);
 
-  const isConfigured = isGeminiKeyConfigured();
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    fetchCoachServerStatus().then((st) => {
+      if (active) setIsConfigured(Boolean(st.configured));
+    });
+    return () => { active = false; };
+  }, [isOpen]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -154,13 +160,6 @@ export default function GeminiCoachModal({
               className="w-8 h-8 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={onOpenApiKeyModal}
-              title="Atur API Key"
-              className="w-8 h-8 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-amber-400 flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <Key className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={onClose}

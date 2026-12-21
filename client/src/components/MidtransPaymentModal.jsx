@@ -1,43 +1,38 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  ShieldCheck, 
-  QrCode, 
-  CheckCircle2, 
-  Loader2, 
-  Copy, 
-  ExternalLink, 
-  Clock, 
-  AlertCircle,
+import {
+  X,
+  ShieldCheck,
+  QrCode,
+  CheckCircle2,
+  Loader2,
+  Copy,
+  Clock,
   Smartphone,
-  CreditCard,
   Building2,
   Sparkles
 } from 'lucide-react';
+
+function buildOrderId() {
+  const randomTrx = Math.floor(100000 + Math.random() * 900000);
+  return `TRISIS-DEMO-${randomTrx}`;
+}
 
 export default function MidtransPaymentModal({
   isOpen,
   onClose,
   selectedPlan,
-  onPaymentSuccess,
-  user
+  gymSettings = {},
+  onPaymentSuccess
 }) {
+  const initialPlanId = selectedPlan?.id === 'harian' ? 'per_visit' : (selectedPlan?.id || 'bulanan');
+  const [activePlanId, setActivePlanId] = useState(initialPlanId);
   const [paymentMethod, setPaymentMethod] = useState('QRIS'); // 'QRIS' | 'VA_BCA' | 'KASIR'
   const [processing, setProcessing] = useState(false);
   const [paidSuccess, setPaidSuccess] = useState(false);
-  const [orderId, setOrderId] = useState('');
+  const [orderId] = useState(() => buildOrderId());
+  const [openedAtMs] = useState(() => Date.now());
   const [countdown, setCountdown] = useState(900); // 15 menit
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      const randomTrx = Math.floor(100000 + Math.random() * 900000);
-      setOrderId(`TRISIS-MIDTRANS-${randomTrx}`);
-      setCountdown(900);
-      setPaidSuccess(false);
-      setProcessing(false);
-    }
-  }, [isOpen, selectedPlan]);
 
   // Countdown timer 15 menit
   useEffect(() => {
@@ -50,15 +45,37 @@ export default function MidtransPaymentModal({
 
   if (!isOpen) return null;
 
-  const planId = selectedPlan?.id || 'bulanan';
-  const planName = selectedPlan?.name || (
-    planId === 'per_visit' || planId === 'harian' ? 'Paket Per-Visit (Harian)' :
-    planId === 'tahunan' ? 'Paket Tahunan (Annual Pass)' : 'Paket Bulanan (Monthly Pass)'
-  );
-  const numericPrice = selectedPlan?.numericPrice || (
-    planId === 'per_visit' || planId === 'harian' ? 25000 :
-    planId === 'tahunan' ? 1200000 : 100000
-  );
+  const planCatalog = [
+    {
+      id: 'per_visit',
+      shortLabel: 'Per-Visit',
+      name: gymSettings?.planPerVisitName || 'Paket Per-Visit (Harian)',
+      numericPrice: Number(gymSettings?.pricePerVisit ?? 25000)
+    },
+    {
+      id: 'bulanan',
+      shortLabel: 'Bulanan',
+      name: gymSettings?.planMonthlyName || 'Paket Bulanan (Monthly Pass)',
+      numericPrice: Number(gymSettings?.priceMonthly ?? 100000)
+    },
+    {
+      id: 'tahunan',
+      shortLabel: 'Tahunan',
+      name: gymSettings?.planAnnualName || 'Paket Tahunan (Annual Pass)',
+      numericPrice: Number(gymSettings?.priceAnnual ?? 1200000)
+    }
+  ];
+
+  const matchedPlan = planCatalog.find((p) => p.id === activePlanId) || planCatalog[1];
+  const planId = matchedPlan.id;
+  const planName =
+    selectedPlan?.id === planId && selectedPlan?.name
+      ? selectedPlan.name
+      : matchedPlan.name;
+  const numericPrice =
+    selectedPlan?.id === planId && (selectedPlan?.numericPrice ?? selectedPlan?.price)
+      ? Number(selectedPlan.numericPrice ?? selectedPlan.price)
+      : matchedPlan.numericPrice;
 
   const formattedPrice = new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -66,18 +83,17 @@ export default function MidtransPaymentModal({
     maximumFractionDigits: 0
   }).format(numericPrice);
 
-  // Perhitungan masa berlaku akurat sesuai rekaman audio
-  const now = new Date();
+  // Perhitungan masa berlaku berdasarkan waktu modal dibuka (pure render)
   let validityText = '';
   if (planId === 'per_visit' || planId === 'harian') {
-    const todayStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const todayStr = new Date(openedAtMs).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
     validityText = `Berlaku Hari Ini Saja (${todayStr} s/d 21.30 WIB)`;
   } else if (planId === 'tahunan') {
-    const futureDate = new Date(now.getTime() + 365 * 24 * 3600 * 1000);
+    const futureDate = new Date(openedAtMs + 365 * 24 * 3600 * 1000);
     const dateStr = futureDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
     validityText = `Berlaku 365 Hari (s/d ${dateStr})`;
   } else {
-    const futureDate = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
+    const futureDate = new Date(openedAtMs + 30 * 24 * 3600 * 1000);
     const dateStr = futureDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
     validityText = `Berlaku 30 Hari Penuh (s/d ${dateStr})`;
   }
@@ -115,9 +131,9 @@ export default function MidtransPaymentModal({
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-white">Payment Gateway</span>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                  Midtrans & QRIS
+                <span className="text-xs font-bold text-white">Simulasi Pembayaran</span>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  DEMO — BUKAN TRANSAKSI NYATA
                 </span>
               </div>
               <p className="text-[10px] text-zinc-400 font-mono mt-0.5">{orderId}</p>
@@ -141,9 +157,9 @@ export default function MidtransPaymentModal({
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-                  Midtrans Webhook Verified
+                  Simulasi Aktivasi Demo Berhasil
                 </span>
-                <h3 className="text-lg font-bold text-white mt-2">Pembayaran Berhasil Diverifikasi!</h3>
+                <h3 className="text-lg font-bold text-white mt-2">Paket Demo Berhasil Diaktifkan!</h3>
                 <p className="text-xs text-zinc-400 mt-1">
                   Paket keanggotaan Anda kini aktif. QR Code kartu member siap digunakan untuk presensi.
                 </p>
@@ -179,8 +195,32 @@ export default function MidtransPaymentModal({
               </button>
             </div>
           ) : (
-            /* STATE PILIH METODE & QRIS */
+            /* STATE PILIH PAKET, METODE & QRIS */
             <>
+              {/* Plan Switcher di dalam Akun Member */}
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold text-zinc-400">Pilih Paket Keanggotaan</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {planCatalog.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setActivePlanId(p.id)}
+                      className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                        planId === p.id
+                          ? 'bg-amber-400/15 border-amber-400 text-amber-300 font-bold'
+                          : 'bg-zinc-900 border-white/[0.06] text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      <span className="text-[11px] block font-bold">{p.shortLabel}</span>
+                      <span className="text-[10px] font-mono opacity-90">
+                        Rp {(p.numericPrice / 1000).toLocaleString('id-ID')}k
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Order Summary Box */}
               <div className="bg-zinc-900/80 rounded-xl p-4 border border-white/[0.06] space-y-2">
                 <div className="flex items-center justify-between">
@@ -333,7 +373,7 @@ export default function MidtransPaymentModal({
                 </button>
 
                 <p className="text-[10px] text-center text-zinc-500">
-                  🔒 Terhubung dengan Midtrans Payment Gateway Sandbox Environment.
+                  Mode Simulasi Demo — Tidak memproses transaksi uang nyata maupun gateway produksi.
                 </p>
               </div>
             </>

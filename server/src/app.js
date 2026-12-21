@@ -1,6 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 
 import authRoutes from './routes/authRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
@@ -8,18 +11,71 @@ import checkinRoutes from './routes/checkinRoutes.js';
 import gymSettingsRoutes from './routes/gymSettingsRoutes.js';
 import membershipRoutes from './routes/membershipRoutes.js';
 import recommendationRoutes from './routes/recommendationRoutes.js';
+import coachRoutes from './routes/coachRoutes.js';
+import { isDbConnected } from './config/db.js';
+import { isProductionEnv } from './config/security.js';
 
 dotenv.config();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const CLIENT_DIST_PATH = path.resolve(__dirname, '../../client/dist');
+
 const app = express();
 
-// Middleware
+function buildAllowedOrigins() {
+  const origins = new Set([
+    'https://client-nine-lake-10.vercel.app'
+  ]);
+
+  if (process.env.CLIENT_URL) {
+    origins.add(process.env.CLIENT_URL.trim());
+  }
+  if (process.env.VERCEL_URL) {
+    origins.add(`https://${process.env.VERCEL_URL.trim()}`);
+  }
+  if (process.env.ALLOWED_ORIGINS) {
+    for (const o of process.env.ALLOWED_ORIGINS.split(',')) {
+      const clean = o.trim();
+      if (clean) origins.add(clean);
+    }
+  }
+  if (!isProductionEnv()) {
+    origins.add('http://localhost:5173');
+    origins.add('http://localhost:5174');
+    origins.add('http://127.0.0.1:5173');
+    origins.add('http://localhost:5000');
+  }
+  return origins;
+}
+
+// Middleware Keamanan HTTP Headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.path.startsWith('/api/auth')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+  }
+  next();
+});
+
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: (origin, callback) => {
+    // Izinkan request same-origin / server-to-server tanpa header Origin
+    if (!origin) return callback(null, true);
+    const allowedOrigins = buildAllowedOrigins();
+    if (allowedOrigins.has(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true
 }));
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Health Check
@@ -27,6 +83,8 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     message: 'Backend API Trisis Gym Berjalan Normal',
+    storage: isDbConnected ? 'mysql' : 'tmp-fallback',
+    database: isDbConnected ? 'mysql_connected' : 'local_persistent_store',
     timestamp: new Date().toISOString()
   });
 });
@@ -38,21 +96,33 @@ app.use('/api/checkins', checkinRoutes);
 app.use('/api/gym-settings', gymSettingsRoutes);
 app.use('/api/memberships', membershipRoutes);
 app.use('/api/recommendations', recommendationRoutes);
+app.use('/api/coach', coachRoutes);
+
+// Serve Frontend Production Build (client/dist) untuk Single-Tunnel Lokal (non-Vercel)
+if (!process.env.VERCEL && fs.existsSync(CLIENT_DIST_PATH)) {
+  app.use(express.static(CLIENT_DIST_PATH));
+
+  app.get(/^(?!\/api).*/, (req, res) => {
+    res.sendFile(path.join(CLIENT_DIST_PATH, 'index.html'));
+  });
+}
 
 // 404 Handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: `Endpoint ${req.method} ${req.url} tidak ditemukan.`
+    message: `Endpoint ${req.method} ${req.path} tidak ditemukan.`
   });
 });
 
-// Error Handler
-app.use((err, req, res, next) => {
-  console.error('[Server Error]:', err);
-  res.status(500).json({
+// Error Handler (tidak pernah membocorkan stack trace ke klien)
+app.use((err, req, res, _next) => {
+  console.error('[Server Error]:', err.message);
+  res.status(err.status || 500).json({
     success: false,
-    message: err.message || 'Terjadi kesalahan internal pada server.'
+    message: isProductionEnv()
+      ? 'Terjadi kesalahan internal pada server.'
+      : (err.message || 'Terjadi kesalahan internal pada server.')
   });
 });
 

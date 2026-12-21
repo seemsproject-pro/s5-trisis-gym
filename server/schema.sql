@@ -11,14 +11,17 @@ USE `trisis_gym`;
 
 -- 1. TABEL PENGGUNA & HAK AKSES (MEMBER & ADMIN)
 CREATE TABLE IF NOT EXISTS `users` (
-  `id` VARCHAR(36) NOT NULL,
+  `id` VARCHAR(64) NOT NULL,
   `email` VARCHAR(191) NOT NULL UNIQUE,
   `password_hash` VARCHAR(255) NOT NULL,
   `full_name` VARCHAR(150) NOT NULL,
-  `phone` VARCHAR(25) DEFAULT NULL,
-  `role` ENUM('member', 'admin') NOT NULL DEFAULT 'member',
+  `phone` VARCHAR(40) DEFAULT NULL,
+  `avatar_url` MEDIUMTEXT DEFAULT NULL,
+  `emergency_contact` VARCHAR(150) DEFAULT NULL,
+  `address` VARCHAR(255) DEFAULT NULL,
+  `role` VARCHAR(20) NOT NULL DEFAULT 'member',
   `member_id` VARCHAR(50) NOT NULL UNIQUE,
-  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -28,11 +31,11 @@ CREATE TABLE IF NOT EXISTS `users` (
 
 -- 2. TABEL STATUS MEMBERSHIP & PAKET ANGGOTA
 CREATE TABLE IF NOT EXISTS `memberships` (
-  `id` VARCHAR(36) NOT NULL,
-  `user_id` VARCHAR(36) NOT NULL,
-  `plan_id` ENUM('per_visit', 'mahasiswa', 'reguler', 'annual') NOT NULL DEFAULT 'reguler',
-  `plan_name` VARCHAR(100) NOT NULL,
-  `status` ENUM('active', 'expired', 'frozen') NOT NULL DEFAULT 'active',
+  `id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL,
+  `plan_id` VARCHAR(50) NOT NULL DEFAULT 'bulanan',
+  `plan_name` VARCHAR(120) NOT NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'active',
   `start_date` DATE NOT NULL,
   `end_date` DATE NOT NULL,
   `price_paid` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
@@ -46,16 +49,21 @@ CREATE TABLE IF NOT EXISTS `memberships` (
 
 -- 3. TABEL PROFIL KEBUGARAN & ASESMEN (INPUT MODEL & NUTRISI)
 CREATE TABLE IF NOT EXISTS `profiles` (
-  `id` VARCHAR(36) NOT NULL,
-  `user_id` VARCHAR(36) NOT NULL UNIQUE,
+  `id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL UNIQUE,
   `age` SMALLINT UNSIGNED NOT NULL DEFAULT 23,
-  `gender` ENUM('male', 'female') NOT NULL DEFAULT 'male',
+  `gender` VARCHAR(20) NOT NULL DEFAULT 'male',
   `height_cm` DECIMAL(5, 2) NOT NULL DEFAULT 172.00,
   `weight_kg` DECIMAL(5, 2) NOT NULL DEFAULT 68.00,
   `target_weight_kg` DECIMAL(5, 2) DEFAULT 72.00,
-  `fitness_goal` ENUM('fat_loss', 'muscle_building', 'general_fitness') NOT NULL DEFAULT 'muscle_building',
-  `experience_level` ENUM('beginner', 'intermediate', 'advanced') NOT NULL DEFAULT 'intermediate',
+  `fitness_goal` VARCHAR(50) NOT NULL DEFAULT 'muscle_building',
+  `experience_level` VARCHAR(50) NOT NULL DEFAULT 'intermediate',
   `days_per_week` TINYINT UNSIGNED NOT NULL DEFAULT 4,
+  `fat_percentage` DECIMAL(5, 2) DEFAULT NULL,
+  `water_intake` DECIMAL(4, 2) DEFAULT NULL,
+  `resting_bpm` SMALLINT UNSIGNED DEFAULT 64,
+  `workout_type` VARCHAR(30) DEFAULT 'strength',
+  `profile_completed` TINYINT(1) NOT NULL DEFAULT 1,
   `medical_notes` TEXT DEFAULT NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -65,13 +73,13 @@ CREATE TABLE IF NOT EXISTS `profiles` (
 
 -- 4. TABEL PRESENSI CHECK-IN KASIR & TURNSTILE
 CREATE TABLE IF NOT EXISTS `checkins` (
-  `id` VARCHAR(36) NOT NULL,
-  `user_id` VARCHAR(36) NOT NULL,
+  `id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL,
   `member_id` VARCHAR(50) NOT NULL,
   `checkin_date` DATE NOT NULL,
   `checkin_time` TIME NOT NULL,
-  `location` VARCHAR(100) NOT NULL DEFAULT 'Trisis Gym — Kasir & Turnstile Utama',
-  `method` ENUM('QR_SCAN_KASIR', 'MANUAL_KASIR') NOT NULL DEFAULT 'QR_SCAN_KASIR',
+  `location` VARCHAR(150) NOT NULL DEFAULT 'Trisis Gym — Kasir & Turnstile Utama',
+  `method` VARCHAR(50) NOT NULL DEFAULT 'QR_SCAN_KASIR',
   `notes` VARCHAR(255) DEFAULT NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -83,14 +91,15 @@ CREATE TABLE IF NOT EXISTS `checkins` (
 -- 5. TABEL PENGATURAN OPERASIONAL & KONTROL DASHBOARD (DIATUR ADMIN)
 CREATE TABLE IF NOT EXISTS `gym_settings` (
   `id` INT NOT NULL AUTO_INCREMENT,
-  `is_open` BOOLEAN NOT NULL DEFAULT TRUE,
-  `opening_hours` VARCHAR(100) NOT NULL DEFAULT '06:00 – 22:00 WIB',
-  `current_crowd_status` ENUM('pagi', 'siang', 'sore', 'malam') NOT NULL DEFAULT 'sore',
-  `current_occupancy` INT NOT NULL DEFAULT 35,
+  `is_open` TINYINT(1) NOT NULL DEFAULT 1,
+  `opening_hours` VARCHAR(100) NOT NULL DEFAULT '07.30 – 21.30 WIB',
+  `current_crowd_status` VARCHAR(30) NOT NULL DEFAULT 'sore',
+  `current_occupancy` INT NOT NULL DEFAULT 38,
   `max_capacity` INT NOT NULL DEFAULT 75,
   `announcement_text` TEXT DEFAULT NULL,
-  `announcement_active` BOOLEAN NOT NULL DEFAULT TRUE,
+  `announcement_active` TINYINT(1) NOT NULL DEFAULT 1,
   `trainer_on_duty` VARCHAR(150) DEFAULT 'Coach Randy & Coach Maya',
+  `cms_json` LONGTEXT DEFAULT NULL,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB;
@@ -115,9 +124,9 @@ CREATE TABLE IF NOT EXISTS `exercises` (
 
 -- 7. TABEL LOG REKOMENDASI WORKOUT & MAKRO PENGGUNA
 CREATE TABLE IF NOT EXISTS `recommendation_logs` (
-  `id` VARCHAR(36) NOT NULL,
-  `user_id` VARCHAR(36) NOT NULL,
-  `method_used` ENUM('BASELINE', 'RANDOM_FOREST', 'GEMINI_AI') NOT NULL DEFAULT 'BASELINE',
+  `id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL,
+  `method_used` VARCHAR(30) NOT NULL DEFAULT 'RANDOM_FOREST',
   `split_name` VARCHAR(100) NOT NULL,
   `target_calories` INT NOT NULL,
   `protein_grams` DECIMAL(6, 1) NOT NULL,

@@ -1,29 +1,34 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #090A0E;
-  --color-surface: #111319;
-  --color-surface-raised: #171922;
-  --color-surface-hover: #1C1F2B;
+  --color-canvas: #07080C;
+  --color-surface: #10121A;
+  --color-surface-raised: #161924;
+  --color-surface-hover: #1C202E;
   --color-brand-amber: #F59E0B;
   --color-brand-amber-hover: #D97706;
-  --color-brand-amber-subtle: rgba(245, 158, 11, 0.1);
+  --color-brand-amber-subtle: rgba(245, 158, 11, 0.12);
   --color-text-primary: #F8FAFC;
   --color-text-secondary: #94A3B8;
   --color-text-muted: #64748B;
   --color-border-default: rgba(255, 255, 255, 0.08);
   --color-border-subtle: rgba(255, 255, 255, 0.04);
-  --color-border-strong: rgba(255, 255, 255, 0.14);
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --color-border-strong: rgba(255, 255, 255, 0.15);
+  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 :root {
   color-scheme: dark;
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
-  background-color: #090A0E;
+  background-color: #07080C;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(245, 158, 11, 0.09), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(16, 185, 129, 0.05), transparent 70%);
+  background-attachment: fixed;
   color: #F8FAFC;
   font-family: var(--font-sans);
   min-height: 100vh;
@@ -31,101 +36,294 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Minimalist sleek scrollbar */
+/* Sleek modern scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #090A0E;
+  background: #07080C;
 }
 ::-webkit-scrollbar-thumb {
-  background: #20232E;
+  background: #232736;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2D3140;
+  background: #383E54;
 }
 
-/* Dynamic Motion & Keyframe Animations (Fitness First / Modern Athletic Style) */
-@keyframes marquee {
+/* ============================================================================
+   ANIMATE.CSS & MODERN MOTION KEYFRAMES
+   ============================================================================ */
+@keyframes animateFadeInUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes animateFadeInLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes animateFadeInRight {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes animateZoomIn {
+  from {
+    opacity: 0;
+    transform: scale3d(0.94, 0.94, 0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes animateBounceIn {
   0% {
-    transform: translateX(0%);
+    opacity: 0;
+    transform: scale3d(0.88, 0.88, 0.88);
+  }
+  60% {
+    opacity: 1;
+    transform: scale3d(1.03, 1.03, 1.03);
+  }
+  80% {
+    transform: scale3d(0.98, 0.98, 0.98);
   }
   100% {
-    transform: translateX(-50%);
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
   }
 }
 
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes pulseGlow {
-  0%, 100% {
-    opacity: 0.35;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.7;
-    transform: scale(1.05);
-  }
-}
-
-@keyframes shimmerSweep {
+@keyframes marqueeScroll {
   0% {
-    transform: translateX(-100%);
+    transform: translate3d(0%, 0, 0);
   }
   100% {
-    transform: translateX(100%);
+    transform: translate3d(-50%, 0, 0);
   }
+}
+
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes ringPing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  75%, 100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+.animate__animated {
+  animation-duration: 600ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+}
+
+.animate__fadeInUp {
+  animation-name: animateFadeInUp;
+}
+
+.animate__fadeInLeft {
+  animation-name: animateFadeInLeft;
+}
+
+.animate__fadeInRight {
+  animation-name: animateFadeInRight;
+}
+
+.animate__zoomIn {
+  animation-name: animateZoomIn;
+}
+
+.animate__bounceIn {
+  animation-name: animateBounceIn;
 }
 
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: marquee 28s linear infinite;
+  animation: marqueeScroll 32s linear infinite;
 }
 
 .animate-marquee:hover {
   animation-play-state: paused;
 }
 
-.animate-float-slow {
-  animation: floatSlow 6s ease-in-out infinite;
+.animate-fade-up {
+  animation: animateFadeInUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.animate-pulse-glow {
-  animation: pulseGlow 4s ease-in-out infinite;
+.animate-scale-in {
+  animation: animateZoomIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-float-slow {
+  animation: floatGentle 5s ease-in-out infinite;
+}
+
+/* ============================================================================
+   MODERN BENTO SURFACES, METALLIC PASS & TACTILE CONTROLS
+   ============================================================================ */
+.card-luxury {
+  position: relative;
+  background: linear-gradient(165deg, rgba(22, 26, 38, 0.92) 0%, rgba(14, 17, 25, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 14px 34px -14px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition:
+    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.25s ease,
+    box-shadow 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-luxury:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 20px 42px -14px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+.card-luxury-interactive {
+  position: relative;
+  background: linear-gradient(165deg, rgba(22, 26, 38, 0.92) 0%, rgba(14, 17, 25, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 14px 34px -14px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition:
+    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.25s ease,
+    box-shadow 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-luxury-interactive:hover {
+  transform: translateY(-4px);
+  border-color: rgba(245, 158, 11, 0.38);
+  box-shadow:
+    0 22px 46px -14px rgba(0, 0, 0, 0.82),
+    0 0 28px -10px rgba(245, 158, 11, 0.18),
+    inset 0 1px 0 0 rgba(245, 158, 11, 0.22);
+}
+
+.card-luxury-interactive:active {
+  transform: translateY(-1px) scale(0.992);
+}
+
+/* Modern Tactile Gold Action Button */
+.btn-gold-luxury {
+  background: linear-gradient(135deg, #FBBF24 0%, #F59E0B 100%);
+  color: #090A0E;
+  font-weight: 700;
+  box-shadow:
+    0 8px 22px -6px rgba(245, 158, 11, 0.4),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
+  transition:
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.2s ease;
+}
+
+.btn-gold-luxury:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 28px -6px rgba(245, 158, 11, 0.55),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.6);
+  filter: brightness(1.04);
+}
+
+.btn-gold-luxury:active {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Bento Grid Dot Pattern Background */
+.bento-grid-bg {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.status-dot-live {
+  position: relative;
+}
+
+.status-dot-live::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  background: inherit;
+  animation: ringPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* 3D Card Flip Perspective Utilities */
+.perspective-1000 {
+  perspective: 1200px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
 }
 
 .glow-ambient-gold {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(80px);
-  pointer-events: none;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.18) 0%, rgba(217, 119, 6, 0.05) 50%, transparent 70%);
+  display: none;
 }
 
-.glass-panel {
-  background: rgba(17, 19, 25, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+/* Accessibility: Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate__animated,
+  .animate-marquee,
+  .animate-fade-up,
+  .animate-scale-in,
+  .animate-float-slow,
+  .status-dot-live::before {
+    animation: none !important;
+    transition: none !important;
+  }
 }
-
-.glass-panel-hover {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.glass-panel-hover:hover {
-  transform: translateY(-3px);
-  border-color: rgba(245, 158, 11, 0.35);
-  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6), 0 0 20px -5px rgba(245, 158, 11, 0.15);
-}
-

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Settings, ExternalLink, X, ShieldCheck, CheckCircle2, AlertCircle, Copy, Trash2 } from 'lucide-react';
+import { ExternalLink, X, ShieldCheck, CheckCircle2, AlertCircle, Copy, Trash2 } from 'lucide-react';
 import { getGoogleClientId, setGoogleClientId } from '../utils/googleAuth';
 
 export default function GoogleCloudConfigModal({ isOpen, onClose, onSaved }) {

@@ -1,5 +1,6 @@
-import { pool, isDbConnected } from '../config/db.js';
+import { pool, isDbConnected, withTransaction } from '../config/db.js';
 import { localStore } from '../config/localStore.js';
+import { getSeedPassword } from '../config/security.js';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 
@@ -22,9 +23,10 @@ export async function getMyMembership(req, res) {
       return res.json({
         success: true,
         data: {
-          planName: 'Annual Regular Pass',
-          status: 'Aktif',
-          validUntil: '31 Des 2026'
+          planId: null,
+          planName: 'Belum Memiliki Paket',
+          status: 'Belum Aktif',
+          validUntil: '-'
         }
       });
     }
@@ -70,17 +72,26 @@ export async function getAllMembers(req, res) {
         ORDER BY u.created_at DESC
       `);
 
-      const members = rows.map(r => ({
+      const seenIds = new Set();
+      const uniqueRows = [];
+      for (const r of rows) {
+        if (!seenIds.has(r.id)) {
+          seenIds.add(r.id);
+          uniqueRows.push(r);
+        }
+      }
+
+      const members = uniqueRows.map(r => ({
         id: r.id,
         name: r.name,
         email: r.email,
         phone: r.phone || '-',
         memberId: r.memberId,
-        planName: r.planName || 'Paket Bulanan Reguler',
-        planId: r.planId || 'reguler',
-        status: r.status === 'active' ? 'Aktif' : 'Kadaluarsa',
-        joinedDate: r.joinedDate ? new Date(r.joinedDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '10 Jan 2026',
-        validUntil: r.validUntil ? new Date(r.validUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '10 Jan 2027',
+        planName: r.planName || 'Belum Memiliki Paket',
+        planId: r.planId || null,
+        status: !r.status ? 'Belum Aktif' : r.status === 'active' ? 'Aktif' : 'Kadaluarsa',
+        joinedDate: r.joinedDate ? new Date(r.joinedDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-',
+        validUntil: r.validUntil ? new Date(r.validUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-',
         totalCheckIns: Number(r.totalCheckIns || 0),
         goal: r.goal || 'general_fitness'
       }));
@@ -108,31 +119,39 @@ export async function createMember(req, res) {
     const prefix = planId === 'mahasiswa' ? 'M' : planId === 'per_visit' ? 'V' : 'R';
     const memberId = `TRISIS-${prefix}-2026-${Math.floor(100 + Math.random() * 900)}`;
     const cleanEmail = (email && email.trim()) ? email.trim().toLowerCase() : `member_${Date.now()}@trisisgym.com`;
-    const defaultHash = await bcrypt.hash('password123', 10);
+    const defaultHash = await bcrypt.hash(
+      req.body?.password ? String(req.body.password) : getSeedPassword('MEMBER_SEED_PASSWORD'),
+      10
+    );
 
     if (isDbConnected) {
-      await pool.query(
-        'INSERT INTO users (id, email, password_hash, full_name, phone, role, member_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [userId, cleanEmail, defaultHash, name.trim(), phone || '0812-0000-0000', 'member', memberId]
-      );
-
       const membershipId = `mem_${crypto.randomUUID()}`;
       const startDate = new Date();
       const endDate = new Date();
-      if (planId === 'annual') endDate.setFullYear(endDate.getFullYear() + 1);
+      if (planId === 'annual' || planId === 'tahunan') endDate.setFullYear(endDate.getFullYear() + 1);
       else endDate.setMonth(endDate.getMonth() + 1);
-
-      await pool.query(
-        'INSERT INTO memberships (id, user_id, plan_id, plan_name, status, start_date, end_date) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [membershipId, userId, planId || 'reguler', planName || 'Paket Bulanan Reguler', 'active', startDate, endDate]
-      );
-
       const profileId = `prof_${crypto.randomUUID()}`;
-      await pool.query(
-        'INSERT INTO profiles (id, user_id, fitness_goal) VALUES (?, ?, ?)',
-        [profileId, userId, goal || 'general_fitness']
-      );
+
+      await withTransaction(async (conn) => {
+        await conn.query(
+          'INSERT INTO users (id, email, password_hash, full_name, phone, role, member_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [userId, cleanEmail, defaultHash, name.trim(), phone || '0812-0000-0000', 'member', memberId]
+        );
+
+        await conn.query(
+          'INSERT INTO memberships (id, user_id, plan_id, plan_name, status, start_date, end_date) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [membershipId, userId, planId || 'reguler', planName || 'Paket Bulanan Reguler', 'active', startDate, endDate]
+        );
+
+        await conn.query(
+          'INSERT INTO profiles (id, user_id, fitness_goal) VALUES (?, ?, ?)',
+          [profileId, userId, goal || 'general_fitness']
+        );
+      });
     } else {
+      if (localStore.findUserByEmail(cleanEmail)) {
+        return res.status(409).json({ success: false, message: 'Email member sudah terdaftar di sistem.' });
+      }
       localStore.addUser({
         id: userId,
         email: cleanEmail,
@@ -178,6 +197,9 @@ export async function createMember(req, res) {
       }
     });
   } catch (error) {
+    if (error?.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ success: false, message: 'Email atau ID member sudah terdaftar di sistem.' });
+    }
     console.error('createMember error:', error);
     return res.status(500).json({ success: false, message: 'Gagal menambahkan member baru.' });
   }
@@ -186,27 +208,53 @@ export async function createMember(req, res) {
 export async function updateMember(req, res) {
   try {
     const { id } = req.params;
-    const { name, phone, planName, planId, status } = req.body;
+    const { name, phone, planName, planId, status } = req.body || {};
+    const dbStatus = status !== undefined ? (status === 'Kadaluarsa' ? 'expired' : 'active') : undefined;
 
     if (isDbConnected) {
-      if (name) {
-        await pool.query('UPDATE users SET full_name = ?, phone = ? WHERE id = ?', [name, phone, id]);
+      const [existingRows] = await pool.query('SELECT id, role FROM users WHERE id = ? LIMIT 1', [id]);
+      if (existingRows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Member tidak ditemukan.' });
       }
-      if (planName || status) {
-        const dbStatus = status === 'Kadaluarsa' ? 'expired' : 'active';
-        await pool.query(
-          'UPDATE memberships SET plan_name = ?, plan_id = ?, status = ? WHERE user_id = ?',
-          [planName, planId, dbStatus, id]
-        );
+      if (existingRows[0].role !== 'member') {
+        return res.status(403).json({
+          success: false,
+          code: 'CANNOT_UPDATE_ADMIN',
+          message: 'Akun administrator tidak dapat diubah melalui endpoint manajemen member.'
+        });
       }
+
+      await withTransaction(async (conn) => {
+        if (name !== undefined || phone !== undefined) {
+          await conn.query(
+            'UPDATE users SET full_name = COALESCE(?, full_name), phone = COALESCE(?, phone) WHERE id = ? AND role = \'member\'',
+            [name ?? null, phone ?? null, id]
+          );
+        }
+        if (planName !== undefined || planId !== undefined || dbStatus !== undefined) {
+          await conn.query(
+            'UPDATE memberships SET plan_name = COALESCE(?, plan_name), plan_id = COALESCE(?, plan_id), status = COALESCE(?, status) WHERE user_id = ?',
+            [planName ?? null, planId ?? null, dbStatus ?? null, id]
+          );
+        }
+      });
     } else {
       const u = localStore.findUserById(id);
-      if (u) {
-        if (name) u.full_name = name;
-        if (phone) u.phone = phone;
+      if (!u) {
+        return res.status(404).json({ success: false, message: 'Member tidak ditemukan.' });
       }
-      const dbStatus = status === 'Kadaluarsa' ? 'expired' : 'active';
-      localStore.updateMembership(id, { plan_name: planName, plan_id: planId, status: dbStatus });
+      if (u.role !== 'member') {
+        return res.status(403).json({
+          success: false,
+          code: 'CANNOT_UPDATE_ADMIN',
+          message: 'Akun administrator tidak dapat diubah melalui endpoint manajemen member.'
+        });
+      }
+      if (name !== undefined) u.full_name = name;
+      if (phone !== undefined) u.phone = phone;
+      if (planName !== undefined || planId !== undefined || dbStatus !== undefined) {
+        localStore.updateMembership(id, { plan_name: planName, plan_id: planId, status: dbStatus });
+      }
     }
 
     return res.json({ success: true, message: 'Data member berhasil diperbarui.' });
@@ -220,9 +268,22 @@ export async function deleteMember(req, res) {
   try {
     const { id } = req.params;
     if (isDbConnected) {
-      await pool.query('DELETE FROM users WHERE id = ?', [id]);
+      const [rows] = await pool.query('SELECT id, role FROM users WHERE id = ? LIMIT 1', [id]);
+      if (rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Member tidak ditemukan.' });
+      }
+      if (rows[0].role !== 'member') {
+        return res.status(403).json({ success: false, code: 'CANNOT_DELETE_ADMIN', message: 'Akun administrator tidak dapat dihapus melalui endpoint manajemen member.' });
+      }
+      await pool.query("DELETE FROM users WHERE id = ? AND role = 'member'", [id]);
     } else {
-      localStore.deleteUser(id);
+      const result = localStore.deleteUser(id);
+      if (!result.deleted) {
+        if (result.reason === 'FORBIDDEN_ADMIN') {
+          return res.status(403).json({ success: false, code: 'CANNOT_DELETE_ADMIN', message: 'Akun administrator tidak dapat dihapus melalui endpoint manajemen member.' });
+        }
+        return res.status(404).json({ success: false, message: 'Member tidak ditemukan.' });
+      }
     }
     return res.json({ success: true, message: 'Member berhasil dihapus.' });
   } catch (error) {
@@ -231,29 +292,33 @@ export async function deleteMember(req, res) {
   }
 }
 
+const ACTIVATE_PLAN_CATALOG = {
+  per_visit: { planName: 'Paket Per-Visit (Harian)', pricePaid: 25000, days: 1 },
+  harian: { planName: 'Paket Per-Visit (Harian)', pricePaid: 25000, days: 1 },
+  bulanan: { planName: 'Paket Bulanan (Monthly Pass)', pricePaid: 100000, days: 30 },
+  reguler: { planName: 'Paket Bulanan (Monthly Pass)', pricePaid: 100000, days: 30 },
+  monthly: { planName: 'Paket Bulanan (Monthly Pass)', pricePaid: 100000, days: 30 },
+  tahunan: { planName: 'Paket Tahunan (Annual Pass)', pricePaid: 1200000, days: 365 },
+  annual: { planName: 'Paket Tahunan (Annual Pass)', pricePaid: 1200000, days: 365 }
+};
+
 export async function activateMembership(req, res) {
   try {
     const userId = req.user.id;
-    const { planId = 'bulanan' } = req.body;
+    const rawPlanId = req.body?.planId;
+    const planId = typeof rawPlanId === 'string' ? rawPlanId.trim().toLowerCase() : '';
+    const planConfig = ACTIVATE_PLAN_CATALOG[planId];
+
+    if (!planConfig) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_PLAN_ID',
+        message: 'Paket keanggotaan (planId) tidak valid. Pilih paket per_visit, bulanan, atau tahunan.'
+      });
+    }
 
     const now = new Date();
-    let planName = '';
-    let pricePaid = 100000;
-    let days = 30;
-
-    if (planId === 'harian' || planId === 'per_visit') {
-      planName = 'Paket Per-Visit (Harian)';
-      pricePaid = 25000;
-      days = 1;
-    } else if (planId === 'tahunan') {
-      planName = 'Paket Tahunan (Annual Pass)';
-      pricePaid = 1200000;
-      days = 365;
-    } else {
-      planName = 'Paket Bulanan (Monthly Pass)';
-      pricePaid = 100000;
-      days = 30;
-    }
+    const { planName, pricePaid, days } = planConfig;
 
     const startDate = new Date();
     const endDate = new Date(now.getTime() + days * 24 * 3600 * 1000);
