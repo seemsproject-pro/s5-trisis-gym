@@ -489,6 +489,8 @@ Milestone M6 boleh ditandai **Not applicable — model belum memenuhi gerbang** 
 |---|---|---|---|
 | 0.1 | 12 Oktober 2026 | Draft pertama tahapan implementasi, arsitektur, struktur direktori, testing, pipeline ML bersyarat, risiko, dan DoD berdasarkan keputusan Phase 0 serta PRD/UI Guideline. | Draft awal |
 | 1.0 | 12 Oktober 2026 | Persetujuan Phase 3 tercatat; audit Phase 4 menyelaraskan status metadata dan gerbang fase tanpa mengubah scope atau stack yang disetujui. | Disetujui pengguna |
+| 1.1 | 12 Oktober 2026 | Penyesuaian urutan Phase 6A (Frontend-First) sebelum Phase 6B/6C. | Disetujui pengguna |
+| 1.2 | 1 Desember 2026 | Penyelarasan realisasi full-stack: Express.js 5 + MySQL 8.x (`mysql2/promise` tanpa ORM), cookie `HttpOnly`, Google ID Token verification, HMAC 60s check-in token, proxy `/api/coach`, Panel Admin Modul 9 (RBAC), dan SOT backend terpisah di `sot_backend/`. | Disetujui pengguna |
 
 ---
 

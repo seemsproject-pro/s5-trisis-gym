@@ -455,4 +455,9 @@ Kriteria berikut digunakan untuk meninjau kelengkapan PRD pada Phase 1 dan konsi
 
 ---
 
-**Status persetujuan:** PRD.md telah disetujui pada Phase 1, diaudit pada Phase 4, dan diperbarui ke versi 1.1 pada 12 Oktober 2026 sesuai instruksi pemilik proyek untuk mengeksekusi Phase 6A (Frontend-First dengan data dummy). Dokumen ini tetap menjadi sumber kebenaran kebutuhan produk.
+**Status persetujuan:** PRD.md telah disetujui pada Phase 1, diaudit pada Phase 4, diperbarui ke versi 1.1 pada 12 Oktober 2026 untuk Phase 6A, dan diperbarui ke versi 1.2 pada 1 Desember 2026 untuk menyelaraskan realisasi full-stack (Express + MySQL tanpa ORM, Panel Admin Modul 9 dengan RBAC ketat, verifikasi Google ID Token, token presensi HMAC 60 detik, proxy Coach AI server, dan pelaporan baseline mayoritas ML).
+
+### Riwayat Perubahan
+- **1.0 (12 Okt 2026):** Persetujuan awal Phase 1 & audit Phase 4.
+- **1.1 (12 Okt 2026):** Penyesuaian tahap Phase 6A Frontend-First dengan data dummy.
+- **1.2 (1 Des 2026):** Penyelarasan scope pasca-Phase 6B/6C atas persetujuan pemilik proyek: Panel Admin (Modul 9, revisi atas `FR-ADMIN-01/02`) masuk scope dengan RBAC `requireAdmin` + rate limiter; integrasi backend penuh Express.js + MySQL tanpa ORM (lihat juga `sot_backend/docs/prd.md`).

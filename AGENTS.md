@@ -132,6 +132,10 @@ Ketentuan ini baru berlaku untuk coding setelah Phase 6 disetujui.
 - Versikan artefak model bersama metadata yang cukup: versi pipeline, fitur dan urutannya, sumber dataset yang sah, konfigurasi, tanggal eksperimen, metrik, batasan, dan prosedur reproduksi.
 - Model tidak boleh diaktifkan hanya karena training selesai. Pastikan gerbang kualitas pada `IMPLEMENTATION_PLAN.md` terpenuhi dan hasil dapat ditinjau. Jika data belum memadai, tetap gunakan DEMO/BASELINE.
 - Rekomendasi latihan memerlukan tinjauan pelatih kompeten. Target makro harus menjelaskan asumsi dan batasnya serta bukan pengganti konsultasi ahli gizi atau tenaga kesehatan.
+- Semua metrik harus berasal dari eksekusi kode, disimpan ke file (mis. `ml/reports/metrics.json`), dan UI hanya membaca file itu. Dilarang hardcode angka.
+- Jangan pakai fitur yang dipakai menurunkan label, dan jangan pakai kolom hasil sesi.
+- Setiap keputusan pelabelan dan pemilihan fitur dicatat di `ml/NOTES.md`.
+- Laporkan F1 per kelas dan confusion matrix, bukan hanya akurasi.
 
 ## 10. Database, API, dan integritas data
 
@@ -192,3 +196,5 @@ Jangan membuat klaim keberhasilan di luar bukti yang dikumpulkan.
 
 - **1.0 — 12 Oktober 2026:** Kontrak kerja agent dibuat pada Phase 5 berdasarkan tiga dokumen SOT versi 1.0 yang telah disetujui dan diaudit. Tidak memberikan izin implementasi Phase 6.
 - **1.1 — 12 Oktober 2026:** Pemilik proyek memberikan persetujuan eksplisit untuk memulai Phase 6 dengan penyesuaian scope: implementasi difokuskan pada Frontend-First menggunakan data dummy (mock services / client-side storage) sebelum integrasi backend MySQL. Dokumen SOT diselaraskan.
+- **1.2 — 9 November 2026:** Penambahan 4 aturan audit ML ketat: larangan hardcode metrik (harus dari eksekusi kode & file reports), larangan data leakage pada fitur/label dan kolom hasil sesi latihan, kewajiban dokumentasi di `ml/NOTES.md`, serta pelaporan F1 per kelas & confusion matrix.
+- **1.3 — 1 Desember 2026:** Revisi keselarasan scope pasca-Phase 6A atas persetujuan pemilik proyek: (a) Panel Admin & manajemen member/presensi (Modul 9) disahkan masuk scope dengan otorisasi ketat RBAC (`requireAdmin`) dan rate limiter; (b) backend penuh Express.js 5 + MySQL 8.x (`mysql2/promise` tanpa ORM) aktif dengan cookie `HttpOnly`, verifikasi Google ID Token (`google-auth-library`), proxy server `/api/coach`, dan token presensi HMAC dinamis 60 detik; (c) SOT khusus backend terdokumentasi di folder `sot_backend/`.
