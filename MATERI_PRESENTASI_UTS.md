@@ -20,7 +20,7 @@
   **"Penerapan Algoritma Random Forest untuk Rekomendasi Program Latihan (Workout Split) dan Perhitungan Target Makronutrisi Berdasarkan Profil Kebugaran Berbasis Web dan Aplikasi Android (Studi Kasus: Trisis Gym)"**
 * **Objek Proyek:** Trisis Gym Centre
 * **Platform:** Multiplatform (Website Responsif & Aplikasi Android)
-* **Disusun Oleh (Proyek Mandiri):**
+* **Disusun Oleh :**
   * **Nama Mahasiswa:** Muhammad Syams Dzulqarnain
   * **NIM:** 2411070084
 * **Dosen Pengampu:** Bapak Suhendra Anjar Dinata, S.Kom., M.Kom.
@@ -75,38 +75,39 @@
 
 ### 🖥️ SLIDE 6: SUMBER DATASET & SKEMA FITUR MACHINE LEARNING (RANDOM FOREST)
 * **Sumber Data Penelitian:**
-  1. **Dataset Sekunder (Kaggle / Open Dataset):** *Gym Members Exercise Dataset & Fitness Tracking* (berisi ribuan data praktisi gym dengan atribut usia, tinggi, berat badan, durasi, dan pola sesi).
-  2. **Data Empiris Mitra:** Sampel asesmen profil member dan kurikulum latihan Trisis Gym Centre Bogor.
-* **Skema Fitur Masukan (*Input Features - X*):**
-  * **Data Biometrik:** Usia (*Age*), Jenis Kelamin (*Gender*), Tinggi Badan (*Height*), Berat Badan (*Weight*), Indeks Massa Tubuh (*BMI*).
-  * **Preferensi & Kapasitas:** Frekuensi Latihan Mingguan (*Workout Days*), Tingkat Pengalaman Gym (*Experience Level*), dan Tujuan Kebugaran (*Fitness Goal*).
-* **Target Klasifikasi (*Output Label - y*):**
+  1. **Dataset Sekunder (Kaggle / Open Dataset — Dipakai pada Training Saat Ini):** *Gym Members Exercise Dataset* (`gym_members_exercise_tracking.csv`, $N = 973$ baris, 15 kolom, 0 missing values).
+  2. **Data Empiris Mitra (Rencana / Belum Dipakai pada Training Saat Ini):** Sampel asesmen profil member dan validasi kurikulum latihan Trisis Gym Centre Bogor akan dikumpulkan pada tahap lanjutan setelah ada persetujuan izin data.
+* **Skema Fitur Masukan (*Input Features - X*, 12 Fitur Profil Awal Tanpa Kebocoran Langsung):**
+  * **Data Biometrik & Kebiasaan:** Usia (*Age*), Jenis Kelamin (*Gender*), Tinggi Badan (*Height*), Berat Badan (*Weight*), Indeks Massa Tubuh (*BMI*), Persentase Lemak Tubuh (*Fat_Percentage*), Asupan Air (*Water_Intake*), Detak Istirahat (*Resting_BPM*), dan Preferensi Tipe Latihan (*Workout_Type* one-hot 4 kelas).
+  * **Kolom yang Dikeluarkan:** `Workout_Frequency` (sumber label), `Experience_Level` (korelasi 0.84 dengan frekuensi), serta 4 kolom pasca-sesi (`Calories_Burned`, `Avg_BPM`, `Max_BPM`, `Session_Duration`).
+* **Target Klasifikasi (*Output Label - y*, Proxy Turunan dari `Workout_Frequency`):**
   * **Kategori Program Latihan (*Workout Split*):**
-    * `Full Body Split` (Cocok untuk 2–3 hari latihan/minggu).
-    * `Upper / Lower Split` (Cocok untuk 4 hari latihan/minggu).
-    * `Push / Pull / Legs (PPL) Split` (Cocok untuk 5–6 hari latihan/minggu).
+    * `Full Body Split` (Label dataset: 2–3 hari/minggu).
+    * `Upper / Lower Split` (Label dataset: 4 hari/minggu).
+    * `Push / Pull / Legs (PPL) Split` (Label dataset: 5 hari/minggu).
 * **Rencana Pengujian Model:** Evaluasi metrik klasifikasi menggunakan *Confusion Matrix*, **Akurasi**, **Presisi**, **Recall**, dan **F1-Score**.
 
 ---
 
-### 🖥️ SLIDE 7: PROGRESS PENYELESAIAN PROYEK PER MODUL (>50% TERCAPAI)
-* **Status Perkembangan Proyek Saat Ini:** **~79.5% (Sisi Antarmuka & Logika Sistem)** / **~65% (Arsitektur Keseluruhan)**.
-* **Kesiapan Demo Localhost:** **100% Siap Didemonstrasikan** secara langsung di browser localhost.
+### 🖥️ SLIDE 7: PROGRESS PENYELESAIAN PROYEK PER MODUL (SELARAS TRACKER EXCEL)
+* **Status Perkembangan Proyek Saat Ini:** **84,1% (Rata-rata 11 Modul sesuai `Tracker_Proyek_Semester_5_Trisis_Gym.xlsx`)**.
+* **Status Penyelesaian:** 0 Modul Selesai Penuh (menunggu uji perangkat Android fisik, data empiris mitra, dan rotasi secret produksi), 10 Modul Proses, 1 Modul Revisi (Modul 6 ML).
 
-#### 📋 Tabel Rincian Perkembangan 10 Modul Sistem:
+#### 📋 Tabel Rincian Perkembangan 11 Modul Sistem:
 | Modul | Nama Modul Sistem | Persentase | Status & Capaian Pengerjaan |
 | :-: | :--- | :-: | :--- |
-| **1** | **Autentikasi & Hak Akses** | **85%** | Login/logout Member & Admin, proteksi sesi, tombol keluar di semua halaman |
-| **2** | **Dashboard Member** | **90%** | Streak latihan, status keanggotaan aktif, live crowd okupansi, live announcement |
-| **3** | **Profil & Asesmen Kebugaran** | **85%** | Formulir biometrik (usia, TB, BB, target kebugaran, pengalaman, frekuensi) |
-| **4** | **Kartu Anggota Digital** | **90%** | Kartu flip 3D gold obsidian, ID anggota format `TRISIS-2026-XXX`, barcode ID |
-| **5** | **Check-in, Kehadiran & Riwayat** | **85%** | Presensi QR dinamis countdown 60 detik, simulasi kasir dengan audio bip 880Hz |
-| **6** | **Rekomendasi Workout Split** | **75%** | Klasifikasi split (Full Body, Upper/Lower, PPL) aktif; arsitektur model siap |
-| **7** | **Perhitungan Target Makronutrisi** | **80%** | Kalkulasi ilmiah TDEE & BMR, gramatur protein, karbohidrat, dan lemak |
-| **8** | **Detail Rencana Latihan** | **80%** | Katalog gerakan per kelompok otot, rekomendasi set & reps, modal panduan form |
-| **9** | **Manajemen Member & Kasir** | **85%** | Tabel kelola member (CRUD), meja presensi kasir, pengendali dashboard utama |
-| **10** | **Pengelolaan Dataset & Sistem** | **40%** | Kontrol operasional buka/tutup gym aktif; pemetaan fitur dataset siap training |
-| **RATA-RATA TOTAL** | | **~79.5%** | **MELEBIHI AMBANG BATAS MINIMAL 50% (SIAP DEMO)** |
+| **1** | **Autentikasi & Hak Akses** | **90%** | Login bcrypt, Google ID Token (`google-auth-library`), cookie HttpOnly, RBAC admin, & test integrasi lulus |
+| **2** | **Dashboard Member** | **85%** | Ring kehadiran mingguan, streak, BMI/WHO/Broca, live okupansi, & banner pengumuman terhubung API |
+| **3** | **Profil & Asesmen Kebugaran** | **90%** | CRUD profil + validasi server, target berat WHO/Broca otomatis, & estimasi fisiologis ML read-only di MySQL |
+| **4** | **Kartu Anggota Digital** | **85%** | Kartu flip 3D ID `TRISIS-2026-XXX`, QR code, & label transparan `DEMO` (belum integrasi POS fisik) |
+| **5** | **Check-in, Kehadiran & Riwayat** | **85%** | Simulasi presensi token HMAC-SHA256 60 detik divalidasi server, cegah duplikat harian (`UNIQUE` MySQL) |
+| **6** | **Rekomendasi Workout Split (RF)** | **80%** | Model RF 100 pohon terintegrasi (Akurasi 64,62% vs baseline 57,95%); kelas Upper/Lower masih lemah (Recall 9,8%) |
+| **7** | **Perhitungan Target Makronutrisi** | **90%** | Baseline Mifflin-St Jeor, TDEE dinamis per `daysPerWeek`, batas aman 1200/1400 kkal, terverifikasi unit test |
+| **8** | **Detail Rencana Latihan** | **80%** | Jadwal latihan per split, modal panduan gerakan, & tabel `exercises` MySQL ter-seed |
+| **9** | **Manajemen Member & Kasir** | **85%** | Panel Admin CRUD member transaksi MySQL atomik, token booth kasir 60 detik, & log presensi |
+| **10** | **Pengelolaan Dataset & Sistem** | **85%** | Metrik dibaca langsung dari `ml/reports/metrics.json` (+ majority baseline) & CMS operasional aktif di MySQL |
+| **11** | **Deployment Cloud & Mobile** | **70%** | Build Vite, serverless Vercel, & MySQL lokal berjalan; menunggu rotasi `JWT_SECRET` prod & build APK Capacitor |
+| **RATA-RATA TOTAL** | | **84,1%** | **SELARAS `AVERAGE(G10:G20)` PADA TRACKER PROYEK** |
 
 ---
 
