@@ -89,17 +89,19 @@ export default function Header({
             </button>
           )}
 
-          <button
-            type="button"
-            id="header-open-card"
-            onClick={onOpenCard}
-            title="Lihat Kartu Member Digital"
-            aria-label="Lihat Kartu Member Digital"
-            className="flex items-center justify-center gap-1 min-h-[36px] min-w-[36px] text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <CreditCard className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="hidden min-[360px]:inline">Kartu</span>
-          </button>
+          {currentRole !== 'admin' && (
+            <button
+              type="button"
+              id="header-open-card"
+              onClick={onOpenCard}
+              title="Lihat Kartu Member Digital"
+              aria-label="Lihat Kartu Member Digital"
+              className="flex items-center justify-center gap-1 min-h-[36px] min-w-[36px] text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <CreditCard className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="hidden min-[360px]:inline">Kartu</span>
+            </button>
+          )}
 
           <button
             type="button"

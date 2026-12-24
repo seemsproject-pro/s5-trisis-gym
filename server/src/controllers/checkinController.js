@@ -9,6 +9,7 @@ export function getMemberCheckInToken(req, res) {
   return res.json({
     success: true,
     mode: 'HMAC_60S_DYNAMIC',
+    memberId: req.user.memberId,
     ...issued
   });
 }
@@ -317,5 +318,311 @@ export async function adminPerformCheckIn(req, res) {
   } catch (error) {
     console.error('adminPerformCheckIn error:', error);
     return res.status(500).json({ success: false, message: 'Gagal mencatat presensi kasir di server.' });
+  }
+}
+
+function toDateKey(val) {
+  if (!val) return null;
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const str = String(val).trim();
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (match) return match[1];
+  const parsed = new Date(str);
+  if (!Number.isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return null;
+}
+
+function formatDateIdFromKey(dateKey) {
+  if (!dateKey) return '-';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+function diffDaysBetweenKeys(targetKey, baseKey) {
+  if (!targetKey || !baseKey) return null;
+  const [ty, tm, td] = targetKey.split('-').map(Number);
+  const [by, bm, bd] = baseKey.split('-').map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(by, bm - 1, bd)) / 86400000);
+}
+
+/**
+ * POST /api/checkins/admin-scan
+ * Verifikasi QR Code member langsung ke database (MySQL / localStore):
+ * - Membaca profil lengkap member (nama, foto, email, WA, profil kebugaran, total kunjungan)
+ * - Menghitung sisa masa berlaku paket membership secara akurat (aktif vs kadaluarsa vs belum bayar)
+ * - Otomatis mencatat presensi harian bila membership masih aktif & belum check-in hari ini
+ */
+export async function adminScanQrCheckIn(req, res) {
+  try {
+    const rawQr = String(req.body?.qrCode || req.body?.memberId || '').trim();
+    const customNotes = String(req.body?.notes || '').trim();
+
+    if (!rawQr) {
+      return res.status(400).json({
+        success: false,
+        scanStatus: 'INVALID_INPUT',
+        message: 'Kode QR atau ID Member tidak boleh kosong.'
+      });
+    }
+
+    // Dukung payload QR dinamis "TRISIS-G-2026-XXX|TRISIS-DYN-..." maupun ID Member langsung
+    const parsedCode = rawQr.includes('|') ? rawQr.split('|')[0].trim() : rawQr;
+    const now = new Date();
+    const todayKey = toDateKey(now);
+    const timeClockStr = now.toTimeString().split(' ')[0];
+    const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
+    const dateFormatted = formatDateIdFromKey(todayKey);
+    const loc = 'Trisis Gym — Kasir & Turnstile Utama';
+    const databaseSource = isDbConnected ? 'mysql' : 'local_store';
+
+    let user = null;
+    let membership = null;
+    let profile = null;
+    let totalCheckIns = 0;
+    let todayCheckIn = null;
+
+    if (isDbConnected) {
+      const [uRows] = await pool.query(
+        `SELECT id, email, full_name, phone, avatar_url, address, role, member_id, is_active, created_at
+         FROM users
+         WHERE LOWER(member_id) = LOWER(?) OR LOWER(id) = LOWER(?) OR LOWER(email) = LOWER(?)
+         LIMIT 1`,
+        [parsedCode, parsedCode, parsedCode]
+      );
+      if (uRows.length > 0) {
+        user = uRows[0];
+        const [[mRows], [pRows], [countRows], [todayRows]] = await Promise.all([
+          pool.query(
+            `SELECT id, plan_id, plan_name, status, start_date, end_date, price_paid
+             FROM memberships
+             WHERE user_id = ?
+             ORDER BY created_at DESC LIMIT 1`,
+            [user.id]
+          ),
+          pool.query(
+            `SELECT age, gender, height_cm, weight_kg, target_weight_kg, fitness_goal, experience_level, days_per_week
+             FROM profiles
+             WHERE user_id = ? LIMIT 1`,
+            [user.id]
+          ),
+          pool.query('SELECT COUNT(*) AS total FROM checkins WHERE user_id = ?', [user.id]),
+          pool.query(
+            'SELECT id, checkin_time, location FROM checkins WHERE user_id = ? AND checkin_date = ? LIMIT 1',
+            [user.id, todayKey]
+          )
+        ]);
+        membership = mRows[0] || null;
+        profile = pRows[0] || null;
+        totalCheckIns = Number(countRows[0]?.total || 0);
+        todayCheckIn = todayRows[0] || null;
+      }
+    } else {
+      user = localStore.findUserByMemberId(parsedCode);
+      if (user) {
+        membership = localStore.getMembershipByUserId(user.id);
+        profile = localStore.getProfileByUserId(user.id);
+        const userCheckIns = localStore.getCheckIns(user.id);
+        totalCheckIns = userCheckIns.length;
+        todayCheckIn = userCheckIns.find((c) => toDateKey(c.checkin_date) === todayKey) || null;
+      }
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        scanStatus: 'NOT_FOUND',
+        scannedCode: parsedCode,
+        databaseSource,
+        verifiedAt: timeLabel,
+        message: `Kode QR "${parsedCode}" tidak terdaftar di database member Trisis Gym.`
+      });
+    }
+
+    // Hitung status & sisa waktu membership dari database
+    const startKey = toDateKey(membership?.start_date);
+    const endKey = toDateKey(membership?.end_date);
+    const daysRemaining = endKey ? diffDaysBetweenKeys(endKey, todayKey) : null;
+    const totalPlanDays = startKey && endKey ? Math.max(1, diffDaysBetweenKeys(endKey, startKey)) : null;
+
+    const rawMemStatus = String(membership?.status || '').toLowerCase();
+    const hasMembershipRecord = Boolean(membership && membership.plan_name);
+    const isUnpaid =
+      !hasMembershipRecord ||
+      rawMemStatus === 'pending' ||
+      rawMemStatus === 'unpaid' ||
+      rawMemStatus === 'inactive';
+    const isExpired =
+      !isUnpaid &&
+      (rawMemStatus === 'expired' || (daysRemaining !== null && daysRemaining < 0));
+    const isActive = !isUnpaid && !isExpired;
+
+    let remainingPercent = 0;
+    if (isActive && daysRemaining !== null && totalPlanDays) {
+      remainingPercent = Math.max(4, Math.min(100, Math.round((daysRemaining / totalPlanDays) * 100)));
+    }
+
+    let durationLabel = 'Belum Memiliki Paket Aktif';
+    if (isActive) {
+      if (daysRemaining === null) durationLabel = 'Paket Aktif';
+      else if (daysRemaining === 0) durationLabel = 'Berakhir Hari Ini (Hari Terakhir)';
+      else durationLabel = `Sisa ${daysRemaining} Hari`;
+    } else if (isExpired) {
+      if (daysRemaining !== null && daysRemaining < 0) {
+        durationLabel = `Kadaluarsa ${Math.abs(daysRemaining)} Hari Lalu`;
+      } else {
+        durationLabel = 'Masa Aktif Sudah Habis';
+      }
+    }
+
+    const memberPayload = {
+      id: user.id,
+      memberId: user.member_id,
+      name: user.full_name,
+      email: user.email,
+      phone: user.phone || '-',
+      avatarUrl: user.avatar_url || null,
+      address: user.address || null,
+      joinedAt: formatDateIdFromKey(toDateKey(user.created_at)),
+      totalCheckIns,
+      fitnessProfile: profile
+        ? {
+            age: Number(profile.age) || null,
+            gender: profile.gender || null,
+            height: Number(profile.height_cm) || null,
+            weight: Number(profile.weight_kg) || null,
+            targetWeight: Number(profile.target_weight_kg) || null,
+            goal: profile.fitness_goal || null,
+            experienceLevel: profile.experience_level || null,
+            daysPerWeek: Number(profile.days_per_week) || null
+          }
+        : null
+    };
+
+    const membershipPayload = {
+      planId: membership?.plan_id || null,
+      planName: membership?.plan_name || 'Belum Ada Paket',
+      status: isActive ? 'Aktif' : isExpired ? 'Kadaluarsa' : 'Belum Bayar',
+      startDate: formatDateIdFromKey(startKey),
+      endDate: formatDateIdFromKey(endKey),
+      endDateIso: endKey,
+      daysRemaining,
+      totalPlanDays,
+      remainingPercent,
+      isActive,
+      isExpired,
+      isUnpaid,
+      durationLabel
+    };
+
+    if (isUnpaid) {
+      return res.status(403).json({
+        success: false,
+        scanStatus: 'UNPAID',
+        scannedCode: parsedCode,
+        databaseSource,
+        verifiedAt: timeLabel,
+        message: `Akses ditolak: Member "${user.full_name}" belum memiliki paket membership aktif.`,
+        tip: 'Arahkan member untuk memilih & menyelesaikan pembayaran paket di akunnya atau di meja kasir.',
+        member: memberPayload,
+        membership: membershipPayload
+      });
+    }
+
+    if (isExpired) {
+      return res.status(403).json({
+        success: false,
+        scanStatus: 'EXPIRED',
+        scannedCode: parsedCode,
+        databaseSource,
+        verifiedAt: timeLabel,
+        message: `Akses ditolak: Masa aktif paket ${membershipPayload.planName} telah habis pada ${membershipPayload.endDate}.`,
+        tip: 'Minta member memperpanjang paket membership untuk mengaktifkan kembali akses gym.',
+        member: memberPayload,
+        membership: membershipPayload
+      });
+    }
+
+    if (todayCheckIn) {
+      const checkedInAt = todayCheckIn.checkin_time
+        ? `${String(todayCheckIn.checkin_time).slice(0, 5)} WIB`
+        : timeLabel;
+      return res.status(409).json({
+        success: false,
+        scanStatus: 'DUPLICATE',
+        scannedCode: parsedCode,
+        databaseSource,
+        verifiedAt: timeLabel,
+        todayCheckInTime: checkedInAt,
+        message: `Member "${user.full_name}" sudah tercatat presensi hari ini pada pukul ${checkedInAt}.`,
+        member: memberPayload,
+        membership: membershipPayload
+      });
+    }
+
+    // Member aktif & belum check-in hari ini -> Catat presensi ke database!
+    const checkInId = `chk_${crypto.randomUUID()}`;
+    const noteText = customNotes || 'Presensi Kamera QR Kasir Pintu Masuk';
+
+    if (isDbConnected) {
+      await pool.query(
+        'INSERT INTO checkins (id, user_id, member_id, checkin_date, checkin_time, location, method, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [checkInId, user.id, user.member_id, todayKey, timeClockStr, loc, 'QR_SCAN_KASIR', noteText]
+      );
+    } else {
+      localStore.addCheckIn({
+        id: checkInId,
+        user_id: user.id,
+        member_id: user.member_id,
+        checkin_date: todayKey,
+        checkin_time: timeClockStr,
+        location: loc,
+        method: 'QR_SCAN_KASIR',
+        notes: noteText
+      });
+    }
+
+    memberPayload.totalCheckIns = totalCheckIns + 1;
+
+    return res.status(201).json({
+      success: true,
+      scanStatus: 'ACTIVE',
+      scannedCode: parsedCode,
+      databaseSource,
+      verifiedAt: timeLabel,
+      message: `Akses diizinkan! Selamat datang, ${user.full_name}.`,
+      member: memberPayload,
+      membership: membershipPayload,
+      checkIn: {
+        id: checkInId,
+        memberId: user.member_id,
+        memberName: user.full_name,
+        date: dateFormatted,
+        time: timeLabel,
+        location: loc,
+        method: 'QR_SCAN_KASIR',
+        notes: noteText
+      }
+    });
+  } catch (error) {
+    console.error('adminScanQrCheckIn error:', error);
+    return res.status(500).json({
+      success: false,
+      scanStatus: 'SERVER_ERROR',
+      message: 'Gagal memverifikasi QR Code ke database server.'
+    });
   }
 }

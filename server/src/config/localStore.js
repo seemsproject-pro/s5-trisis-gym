@@ -178,6 +178,18 @@ export const localStore = {
     return data.users.find(u => u.id === id);
   },
 
+  findUserByMemberId(code) {
+    const data = loadData();
+    const target = String(code || '').trim().toLowerCase();
+    if (!target) return null;
+    return data.users.find(
+      (u) =>
+        String(u.member_id || '').toLowerCase() === target ||
+        String(u.id || '').toLowerCase() === target ||
+        String(u.email || '').toLowerCase() === target
+    );
+  },
+
   addUser(userObj) {
     const data = loadData();
     data.users.push(userObj);

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, QrCode, Award, Calendar, CheckCircle2, Zap, Lock, AlertTriangle, RotateCw, ShieldCheck } from 'lucide-react';
+import QrCodeCanvas from './QrCodeCanvas';
 
 export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }) {
   const [isFlipped, setIsFlipped] = useState(false);
@@ -165,8 +166,14 @@ export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }
                 </div>
 
                 <div className="px-5 py-3 flex items-center gap-4">
-                  <div className="relative p-2.5 bg-white rounded-xl shadow-lg shrink-0">
-                    <QrCode className="w-14 h-14 text-neutral-950" />
+                  <div className="relative p-2 bg-white rounded-xl shadow-lg shrink-0">
+                    <QrCodeCanvas
+                      value={user?.memberId || 'TRISIS-2026-089'}
+                      size={92}
+                      errorCorrectionLevel="M"
+                      ariaLabel={`QR Kartu Member ${user?.memberId || 'TRISIS-2026-089'}`}
+                      className="rounded-md"
+                    />
                     {!isPaid && (
                       <div className="absolute inset-0 bg-neutral-950/75 rounded-xl flex items-center justify-center">
                         <Lock className="w-5 h-5 text-amber-400" />

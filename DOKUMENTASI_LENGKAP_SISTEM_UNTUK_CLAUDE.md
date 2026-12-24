@@ -1,22 +1,36 @@
 # DOKUMENTASI LENGKAP & BLUEPRINT SISTEM — TRISIS GYM MEMBER & ADMIN APP
-> **Tujuan Dokumen:** Dokumen referensi teknis menyeluruh (*Single Master Context / System Blueprint*) untuk diberikan kepada **Claude AI** (atau AI Assistant lainnya) agar memahami 100% arsitektur, rancangan, kode, database, metodologi Machine Learning, rumus biometrik/nutrisi, endpoint API, UI/UX, hingga status deployment sistem **Trisis Gym**.
+> **Versi Dokumen:** 2.0 (Diperbarui: 24 Desember 2026)  
+> **Tujuan Dokumen:** Dokumen referensi teknis menyeluruh (*Single Master Context / System Blueprint*) untuk diberikan kepada **Claude AI** (atau AI Assistant lainnya) agar memahami 100% sejarah pengerjaan, konsep, arsitektur, kode, database, metodologi Machine Learning, rumus biometrik/nutrisi, endpoint API, UI/UX, alur QR Kamera Kasir Stay-On, hingga status git & deployment terbaru sistem **Trisis Gym**.
 
 ---
 
-## 1. Identitas Proyek & Konteks Sistem
+## 1. Identitas Proyek, Perjalanan Fase & Konteks Sistem
 
-- **Nama Sistem:** Trisis Gym Member & Admin Web Application (Portal Member Digital, Presensi QR, & Sistem Rekomendasi Kebugaran Berbasis Machine Learning)
+- **Nama Sistem:** Trisis Gym Member & Admin Web Application (Portal Member Digital, Presensi QR Kamera Kasir Stay-On, & Sistem Rekomendasi Kebugaran Berbasis Machine Learning)
 - **Judul Penelitian / Proyek:** *"Penerapan Algoritma Random Forest untuk Rekomendasi Program Latihan (Workout Split) dan Target Makronutrisi Berdasarkan Profil Kebugaran (Studi Kasus: Trisis Gym)"*
 - **Lokasi Studi Kasus:** Trisis Fitness Club (Trisis Gym), Caringin, Kabupaten Bogor, Jawa Barat (Jam Operasional: 06:00 – 22:00 WIB, Kapasitas Maksimal: 75 Orang).
-- **Lingkungan Pengujian & Status Deployment:**
-  - **Lokal Full-Stack (Terverifikasi Live):** Frontend Vite `http://localhost:5173` ↔ Express 5 `http://localhost:5000` ↔ Laragon MySQL `8.0.30` (`trisis_gym`, 7 tabel aktif).
-  - **Target Cloud Vercel (Belum Redeploy Pasca-Perbaikan `T2`–`T5`):** `https://client-nine-lake-10.vercel.app/` (menunggu konfigurasi MySQL cloud persisten aktif & rotasi `JWT_SECRET` acak produksi minimal 32 karakter; tercatat sebagai `TC-88 BELUM DIUJI`).
+- **Perjalanan Fase Pengerjaan (Kronologi Awal → Akhir):**
+  - **Phase 0 – Phase 4 (Perencanaan & Audit SOT):** Penyusunan dan audit `docs/PRD.md`, `docs/UI-GUIDELINE.md`, `docs/IMPLEMENTATION_PLAN.md`.
+  - **Phase 5 (Kontrak Kerja):** Penyusunan `AGENTS.md` (kini v1.3) sebagai aturan keras kualitas, keamanan, dan kejujuran metodologi ML (anti-hardcode metrik & anti-data-leakage).
+  - **Phase 6A (Frontend-First):** Pembuatan antarmuka mobile-first React 19 + Vite 8 + Tailwind CSS v4 (berbahasa Indonesia, tema *Dark-Mode Athletic Luxury*).
+  - **Phase 6B (Full-Stack Backend & MySQL):** Pembuatan SOT backend (`sot_backend/docs/`), implementasi penuh **Express 5 + MySQL 8.x (`mysql2/promise` tanpa ORM)**, 7 tabel relasional, cookie `HttpOnly`, Google ID Token verification (`google-auth-library`), server proxy `/api/coach` (Gemini), dan token presensi HMAC-SHA256 60 detik.
+  - **Phase 6C (ML Pipeline & Pengujian Black-Box):** Pelatihan Random Forest (`ml/train.py`), ekspor artefak JSON + metrik jujur, audit keamanan & perbaikan bug (`BUG-01` & `BUG-02`), serta penyusunan workbook pengujian Black-Box 89 test case (`Pengujian_Fungsional_BlackBox_Trisis_Gym.xlsx`) dengan 86 screenshot bukti tertanam.
+  - **Pembaruan Terakhir (21–24 Desember 2026 — Belum Di-commit ke Git):**
+    1. **Alur Daftar/Login Member 100% Google-Only:** Member tidak lagi memakai form email/password manual; daftar & login lewat 1 pintu Google Identity Services (`continue_with`), sedangkan pemilihan paket & pembayaran dilakukan setelah masuk ke akun member masing-masing.
+    2. **Edit Profil 2 Kategori Terpisah:** Profil Umum (foto, email, WA, alamat, kontak darurat, masa member) dipisah dari Profil Kebugaran (antropometri, tujuan, frekuensi, tipe latihan).
+    3. **Isolasi Ketat Portal & Sesi Member vs Admin (`X-Portal-Context`):** Cookie & storage dipisah (`trisis_member_session` vs `trisis_admin_session`), sehingga tab Member (`/`, `/login`) dan tab Admin (`/admin`, email + password manual) dapat dibuka bersamaan di satu browser tanpa saling menimpa sesi.
+    4. **QR Code Asli + Kamera Webcam Kasir Stay-On + Verifikasi Langsung MySQL:** Member menampilkan QR `<canvas>` asli (`qrcode`), Komputer Kasir `/admin` tab **Presensi** menyalakan webcam stay-on (`getUserMedia` + `jsqr`), memindai QR langsung ke `POST /api/checkins/admin-scan`, dan menampilkan **Kartu Profil Member + Sisa Hari Aktif / Status Kadaluarsa** langsung dari MySQL (tombol "Pilih Cepat" sudah dihapus).
+    5. **Opsi Standalone USB Scanner Kiosk:** File mandiri `kios-absensi-qr.html` untuk opsi alat 2D USB Barcode Scanner.
+- **Lingkungan Pengujian & Status Deployment (Terverifikasi 24 Desember 2026):**
+  - **Lokal Full-Stack (AKTIF & TERHUBUNG):** Frontend Vite `http://localhost:5173` ↔ Express 5 `http://localhost:5000` ↔ Laragon MySQL `8.0.30` (`trisis_gym`, 7 tabel aktif & terisi: `users` 6, `memberships` 5, `profiles` 5, `checkins` 6, `recommendation_logs` 18, `exercises` 8, `gym_settings` 1).
+  - **Target Cloud Vercel (Belum Redeploy Versi Terbaru):** `https://client-nine-lake-10.vercel.app/` (menunggu commit perubahan terbaru, konfigurasi MySQL cloud persisten seperti Railway, dan rotasi `JWT_SECRET` produksi min. 32 karakter; tercatat sebagai `TC-88 BELUM DIUJI`).
 - **Dokumen Sumber Kebenaran (Single Source of Truth / SOT):**
-  1. `docs/PRD.md` — Product Requirements Document (Kebutuhan Fungsional, Non-Fungsional, User Stories, Acceptance Criteria).
-  2. `docs/UI-GUIDELINE.md` — Design System, Design Tokens, Layout Mobile-First, Aksesibilitas WCAG 2.2 AA.
+  1. `docs/PRD.md` — Product Requirements Document.
+  2. `docs/UI-GUIDELINE.md` — Design System, Design Tokens, Layout Mobile-First, WCAG 2.2 AA.
   3. `docs/IMPLEMENTATION_PLAN.md` — Arsitektur Teknis, Skema Database, Kontrak API, Pipeline ML, Strategi Pengujian.
-  4. `AGENTS.md` — Kontrak Kerja & Aturan Audit Ketat (termasuk larangan hardcode metrik ML dan pencegahan data leakage).
-  5. `ml/NOTES.md` — Dokumentasi Ilmiah Eksperimen Machine Learning & Bukti Zero Data Leakage.
+  4. `sot_backend/docs/` (`prd.md`, `implementation_plan.md`, `API_SPECH.md`, `agent.md`) — SOT khusus arsitektur backend Express 5 + MySQL tanpa ORM.
+  5. `AGENTS.md` (v1.3) — Kontrak Kerja & Aturan Audit Ketat (larangan hardcode metrik ML, larangan secret di repo, pencegahan data leakage).
+  6. `ml/NOTES.md` — Dokumentasi Ilmiah Eksperimen Machine Learning & Bukti Zero Data Leakage.
 
 ---
 
@@ -88,85 +102,97 @@ S5 TRISIS GYM/
 │       ├── main.jsx                      # React DOM entry
 │       ├── index.css                     # Design tokens Tailwind v4, custom scrollbar, glassmorphism utilities
 │       ├── components/
-│       │   ├── BottomNav.jsx             # Navigasi bawah mobile 4 menu utama (Beranda, Aktivitas, Rekomendasi, Profil)
-│       │   ├── SideNav.jsx               # Sidebar navigasi desktop selaras navItems.js
-│       │   ├── Header.jsx                # Header terpadu tombol Profil Gym, Kartu 3D, & Keluar
-│       │   ├── CheckInModal.jsx          # Modal simulasi presensi token HMAC-SHA256 60 detik
-│       │   ├── ExerciseDetailModal.jsx   # Modal panduan teknik gerakan latihan, otot target, set/reps
-│       │   ├── GeminiCoachModal.jsx      # Modal konsultasi interaktif Coach AI via proxy backend (/api/coach)
+│       │   ├── AdminLiveCameraScanner.jsx # Pemindai webcam kasir STAY-ON (`getUserMedia` + `jsqr`, ~7 FPS, pilih kamera/mirror/fullscreen)
+│       │   ├── AdminScanResultCard.jsx    # Kartu monitor hasil scan QR dari MySQL: foto/profil member, status aktif/kadaluarsa & sisa hari
+│       │   ├── QrCodeCanvas.jsx           # Generator QR Code `<canvas>` asli (`qrcode`) yang dapat dipindai kamera kasir
+│       │   ├── BottomNav.jsx              # Navigasi bawah mobile 4 menu utama (Beranda, Aktivitas, Rekomendasi, Profil)
+│       │   ├── SideNav.jsx                # Sidebar navigasi desktop selaras navItems.js
+│       │   ├── Header.jsx                 # Header terpadu (tombol Kartu hanya tampil di mode Member, bukan Admin)
+│       │   ├── CheckInModal.jsx           # Modal QR Presensi asli (`memberId|TRISIS-DYN-...` HMAC-SHA256 rotasi 60 detik)
+│       │   ├── ExerciseDetailModal.jsx    # Modal panduan teknik gerakan latihan, otot target, set/reps
+│       │   ├── GeminiCoachModal.jsx       # Modal konsultasi interaktif Coach AI via proxy backend (/api/coach)
 │       │   ├── GoogleCloudConfigModal.jsx # Modal panduan konfigurasi OAuth Google Client ID
-│       │   ├── MemberCardModal.jsx       # Modal Kartu Member Digital 3D (berlabel DEMO) + QR Code
-│       │   ├── MidtransPaymentModal.jsx  # Modal simulasi pemilihan & aktivasi paket membership (berlabel DEMO)
-│       │   ├── RegisterMemberModal.jsx   # Modal pendaftaran akun baru (email/sandi atau Google)
-│       │   ├── Motion.jsx                # Komponen animasi: Tilt3DCard (auto-off di layar sentuh), AnimatedCounter, ScrollReveal
-│       │   ├── StatusBadge.jsx           # Badge status seragam (DEMO / BASELINE / MODEL / Aktif)
-│       │   └── navItems.js               # Sumber tunggal daftar 4 rute navigasi (UI-GUIDELINE §4.3)
+│       │   ├── MemberCardModal.jsx        # Modal Kartu Member Digital 3D (berlabel DEMO) + QR `<canvas>` asli di sisi belakang
+│       │   ├── MidtransPaymentModal.jsx   # Modal simulasi pemilihan & aktivasi paket membership di dalam akun member (berlabel DEMO)
+│       │   ├── RegisterMemberModal.jsx    # Modal pendaftaran akun baru khusus Google Sign-In (`continue_with`)
+│       │   ├── Motion.jsx                 # Komponen animasi: Tilt3DCard (auto-off di layar sentuh), AnimatedCounter, ScrollReveal
+│       │   ├── StatusBadge.jsx            # Badge status seragam (DEMO / BASELINE / MODEL / Aktif)
+│       │   └── navItems.js                # Sumber tunggal daftar 4 rute navigasi (UI-GUIDELINE §4.3)
 │       ├── features/
 │       │   ├── landing/
-│       │   │   └── GymLandingView.jsx    # Halaman depan publik: Hero, Live Occupancy, Fasilitas, Katalog Harga, Lokasi & FAQ
+│       │   │   └── GymLandingView.jsx     # Halaman depan publik: Hero, Live Occupancy, Fasilitas, Katalog Harga, Lokasi & FAQ
 │       │   ├── auth/
-│       │   │   ├── LoginView.jsx         # Halaman Login Member (/login) + Tombol Resmi Google Identity Services
-│       │   │   └── AdminLoginView.jsx    # Halaman Login Khusus Staf/Pengelola (/admin) dengan proteksi role 'admin'
+│       │   │   ├── LoginView.jsx          # Halaman Login & Daftar Member (/login) KHUSUS Google Identity Services (tanpa form sandi manual)
+│       │   │   └── AdminLoginView.jsx     # Halaman Login Khusus Staf/Pengelola (/admin) dengan email & password manual (tanpa Google)
 │       │   ├── dashboard/
-│       │   │   └── DashboardView.jsx     # Dashboard Member: Ring Kehadiran Mingguan, Status Paket, BMI & Berat Ideal, Scan QR
+│       │   │   └── DashboardView.jsx      # Dashboard Member: Ring Kehadiran Mingguan, Status Paket, BMI & Berat Ideal, Scan QR
 │       │   ├── recommendations/
 │       │   │   └── RecommendationsView.jsx # 3 Tab Utama: (1) Workout Split & Jadwal Mingguan, (2) Nutrisi & Menu, (3) Lab & Simulasi ML
 │       │   ├── activity/
-│       │   │   └── ActivityView.jsx      # Kalender Tracker Mingguan, Filter Riwayat, Log Kehadiran
+│       │   │   └── ActivityView.jsx       # Kalender Tracker Mingguan, Filter Riwayat, Log Kehadiran
 │       │   ├── profile/
-│       │   │   └── ProfileView.jsx       # 2 Kategori Terpisah: Profil Umum (foto/email/WA/masa member) & Profil Kebugaran + ML Read-Only
+│       │   │   └── ProfileView.jsx        # 2 Kategori Terpisah: Profil Umum (foto/email/WA/masa member) & Profil Kebugaran + ML Read-Only
 │       │   └── admin/
-│       │       └── AdminDashboardView.jsx # Panel Admin 4 Tab: Operasional & Dashboard, Konten Beranda & Harga, CRUD Member, Presensi & Token Booth
+│       │       └── AdminDashboardView.jsx # Panel Admin 4 Tab: Operasional, Konten & Harga, CRUD Member, Presensi + Kamera Kasir Stay-On
 │       ├── services/
-│       │   ├── apiService.js             # Klien HTTP REST API ke backend (/api/*) dengan cookie HttpOnly (`credentials: 'include'`)
-│       │   ├── baselineCalculators.js    # Kalkulator BMI, WHO, Broca, BMR Mifflin-St Jeor, TDEE, & safety floor (paritas 100% dengan server)
-│       │   ├── exerciseDatabase.js       # Katalog 13 panduan teknik gerakan + helper fallback aman `getExerciseDetails()`
-│       │   ├── geminiService.js          # Klien proxy `/api/coach` (tanpa menyimpan API key di browser)
-│       │   ├── mealDatabase.js           # Katalog porsi & rekomendasi menu harian lokal
-│       │   ├── mockData.js               # Data katalog latihan & fallback state awal
-│       │   └── randomForestClient.js     # Mesin inferensi RF di browser + Decision Tree Path Tracer (paritas 0,00% selisih vs server & Python)
+│       │   ├── apiService.js              # Klien HTTP REST API (/api/*) dengan `X-Portal-Context` (`admin`/`member`) & `credentials: 'include'`
+│       │   ├── baselineCalculators.js     # Kalkulator BMI, WHO, Broca, BMR Mifflin-St Jeor, TDEE, & safety floor (paritas 100% dengan server)
+│       │   ├── exerciseDatabase.js        # Katalog 13 panduan teknik gerakan + helper fallback aman `getExerciseDetails()`
+│       │   ├── geminiService.js           # Klien proxy `/api/coach` (tanpa menyimpan API key di browser)
+│       │   ├── mealDatabase.js            # Katalog porsi & rekomendasi menu harian lokal
+│       │   ├── mockData.js                # Data katalog latihan & fallback state awal
+│       │   └── randomForestClient.js      # Mesin inferensi RF di browser + Decision Tree Path Tracer (paritas 0,00% selisih vs server & Python)
 │       └── utils/
-│           └── googleAuth.js             # Konfigurasi Google OAuth 2.0 Client ID terintegrasi
-├── server/                               # BACKEND (Node.js + Express 5)
-│   ├── schema.sql                        # Skema DDL MySQL 8.x (7 Tabel Relasional + Seed Data)
-│   ├── package.json                      # Dependency backend (express, mysql2, bcryptjs, jsonwebtoken, cors, dotenv)
+│           └── googleAuth.js              # Konfigurasi Google OAuth 2.0 Client ID & helper render tombol GIS
+├── server/                                # BACKEND (Node.js + Express 5)
+│   ├── schema.sql                         # Skema DDL MySQL 8.x (7 Tabel Relasional + Seed Data)
+│   ├── package.json                       # Dependency backend (express, mysql2, bcryptjs, jsonwebtoken, google-auth-library, cors, dotenv)
 │   ├── data/
-│   │   └── local_db.json                 # Database persisten JSON (seed & fallback ketika MySQL cloud tidak aktif)
+│   │   └── local_db.json                  # Database persisten JSON (seed & fallback ketika MySQL tidak aktif)
+│   ├── test/                              # 26 Automated Unit & Integration Tests (`node --test test/*.test.js`) + `mysql-live.verify.mjs`
 │   └── src/
-│       ├── app.js                        # Konfigurasi Express, Security Headers, CORS, & Mounting Route /api/*
-│       ├── server.js                     # HTTP Server runner (Port 5000)
+│       ├── app.js                         # Konfigurasi Express, Security Headers, CORS, & Mounting Route /api/*
+│       ├── server.js                      # HTTP Server runner (Port 5000)
 │       ├── config/
-│       │   ├── db.js                     # Koneksi MySQL Pool + Auto-detect Railway env vars + Auto-migrate & Seed
-│       │   └── localStore.js             # Dual-persistence JSON manager (mendukung /tmp/trisis_local_db.json di Vercel)
+│       │   ├── db.js                      # Koneksi MySQL Pool (`mysql2/promise`, tanpa ORM) + Auto-migrate & Seed
+│       │   ├── security.js                # JWT Secret guard, cookie HttpOnly terisolasi (`trisis_admin_session` / `trisis_member_session`), HMAC 60s
+│       │   └── localStore.js              # Dual-persistence JSON manager (mendukung /tmp/trisis_local_db.json di Vercel)
 │       ├── controllers/
-│       │   ├── authController.js         # Login, Register, Google OAuth Login, Verify Session (/me), Admin CRUD Users
-│       │   ├── profileController.js      # Ambil & Update profil kebugaran + parameter fisiologis member
-│       │   ├── checkinController.js      # Buat presensi QR/Manual (cegah duplikat harian), riwayat member, log semua presensi
-│       │   ├── gymSettingsController.js  # Pengaturan status buka/tutup, okupansi real-time, pengumuman, harga paket
-│       │   ├── membershipController.js   # Manajemen paket keanggotaan member
-│       │   └── recommendationController.js # Endpoint inferensi Random Forest + Makro + Pembacaan ml/reports/metrics.json
+│       │   ├── authController.js          # Login manual (Admin), Google OAuth ID Token (Member), Verify Session (/me), Logout terisolasi
+│       │   ├── profileController.js       # Ambil & Update 2 kategori profil (general vs fitness) + validasi biometrik
+│       │   ├── checkinController.js       # Token HMAC 60s, Presensi Member, Presensi Kasir Manual, & `adminScanQrCheckIn` langsung ke MySQL
+│       │   ├── coachController.js         # Server-side proxy Gemini AI (`/api/coach`)
+│       │   ├── gymSettingsController.js   # Pengaturan status buka/tutup, okupansi real-time, pengumuman, harga paket
+│       │   ├── membershipController.js    # Manajemen paket keanggotaan member & Admin CRUD Member
+│       │   └── recommendationController.js # Endpoint inferensi Random Forest + Makro + Pembacaan `ml/reports/metrics.json`
 │       ├── middleware/
-│       │   ├── authMiddleware.js         # Verifikasi Bearer Token JWT & Role-Based Access Control (adminOnly)
-│       │   └── rateLimitMiddleware.js    # Pembatasan laju request (Rate Limiter) anti-brute force pada endpoint auth
+│       │   ├── authMiddleware.js          # Verifikasi Cookie/JWT terisolasi `X-Portal-Context` + RBAC (`requireAdmin`) + Token Revocation
+│       │   └── rateLimitMiddleware.js     # Pembatasan laju request (Rate Limiter) anti-brute force pada auth, admin, AI, & rekomendasi
 │       ├── ml/
-│       │   ├── randomForestModel.js      # Mesin inferensi 100 pohon biner Random Forest di Node.js + traceTreePath
-│       │   └── macroCalculator.js        # Kalkulator BMR (Mifflin-St Jeor), TDEE, & distribusi makronutrisi
-│       └── routes/                       # Definisi route Express untuk ke-6 modul API
-├── ml/                                   # PIPELINE MACHINE LEARNING (Python + scikit-learn)
-│   ├── explore.py                        # Skrip EDA, pengecekan distribusi kelas, & deteksi korelasi/leakage
-│   ├── train.py                          # Skrip pelatihan Random Forest (Stratified 80:20, 5-Fold CV, ekspor JSON)
-│   ├── api.py                            # Opsional: Microservice FastAPI untuk demonstrasi inferensi Python
-│   ├── NOTES.md                          # Dokumentasi metodologi ilmiah, pencegahan leakage, & analisis confusion matrix
+│       │   ├── randomForestModel.js       # Mesin inferensi 100 pohon biner Random Forest di Node.js + traceTreePath
+│       │   └── macroCalculator.js         # Kalkulator BMR (Mifflin-St Jeor), TDEE, safety floor, & distribusi makronutrisi
+│       └── routes/                        # 7 file route Express (`auth`, `profile`, `checkin`, `coach`, `gymSettings`, `membership`, `recommendation`)
+├── ml/                                    # PIPELINE MACHINE LEARNING (Python + scikit-learn)
+│   ├── explore.py                         # Skrip EDA, pengecekan distribusi kelas, & deteksi korelasi/leakage
+│   ├── train.py                           # Skrip pelatihan Random Forest (Stratified 80:20, 5-Fold CV, ekspor `.pkl` & `.json`)
+│   ├── api.py                             # Opsional: Microservice Flask (port 8000) — TIDAK dipanggil live oleh Express (sesuai AGENTS.md §4)
+│   ├── NOTES.md                           # Dokumentasi metodologi ilmiah, pencegahan leakage, & analisis confusion matrix
 │   ├── models/
-│   │   └── random_forest_split.json      # Artefak struktur 100 pohon keputusan + mean/scale StandardScaler
+│   │   ├── random_forest_split.pkl        # Artefak model asli scikit-learn Python
+│   │   └── random_forest_split.json       # Artefak ekspor struktur 100 pohon keputusan + mean/scale StandardScaler (dibaca Express & Client)
 │   └── reports/
-│       └── metrics.json                  # Laporan hasil evaluasi resmi yang dibaca langsung oleh backend & UI
-├── docs/                                 # DOKUMEN SINGLE SOURCE OF TRUTH (SOT)
+│       └── metrics.json                   # Laporan hasil evaluasi resmi yang dibaca langsung oleh backend & UI (tanpa hardcode)
+├── docs/                                  # DOKUMEN SINGLE SOURCE OF TRUTH (SOT Utama)
 │   ├── PRD.md
 │   ├── UI-GUIDELINE.md
-│   └── IMPLEMENTATION_PLAN.md
-├── vercel.json                           # Konfigurasi routing Vercel (/api/* -> api/index.js,/* -> client/dist)
-└── package.json                          # Root workspace scripts (build, dev, deploy)
+│   ├── IMPLEMENTATION_PLAN.md
+│   └── screenshots_qa/                    # 86 screenshot bukti pengujian Black-Box (TC-01..TC-87)
+├── sot_backend/docs/                      # SOT khusus backend Express 5 + MySQL tanpa ORM
+├── kios-absensi-qr.html                   # File standalone HTML+JS opsi Kios USB 2D Barcode Scanner (`localStorage`)
+├── Pengujian_Fungsional_BlackBox_Trisis_Gym.xlsx # Workbook QA Black-Box 89 TC (86 PASS, 0 FAIL, 3 BELUM DIUJI) + 86 gambar tertanam
+├── Tracker_Proyek_Semester_5_Trisis_Gym.xlsx     # Tracker progres 11 modul
+├── vercel.json                            # Konfigurasi routing Vercel (/api/* -> api/index.js, /* -> client/dist)
+└── package.json                           # Root workspace scripts (build, dev, deploy)
 ```
 
 ---
@@ -175,11 +201,11 @@ S5 TRISIS GYM/
 
 Seluruh sistem terbagi ke dalam **11 Modul Utama** (progres verifikasi masing-masing modul tercatat pada `Tracker_Proyek_Semester_5_Trisis_Gym.xlsx`):
 
-1. **Modul 1 — Autentikasi dan Hak Akses (RBAC):**
-   - Halaman login terpisah antara **Member (`/login`)** dan **Staf/Admin (`/admin`)**.
-   - Halaman `/login` memiliki form Email & Kata Sandi serta tombol resmi **Masuk dengan Google** menggunakan Google Identity Services (`window.google.accounts.id.renderButton`) yang memverifikasi ID Token secara kriptografis di backend (`google-auth-library`).
-   - Halaman `/admin` khusus untuk pengelola gym; akun ber-role `admin` diblokir dari login Google (`403`) dan akun ber-role `member` ditolak masuk ke panel admin.
-   - Menggunakan cookie sesi `HttpOnly` (`trisis_session`) + kompatibilitas header `Authorization: Bearer <token>`, password hashing `bcryptjs`, rate limiting + lockout, dan middleware `requireAdmin` pada endpoint manajemen.
+1. **Modul 1 — Autentikasi, Isolasi Portal, dan Hak Akses (RBAC):**
+   - Portal dipisah tegas secara URL, UI, `localStorage`, dan cookie `HttpOnly` (`X-Portal-Context`):
+     - **Member (`/` & `/login`) — 100% Google-Only:** Baik pendaftaran akun baru maupun login member menggunakan tombol resmi **Lanjutkan dengan Google** (`window.google.accounts.id.renderButton`) yang diverifikasi secara kriptografis oleh backend (`google-auth-library`). Pemilihan paket & pembayaran baru dilakukan setelah member masuk ke akunnya. Cookie sesi khusus: `trisis_member_session`.
+     - **Staf/Admin (`/admin`) — 100% Email & Password Manual:** Tanpa tombol Google; akun ber-role `admin` diblokir dari jalur Google (`403`) dan akun `member` ditolak masuk ke panel admin. Cookie sesi khusus: `trisis_admin_session`.
+   - Karena cookie & storage terisolasi, komputer kasir `/admin` dan tab Member `/` dapat dibuka bersamaan di satu browser tanpa saling menimpa sesi. Backend tetap mendukung `trisis_session` default & header `Authorization: Bearer` untuk kompatibilitas pengujian/API. Password hashing memakai `bcryptjs`, rate limiter anti-brute force aktif, dan `requireAdmin` melindungi semua endpoint manajemen.
 
 2. **Modul 2 — Dashboard Member:**
    - Menampilkan sapaan personal, badge status buka/tutup gym beserta kepadatan pengunjung saat ini (`38/75 Orang • 51%`), dan banner pengumuman aktif dari admin.
@@ -199,9 +225,10 @@ Seluruh sistem terbagi ke dalam **11 Modul Utama** (progres verifikasi masing-ma
    - **Sisi Depan:** Nama member, Nomor ID Member (`TRISIS-2026-089`), nama paket keanggotaan (*Annual Regular Pass*, dll.), tanggal berlaku, dan status (`AKTIF`).
    - **Sisi Belakang:** Kode QR (SVG QR Code) unik berbasis `memberId`, tombol salin kode presensi, dan tampilan modal layar penuh.
 
-5. **Modul 5 — Check-in, Kehadiran, dan Riwayat Aktivitas:**
-   - **Modal Simulasi Presensi (`CheckInModal.jsx`):** Menggunakan token presensi **HMAC-SHA256 dinamis yang berganti setiap 60 detik** dari server (`GET /api/checkins/token` untuk member dan `GET /api/checkins/booth-token` di layar Admin Kasir), lengkap dengan hitung mundur kedaluwarsa dan label jujur **`SIMULASI PRESENSI`** (tanpa klaim integrasi hardware scanner/turnstile fisik).
-   - **Pencegahan Duplikasi Harian:** Member hanya dapat melakukan 1x check-in valid pada tanggal yang sama (ditegakkan oleh constraint `UNIQUE KEY uq_user_date (user_id, checkin_date)` di database dan validasi controller, dengan `user_id` diambil eksklusif dari sesi JWT).
+5. **Modul 5 — Check-in QR Real-Time (Member HP → Kamera Kasir Stay-On) & Riwayat Aktivitas:**
+   - **Sisi Member (`CheckInModal.jsx` & `MemberCardModal.jsx`):** Merender **QR Code `<canvas>` asli** (`QrCodeCanvas.jsx` berbasis library `qrcode`) yang membawa payload `memberId|TRISIS-DYN-...` (token HMAC-SHA256 rotasi 60 detik dari `GET /api/checkins/token` dengan sinkronisasi `memberId` langsung dari server) serta QR `memberId` pada sisi belakang Kartu Member 3D.
+   - **Sisi Kasir Admin (`AdminLiveCameraScanner.jsx` + `AdminScanResultCard.jsx`):** Monitor kamera webcam **STAY-ON** (`getUserMedia` + `jsqr`, ~7 FPS hemat CPU, dukungan pilih kamera/mirror/layar penuh) yang terus memindai QR dari HP member, langsung memanggil `POST /api/checkins/admin-scan` ke **MySQL** (`users` + `memberships` + `profiles` + `checkins`), menampilkan **foto & profil lengkap member, nama paket, sisa hari aktif / status kadaluarsa, total kunjungan, & ringkasan profil kebugaran**, memutar efek suara *beep*, mencatat kehadiran, lalu auto-reset kembali ke layar siaga setelah 6,5 detik.
+   - **Pencegahan Duplikasi Harian:** Member hanya dapat tercatat 1x check-in pada tanggal yang sama (`UNIQUE KEY uq_user_date (user_id, checkin_date)`); bila di-scan ulang di hari yang sama, monitor kasir tetap menampilkan profil & sisa waktu member dengan status biru `SUDAH CHECK-IN HARI INI`.
    - **Halaman Riwayat Aktivitas (`ActivityView.jsx`):** Menampilkan kalender tracker kehadiran mingguan (Senin–Minggu), pencarian aktivitas, dan filter kategori (`Semua`, `Presensi`, `Program`).
 
 6. **Modul 6 — Rekomendasi Program Latihan (Workout Split) Menggunakan Random Forest:**
@@ -375,7 +402,7 @@ Selain model Random Forest untuk klasifikasi Workout Split, sistem menggunakan a
 
 ## 7. Spesifikasi Lengkap REST API Backend (`/api/*`)
 
-Daftar lengkap 28 endpoint sesuai implementasi aktual dan `sot_backend/docs/API_SPECH.md`:
+Daftar lengkap 29 endpoint sesuai implementasi aktual dan `sot_backend/docs/API_SPECH.md`:
 
 | Method & Endpoint | Otorisasi | Fungsi Utama |
 | :--- | :---: | :--- |
@@ -400,6 +427,7 @@ Daftar lengkap 28 endpoint sesuai implementasi aktual dan `sot_backend/docs/API_
 | `POST /api/checkins/reset-today` | Cookie/JWT | Reset presensi hari ini (khusus uji demo member) |
 | `GET /api/checkins/all` | `adminOnly` + Rate Limit | Log kehadiran seluruh member (maks. 100 terbaru) |
 | `POST /api/checkins/admin` | `adminOnly` + Rate Limit | Input presensi manual kasir oleh Admin |
+| `POST /api/checkins/admin-scan` | `adminOnly` + Rate Limit | Verifikasi QR Code member langsung ke MySQL: kembalikan profil lengkap + hitung sisa hari aktif/kadaluarsa + catat presensi otomatis (`201`/`409`/`403`/`404`) |
 | `GET /api/gym-settings` | Publik | Status operasional, okupansi, pengumuman, & konten CMS beranda |
 | `PUT /api/gym-settings` | `adminOnly` + Rate Limit | Perbarui operasional & katalog paket dari Panel Admin |
 | `GET /api/recommendations` & `POST /api/recommendations/generate` | Cookie/JWT + Rate Limit | Inferensi 100 pohon Random Forest + baseline Makro (`macroCalculator.js`) + log ke `recommendation_logs` |
@@ -423,13 +451,23 @@ Daftar lengkap 28 endpoint sesuai implementasi aktual dan `sot_backend/docs/API_
 
 ---
 
-## 9. Instruksi Konteks untuk Claude AI
+## 9. Instruksi Konteks & Status Terkini untuk Claude AI
 
 > **Halo Claude AI!**
-> Dokumen di atas adalah spesifikasi lengkap dan kondisi aktual dari sistem **Trisis Gym Member & Admin App** yang telah selesai diimplementasikan serta diverifikasi penuh pada lingkungan lokal (`React 19 + Vite 8` ↔ `Express 5` ↔ `MySQL 8.0.30` tanpa ORM; `86/89` Black-Box TC PASS dengan `0 FAIL`, `25/25` `server test`, `4/4` `test:mysql`, `BUG-01` & `BUG-02` telah diperbaiki). Redeploy produksi Vercel dengan MySQL cloud persisten (`TC-88`) dan wrapper APK Android Capacitor (`TC-89`) masih berstatus terbuka menunggu persetujuan pemilik proyek.
+> Dokumen di atas adalah spesifikasi lengkap dan kondisi aktual per **24 Desember 2026** dari sistem **Trisis Gym Member & Admin App** yang telah diimplementasikan serta diverifikasi penuh pada lingkungan lokal (`React 19 + Vite 8` ↔ `Express 5` ↔ `MySQL 8.0.30` tanpa ORM; `86/89` Black-Box TC PASS dengan `0 FAIL`, `26/26` automated `server test` PASS, `oxlint` `0` warnings / `0` errors, `vite build` PASS).
 >
-> Saat membantu pemilik proyek ini (Muhammad Syams Dzulqarnain), harap selalu mengacu pada fakta teknis di dokumen ini:
-> 1. **Arsitektur terpisah dengan rapi** antara `client/` (React 19 + Vite + Tailwind CSS v4), `server/` (Node.js + Express 5 + MySQL schema), dan `ml/` (Python scikit-learn Random Forest pipeline).
-> 2. **Model Machine Learning** menggunakan **Random Forest Classifier (100 Decision Trees, 12 fitur input)** pada dataset Kaggle *Gym Members Exercise Dataset* ($N=973$, 80:20 stratified split) dengan akurasi uji jujur sebesar **64.62%** (Balanced Accuracy **65.82%**, Macro F1 **54.50%**, 5-Fold CV **63.88%**, dibanding *Majority Class Baseline* **57.95%**; tanpa kebocoran langsung dari kolom sumber label, dengan label proxy `Workout_Split` dari `Workout_Frequency` dan catatan bahwa kelas `Upper / Lower` masih lemah dengan Recall **9.84%**).
-> 3. **Kalkulasi Berat Ideal & Makronutrisi** dilakukan secara otomatis oleh sistem menggunakan standar **WHO BMI (18.5–24.9)**, **Formula Broca**, dan persamaan **Mifflin-St Jeor (BMR & TDEE)**.
-> 4. Gunakan seluruh data, metrik, skema tabel, dan struktur endpoint di atas jika diminta menyusun bab laporan, skripsi, jurnal, slide presentasi, pengujian Black-Box, maupun pengembangan fitur lanjutan.
+> **Status Koneksi 4 Lapisan (Terverifikasi Live):**
+> - **Frontend (`:5173`) ↔ Backend (`:5000`):** Terhubung penuh via Vite `/api` proxy.
+> - **Backend (`:5000`) ↔ MySQL Laragon (`:3306`, `trisis_gym`):** Terhubung penuh (`mysql2/promise` tanpa ORM, 7 tabel aktif).
+> - **Python ML (`ml/train.py`) ↔ Backend ↔ Frontend:** Terhubung melalui **ekspor artefak model JSON** (`ml/models/random_forest_split.json` + `ml/reports/metrics.json`) dengan paritas prediksi **100% identik** terhadap `random_forest_split.pkl` (`server/test/ml-parity.test.js`). Microservice Flask `ml/api.py` (port 8000) bersifat opsional dan saat ini tidak dipanggil live oleh Express.
+>
+> **Hal Terbuka / Langkah Lanjutan yang Dapat Dikerjakan Selanjutnya:**
+> 1. Perubahan terbaru (Google-only Member Auth, isolasi cookie `X-Portal-Context`, QR `<canvas>` asli + Kamera Stay-On Admin + `POST /api/checkins/admin-scan` + `kios-absensi-qr.html`) saat ini masih berada di working tree lokal (belum di-commit ke Git).
+> 2. Agar HP member bisa **Login Google lewat Wi-Fi/5G tanpa kabel USB** (karena Google OAuth menolak IP LAN HTTP seperti `http://10.15.14.185:5173` dengan `Error 400: origin_mismatch`), proyek perlu di-deploy ke domain HTTPS **Vercel** (`https://client-nine-lake-10.vercel.app`) yang dihubungkan ke **MySQL Cloud** persisten (mis. Railway) + rotasi `JWT_SECRET` produksi (`TC-88`).
+> 3. Wrapper APK Android Capacitor (`TC-89`) masuk lingkup Phase 6D setelah deploy cloud stabil.
+>
+> **Aturan Wajib yang Harus Diikuti (`AGENTS.md` v1.3):**
+> 1. Jangan meng-hardcode metrik ML, password, atau secret di source code maupun dokumentasi publik; semua metrik wajib dibaca dari `ml/reports/metrics.json`.
+> 2. Pertahankan stack yang dikunci: React 19 + Vite 8 + JavaScript + Tailwind CSS v4 + Express 5 + MySQL 8.x (`mysql2/promise` **tanpa ORM**) + Python scikit-learn.
+> 3. Pertahankan pemisahan ketat portal: Member (`/` & `/login`) khusus **Google Sign-In**, Admin (`/admin`) khusus **Email & Password manual** dengan isolasi cookie `X-Portal-Context`.
+> 4. Pertahankan kejujuran akademik ML: Random Forest 100 pohon pada 12 fitur (Kaggle $N=973$, 80:20 stratified split), akurasi uji **64.62%**, Balanced Accuracy **65.82%**, Macro F1 **54.50%**, 5-Fold CV **63.88%**, kelemahan kelas `Upper / Lower` (Recall **9.84%**, F1 **14.81%**), dan label `Workout_Split` dinyatakan jujur sebagai *proxy* dari `Workout_Frequency`.

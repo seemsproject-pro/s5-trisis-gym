@@ -4,7 +4,6 @@ import BottomNav from './components/BottomNav';
 import SideNav from './components/SideNav';
 import MemberCardModal from './components/MemberCardModal';
 import CheckInModal from './components/CheckInModal';
-import RegisterMemberModal from './components/RegisterMemberModal';
 import MidtransPaymentModal from './components/MidtransPaymentModal';
 import { apiService } from './services/apiService';
 
@@ -80,20 +79,19 @@ export default function App() {
   const [activities, setActivities] = useState(() => apiService.getActivities());
   const [stats, setStats] = useState(() => apiService.getStats());
 
-  // 'landing' (Profil & Tawaran Gym) | 'login' (Login Member) | 'admin_login' (Login Admin) | 'member' (Portal Member / Admin)
+  // 'landing' (Profil & Tawaran Gym) | 'login' (Login Member Google) | 'admin_login' (Login Admin Manual) | 'member' (Dashboard Member / Panel Admin)
   const [viewMode, setViewMode] = useState(() => {
     if (initialUrlTarget.mode === 'admin_portal') {
       return auth.isAuthenticated && auth.user?.role === 'admin' ? 'member' : 'admin_login';
     }
     if (initialUrlTarget.mode === 'login') {
-      return auth.isAuthenticated ? 'member' : 'login';
+      return auth.isAuthenticated && auth.user?.role !== 'admin' ? 'member' : 'login';
     }
     return 'landing';
   });
   // 'member' | 'admin'
   const [currentRole, setCurrentRole] = useState(() => {
-    if (initialUrlTarget.role === 'admin') return 'admin';
-    return apiService.getActiveRole() || 'member';
+    return initialUrlTarget.mode === 'admin_portal' ? 'admin' : 'member';
   });
 
   // Verifikasi sesi JWT & sinkronisasi profil/aktivitas dari backend saat aplikasi dibuka
@@ -115,18 +113,28 @@ export default function App() {
         const verifiedUser = sessionRes?.user || (sessionRes?.id ? sessionRes : null);
         if (!verifiedUser) {
           setAuth({ isAuthenticated: false, user: null });
+          if (initialUrlTarget.mode === 'admin_portal') {
+            setCurrentRole('admin');
+            setViewMode('admin_login');
+          } else {
+            setCurrentRole('member');
+          }
+          return;
+        }
+        // Pisahkan ketat: portal /admin hanya menerima admin, portal member hanya menerima member
+        if (initialUrlTarget.mode === 'admin_portal' && verifiedUser.role !== 'admin') {
+          setAuth({ isAuthenticated: false, user: null });
+          setCurrentRole('admin');
+          setViewMode('admin_login');
+          return;
+        }
+        if (initialUrlTarget.mode !== 'admin_portal' && verifiedUser.role === 'admin') {
+          setAuth({ isAuthenticated: false, user: null });
           setCurrentRole('member');
           return;
         }
         setAuth({ isAuthenticated: true, user: verifiedUser });
-        if (verifiedUser.role === 'admin') {
-          setCurrentRole('admin');
-        } else {
-          setCurrentRole('member');
-          if (initialUrlTarget.mode === 'admin_portal') {
-            setViewMode('admin_login');
-          }
-        }
+        setCurrentRole(verifiedUser.role === 'admin' ? 'admin' : 'member');
 
         const [p, dash] = await Promise.all([
           apiService.getProfile(),
@@ -150,7 +158,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isCardModalOpen, setIsCardModalOpen] = useState(false);
   const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
-  const [isGlobalRegisterOpen, setIsGlobalRegisterOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentPlan, setPaymentPlan] = useState({ id: 'bulanan', name: 'Paket Bulanan (Monthly Pass)', numericPrice: 100000 });
   const [toastMessage, setToastMessage] = useState(null);
@@ -181,30 +188,8 @@ export default function App() {
     }
   };
 
-  // Handler Pendaftaran Akun Member Baru (Buat akun dulu -> masuk Dashboard untuk pilih paket & bayar)
-  const handleRegisterComplete = async (newMember) => {
-    const res = await apiService.register(newMember);
-    const createdUser = res?.user || newMember;
-    apiService.setActiveRole('member');
-    setAuth({ isAuthenticated: true, user: createdUser });
-    setCurrentRole('member');
-    setActiveTab('dashboard');
-    setViewMode('member');
-    await refreshState();
-    showToast(`Akun ${createdUser.name} berhasil dibuat! Silakan pilih paket keanggotaan di Dashboard.`);
-    return createdUser;
-  };
-
-  const handleToggleRole = () => {
-    if (auth.user?.role !== 'admin') {
-      showToast('Akses ditolak: Hanya akun berotorisasi Admin yang dapat membuka Panel Admin.');
-      return;
-    }
-    const nextRole = currentRole === 'admin' ? 'member' : 'admin';
-    apiService.setActiveRole(nextRole);
-    setCurrentRole(nextRole);
-    refreshState();
-    showToast(nextRole === 'admin' ? 'Beralih ke Panel Kontrol Admin Gym.' : 'Beralih ke Dashboard Member.');
+  const handleOpenMemberSite = () => {
+    window.open('/', '_blank', 'noopener,noreferrer');
   };
 
   const handleLogin = async (user) => {
@@ -226,11 +211,24 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    const wasAdminPortal = currentRole === 'admin' || initialUrlTarget.mode === 'admin_portal';
     await apiService.logout();
     setAuth({ isAuthenticated: false, user: null });
-    setCurrentRole('member');
-    setViewMode('landing');
-    showToast('Sesi diakhiri dengan aman. Anda telah keluar dari akun.');
+    if (wasAdminPortal) {
+      setCurrentRole('admin');
+      if (window.location.pathname !== '/admin') {
+        window.history.pushState({}, '', '/admin');
+      }
+      setViewMode('admin_login');
+      showToast('Anda telah keluar dari Panel Admin.');
+    } else {
+      setCurrentRole('member');
+      if (window.location.pathname !== '/') {
+        window.history.pushState({}, '', '/');
+      }
+      setViewMode('landing');
+      showToast('Sesi diakhiri dengan aman. Anda telah keluar dari akun.');
+    }
   };
 
   const handleUpdateProfile = async (newProfileData) => {
@@ -253,7 +251,7 @@ export default function App() {
             : Boolean(updatedProfile.phone || prev.user.phone)
       };
       try {
-        localStorage.setItem('trisis_app_auth', JSON.stringify({ isAuthenticated: true, user: mergedUser }));
+        localStorage.setItem('trisis_member_auth', JSON.stringify({ isAuthenticated: true, user: mergedUser }));
       } catch {
         // ignore storage quota errors
       }
@@ -300,12 +298,16 @@ export default function App() {
           auth={auth}
           gymSettings={stats?.gymSettings}
           onOpenLogin={() => {
+            if (auth.isAuthenticated && auth.user?.role !== 'admin') {
+              setActiveTab('dashboard');
+              setViewMode('member');
+              return;
+            }
             if (window.location.pathname !== '/login') {
               window.history.pushState({}, '', '/login');
             }
             setViewMode('login');
           }}
-          onRegisterComplete={handleRegisterComplete}
           onGoogleSuccess={handleLogin}
           onGoToDashboard={(selectedPlanFromLanding) => {
             if (auth.isAuthenticated) {
@@ -335,23 +337,17 @@ export default function App() {
         <AdminLoginView
           onLoginSuccess={handleLogin}
           onBackToLanding={() => {
-            if (window.location.pathname !== '/') {
-              window.history.pushState({}, '', '/');
-            }
-            setViewMode('landing');
+            window.location.href = '/';
           }}
           onGoToMemberLogin={() => {
-            if (window.location.pathname !== '/login') {
-              window.history.pushState({}, '', '/login');
-            }
-            setViewMode('login');
+            window.location.href = '/login';
           }}
         />
       </Suspense>
     );
   }
 
-  // 2B. HALAMAN LOGIN MEMBER (/login)
+  // 2B. HALAMAN LOGIN & DAFTAR MEMBER (/login — KHUSUS AKUN GOOGLE)
   if (viewMode === 'login' || !auth.isAuthenticated) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#07080C]"><ViewLoadingFallback /></div>}>
@@ -362,17 +358,6 @@ export default function App() {
               window.history.pushState({}, '', '/');
             }
             setViewMode('landing');
-          }}
-          onOpenRegister={() => setIsGlobalRegisterOpen(true)}
-        />
-        <RegisterMemberModal
-          isOpen={isGlobalRegisterOpen}
-          onClose={() => setIsGlobalRegisterOpen(false)}
-          onRegisterComplete={handleRegisterComplete}
-          onGoogleSuccess={handleLogin}
-          onOpenLogin={() => {
-            setIsGlobalRegisterOpen(false);
-            setViewMode('login');
           }}
         />
       </Suspense>
@@ -399,7 +384,6 @@ export default function App() {
         onSelectTab={setActiveTab} 
         currentRole={currentRole}
         userRole={auth.user?.role}
-        onToggleRole={handleToggleRole}
         onLogout={handleLogout}
       />
 
@@ -408,10 +392,18 @@ export default function App() {
         <Header
           user={auth.user}
           currentRole={currentRole}
-          onToggleRole={handleToggleRole}
           onOpenCard={() => setIsCardModalOpen(true)}
           onLogout={handleLogout}
-          onGoToLanding={() => setViewMode('landing')}
+          onGoToLanding={() => {
+            if (currentRole === 'admin') {
+              window.open('/', '_blank', 'noopener,noreferrer');
+              return;
+            }
+            if (window.location.pathname !== '/') {
+              window.history.pushState({}, '', '/');
+            }
+            setViewMode('landing');
+          }}
         />
 
         {/* Main Content Area: mobile 1 kolom, melebar di tablet/desktop */}
@@ -419,7 +411,7 @@ export default function App() {
           <Suspense fallback={<ViewLoadingFallback />}>
             {currentRole === 'admin' && auth.user?.role === 'admin' ? (
               <AdminDashboardView
-                onSwitchToMemberView={handleToggleRole}
+                onSwitchToMemberView={handleOpenMemberSite}
                 onSettingsUpdated={refreshState}
                 showToast={showToast}
                 onLogout={handleLogout}

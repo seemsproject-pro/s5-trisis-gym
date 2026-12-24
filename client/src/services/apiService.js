@@ -27,13 +27,38 @@ function resolveApiBaseUrl() {
 
 const API_BASE_URL = resolveApiBaseUrl();
 const LEGACY_TOKEN_KEY = 'trisis_auth_token';
-const AUTH_STORAGE_KEY = 'trisis_app_auth';
+const LEGACY_AUTH_STORAGE_KEY = 'trisis_app_auth';
+const MEMBER_AUTH_STORAGE_KEY = 'trisis_member_auth';
+const ADMIN_AUTH_STORAGE_KEY = 'trisis_admin_auth';
 const ROLE_STORAGE_KEY = 'trisis_app_active_role';
+
+export function getPortalContext() {
+  if (typeof window === 'undefined') return 'member';
+  const pathname = window.location.pathname.toLowerCase();
+  const search = window.location.search.toLowerCase();
+  const hash = window.location.hash.toLowerCase();
+  if (
+    pathname === '/admin' ||
+    pathname === '/login-admin' ||
+    search.includes('portal=admin') ||
+    search.includes('role=admin') ||
+    hash === '#admin'
+  ) {
+    return 'admin';
+  }
+  return 'member';
+}
+
+function getAuthStorageKey(portalOverride) {
+  const portal = portalOverride || getPortalContext();
+  return portal === 'admin' ? ADMIN_AUTH_STORAGE_KEY : MEMBER_AUTH_STORAGE_KEY;
+}
 
 // Hapus sisa token lama di localStorage (migrasi ke HttpOnly cookie sesuai IMPLEMENTATION_PLAN §4.3)
 try {
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem(LEGACY_TOKEN_KEY);
+    localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
   }
 } catch {
   // ignore
@@ -43,17 +68,21 @@ function saveSessionUser(user) {
   const cleanUser = user?.user && user?.user?.id ? user.user : user;
   if (cleanUser) {
     const role = cleanUser.role === 'admin' ? 'admin' : 'member';
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ isAuthenticated: true, user: cleanUser }));
+    const key = getAuthStorageKey(role);
+    localStorage.setItem(key, JSON.stringify({ isAuthenticated: true, user: cleanUser }));
     localStorage.setItem(ROLE_STORAGE_KEY, JSON.stringify(role));
   }
 }
 
-function clearSessionStorage() {
+function clearSessionStorage(portalOverride) {
+  const portal = portalOverride || getPortalContext();
   localStorage.removeItem(LEGACY_TOKEN_KEY);
-  localStorage.removeItem(AUTH_STORAGE_KEY);
-  localStorage.removeItem(ROLE_STORAGE_KEY);
-  localStorage.removeItem('trisis_gym_profile');
-  mockDataService.logout();
+  localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+  localStorage.removeItem(getAuthStorageKey(portal));
+  if (portal === 'member') {
+    localStorage.removeItem('trisis_gym_profile');
+    mockDataService.logout();
+  }
 }
 
 function isNetworkFailure(err) {
@@ -64,6 +93,7 @@ function isNetworkFailure(err) {
 async function request(endpoint, options = {}) {
   const headers = {
     'Content-Type': 'application/json',
+    'X-Portal-Context': getPortalContext(),
     ...options.headers
   };
 
@@ -204,14 +234,25 @@ export const apiService = {
     return { success: true };
   },
 
-  getAuthStatus() {
-    const stored = mockDataService.getAuthStatus();
-    if (stored?.user && stored.user.user && stored.user.user.id) {
-      const unwrappedUser = stored.user.user;
-      saveSessionUser(unwrappedUser);
-      return { isAuthenticated: true, user: unwrappedUser };
+  getAuthStatus(portalOverride) {
+    const portal = portalOverride || getPortalContext();
+    try {
+      const raw = localStorage.getItem(getAuthStorageKey(portal));
+      if (!raw) return { isAuthenticated: false, user: null };
+      const parsed = JSON.parse(raw);
+      const user = parsed?.user?.user?.id ? parsed.user.user : parsed?.user;
+      if (!user) return { isAuthenticated: false, user: null };
+      // Pastikan portal admin hanya memuat akun admin, dan portal member hanya memuat akun member
+      if (portal === 'admin' && user.role !== 'admin') {
+        return { isAuthenticated: false, user: null };
+      }
+      if (portal === 'member' && user.role === 'admin') {
+        return { isAuthenticated: false, user: null };
+      }
+      return { isAuthenticated: true, user };
+    } catch {
+      return { isAuthenticated: false, user: null };
     }
-    return stored;
   },
 
   async getCoachStatus() {
@@ -336,6 +377,29 @@ export const apiService = {
       }
       return mockDataService.adminCheckInMember(userId, notes);
     }
+  },
+
+  /**
+   * Verifikasi QR Code member langsung ke database server (MySQL).
+   * Mengembalikan payload penuh profil member + status aktif/kadaluarsa + sisa hari
+   * untuk status 201 (ACTIVE), 409 (DUPLICATE), 403 (EXPIRED/UNPAID), dan 404 (NOT_FOUND).
+   */
+  async adminScanQrCheckIn(qrCode, notes = '') {
+    const res = await fetch(`${API_BASE_URL}/checkins/admin-scan`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Portal-Context': 'admin'
+      },
+      body: JSON.stringify({ qrCode, notes })
+    });
+    const data = await res.json().catch(() => ({}));
+    return {
+      httpStatus: res.status,
+      ok: res.ok,
+      ...data
+    };
   },
 
   async resetTodayCheckIn() {

@@ -288,3 +288,79 @@ test('4. Admin presensi kasir (/api/checkins/admin) dan pengaturan gym (/api/gym
   assert.equal(getSettings.json?.data?.currentOccupancy, 44);
   assert.equal(getSettings.json?.data?.announcementText, 'Pengumuman Uji Integrasi Backend');
 });
+
+test('5. Admin scan QR langsung ke database (/api/checkins/admin-scan): profil, sisa waktu, kadaluarsa, duplikat, tidak ditemukan', async () => {
+  // Buat member baru aktif untuk uji scan QR dinamis "memberId|TRISIS-DYN-..."
+  const createActive = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/memberships',
+    headers: { cookie: adminCookie },
+    body: {
+      name: 'Dika Scan Aktif',
+      email: 'dika.scan@example.com',
+      phone: '0813-9999-0001',
+      planId: 'bulanan',
+      planName: 'Paket Bulanan (Monthly Pass)',
+      goal: 'muscle_building'
+    }
+  });
+  assert.equal(createActive.status, 201);
+  const activeMember = createActive.json?.data;
+  assert.ok(activeMember?.memberId);
+
+  // 1) Scan pertama -> 201 ACTIVE, profil + sisa hari terhitung dari DB
+  const scanActive = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/checkins/admin-scan',
+    headers: { cookie: adminCookie },
+    body: { qrCode: `${activeMember.memberId}|TRISIS-DYN-TEST-ABCDEF1234567890` }
+  });
+  assert.equal(scanActive.status, 201);
+  assert.equal(scanActive.json?.scanStatus, 'ACTIVE');
+  assert.equal(scanActive.json?.member?.name, 'Dika Scan Aktif');
+  assert.equal(scanActive.json?.member?.memberId, activeMember.memberId);
+  assert.equal(scanActive.json?.membership?.isActive, true);
+  assert.ok(typeof scanActive.json?.membership?.daysRemaining === 'number' && scanActive.json.membership.daysRemaining >= 0);
+
+  // 2) Scan kedua di hari yang sama -> 409 DUPLICATE, tetap tampilkan profil & sisa hari
+  const scanDup = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/checkins/admin-scan',
+    headers: { cookie: adminCookie },
+    body: { qrCode: activeMember.memberId }
+  });
+  assert.equal(scanDup.status, 409);
+  assert.equal(scanDup.json?.scanStatus, 'DUPLICATE');
+  assert.equal(scanDup.json?.member?.name, 'Dika Scan Aktif');
+  assert.equal(scanDup.json?.membership?.isActive, true);
+
+  // 3) Ubah status menjadi Kadaluarsa -> 403 EXPIRED + profil tetap tampil
+  const setExp = await invokeApp(app, {
+    method: 'PUT',
+    url: `/api/memberships/${activeMember.id}`,
+    headers: { cookie: adminCookie },
+    body: { status: 'Kadaluarsa' }
+  });
+  assert.equal(setExp.status, 200);
+
+  const scanExpired = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/checkins/admin-scan',
+    headers: { cookie: adminCookie },
+    body: { qrCode: activeMember.memberId }
+  });
+  assert.equal(scanExpired.status, 403);
+  assert.equal(scanExpired.json?.scanStatus, 'EXPIRED');
+  assert.equal(scanExpired.json?.member?.name, 'Dika Scan Aktif');
+  assert.equal(scanExpired.json?.membership?.isExpired, true);
+
+  // 4) QR fiktif -> 404 NOT_FOUND
+  const scanMissing = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/checkins/admin-scan',
+    headers: { cookie: adminCookie },
+    body: { qrCode: 'TRISIS-TIDAK-ADA-999' }
+  });
+  assert.equal(scanMissing.status, 404);
+  assert.equal(scanMissing.json?.scanStatus, 'NOT_FOUND');
+});

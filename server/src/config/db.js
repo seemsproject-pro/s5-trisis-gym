@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { localStore } from './localStore.js';
 
@@ -315,6 +316,16 @@ async function ensureSchemaAndSeed(conn) {
   }
 
   schemaInitialized = true;
+
+  // Sinkronkan password admin di MySQL bila ADMIN_SEED_PASSWORD disetel secara eksplisit di environment
+  const explicitAdminPass = String(process.env.ADMIN_SEED_PASSWORD || '').trim();
+  if (explicitAdminPass) {
+    const adminHash = await bcrypt.hash(explicitAdminPass, 10);
+    await conn.query(
+      'UPDATE users SET password_hash = ? WHERE email = ? AND role = ?',
+      [adminHash, 'admin@trisisgym.com', 'admin']
+    );
+  }
 }
 
 export async function testConnection() {
@@ -332,18 +343,29 @@ export async function testConnection() {
     return false;
   }
 
-  try {
-    const conn = await pool.getConnection();
-    await ensureSchemaAndSeed(conn);
-    console.log('[Database] Storage Mode: mysql — Terhubung ke MySQL & 7 tabel skema terverifikasi!');
-    conn.release();
-    isDbConnected = true;
-    return true;
-  } catch (error) {
-    console.warn(`[Database] Storage Mode: tmp-fallback (non-persisten antar instance serverless; hanya untuk demo lokal). Info MySQL: ${error.code || error.message}`);
-    isDbConnected = false;
-    return false;
+  const maxAttempts = hasExternalDb ? 4 : 1;
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const conn = await pool.getConnection();
+      await ensureSchemaAndSeed(conn);
+      console.log('[Database] Storage Mode: mysql — Terhubung ke MySQL & 7 tabel skema terverifikasi!');
+      conn.release();
+      isDbConnected = true;
+      return true;
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxAttempts) {
+        console.warn(`[Database] Menunggu kesiapan MySQL (percobaan ${attempt}/${maxAttempts}): ${error.code || error.message}`);
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+    }
   }
+
+  console.warn(`[Database] Storage Mode: tmp-fallback (non-persisten antar instance serverless; hanya untuk demo lokal). Info MySQL: ${lastError?.code || lastError?.message}`);
+  isDbConnected = false;
+  return false;
 }
 
 export default pool;

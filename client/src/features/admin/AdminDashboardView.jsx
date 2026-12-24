@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ShieldCheck,
   Settings,
@@ -9,24 +9,21 @@ import {
   Plus,
   Search,
   CheckCircle2,
-  XCircle,
   Trash2,
   Edit3,
   UserCheck,
-  AlertTriangle,
   Save,
   Sparkles,
   ChevronRight,
   X,
   LogOut,
   QrCode,
-  Scan,
-  Lock,
-  Unlock,
-  Zap
+  Scan
 } from 'lucide-react';
 import { mockDataService } from '../../services/mockData';
 import { apiService } from '../../services/apiService';
+import AdminLiveCameraScanner from '../../components/AdminLiveCameraScanner';
+import AdminScanResultCard from '../../components/AdminScanResultCard';
 
 function playTerminalBeep(type = 'success') {
   try {
@@ -97,10 +94,27 @@ export default function AdminDashboardView({ onSwitchToMemberView, onSettingsUpd
   const [cashierNotes, setCashierNotes] = useState('Presensi Kasir Pintu Masuk');
   const [checkInFilterDate, setCheckInFilterDate] = useState('ALL'); // 'ALL' | 'TODAY'
 
-  // State Terminal Scanner QR Kasir (Komputer Admin)
+  // State Terminal Scanner QR Kasir (Komputer Admin Stay-On Camera)
   const [scannerQuery, setScannerQuery] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [isScanning, setIsScanning] = useState(false);
+  const terminalMonitorRef = useRef(null);
+  const scanResetTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (scanResetTimerRef.current) clearTimeout(scanResetTimerRef.current);
+    };
+  }, []);
+
+  const showTimedScanResult = useCallback((resultObj) => {
+    setScanResult(resultObj);
+    if (scanResetTimerRef.current) clearTimeout(scanResetTimerRef.current);
+    scanResetTimerRef.current = setTimeout(() => {
+      setScanResult(null);
+      scanResetTimerRef.current = null;
+    }, 6500);
+  }, []);
 
   // State Token Booth Kasir Dinamis HMAC 60 Detik (T3)
   const [boothToken, setBoothToken] = useState('');
@@ -289,97 +303,92 @@ export default function AdminDashboardView({ onSwitchToMemberView, onSettingsUpd
     }
   };
 
-  // Handler Terminal Scanner QR Kasir (Komputer Resepsionis / Turnstile)
+  // Handler Terminal Scanner QR Kasir — Verifikasi langsung ke Database MySQL via POST /api/checkins/admin-scan
   const handleTerminalScan = async (queryInput) => {
-    const q = (queryInput || scannerQuery || '').trim();
-    if (!q) {
-      alert('Masukkan atau scan ID Member / QR Code terlebih dahulu.');
+    const raw = String(queryInput || scannerQuery || '').trim();
+    if (!raw) {
+      alert('Scan QR Code member di kamera atau masukkan ID Member terlebih dahulu.');
       return;
     }
 
     setIsScanning(true);
-    // Micro delay pembacaan laser scanner optik kasir
-    await new Promise(r => setTimeout(r, 350));
-
-    const currentMembers = members.length > 0 ? members : await apiService.getMembers();
-    const target = currentMembers.find(m => 
-      m.id?.toLowerCase() === q.toLowerCase() ||
-      m.memberId?.toLowerCase() === q.toLowerCase() ||
-      m.name?.toLowerCase().includes(q.toLowerCase()) ||
-      m.email?.toLowerCase() === q.toLowerCase()
-    );
 
     const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
+    const fallbackTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
 
-    if (!target) {
-      playTerminalBeep('error');
-      setScanResult({
-        status: 'NOT_FOUND',
-        title: 'KODE QR TIDAK DITEMUKAN',
-        message: `Tidak ada data member yang cocok dengan query barcode "${q}".`,
-        turnstile: 'LOCKED',
-        time: timeStr
-      });
-      setIsScanning(false);
-      return;
-    }
-
-    const isPaid = Boolean(target.hasPaid || (target.status === 'Aktif' && target.planId));
-
-    if (!isPaid) {
-      playTerminalBeep('error');
-      setScanResult({
-        status: 'UNPAID',
-        title: 'AKSES DITOLAK! MEMBER BELUM BAYAR',
-        message: `Member "${target.name}" (${target.memberId}) berstatus Menunggu Pembayaran dan belum memiliki paket aktif.`,
-        tip: 'Arahkan member untuk memilih paket (Per-Visit / Bulanan / Tahunan) dan bayar melalui QRIS Midtrans di aplikasi atau bayar tunai di meja kasir.',
-        member: target,
-        turnstile: 'LOCKED',
-        time: timeStr
-      });
-      setIsScanning(false);
-      return;
-    }
-
-    if (target.status === 'Kadaluarsa') {
-      playTerminalBeep('error');
-      setScanResult({
-        status: 'EXPIRED',
-        title: 'AKSES DITOLAK! PAKET KADALUWARSA',
-        message: `Paket ${target.planName} untuk member "${target.name}" telah habis masa berlakunya pada ${target.validUntil}.`,
-        tip: 'Silakan lakukan perpanjangan paket membership untuk mengaktifkan kembali akses gym.',
-        member: target,
-        turnstile: 'LOCKED',
-        time: timeStr
-      });
-      setIsScanning(false);
-      return;
-    }
-
-    // SUCCESS - Member Aktif & Sudah Bayar
     try {
-      await apiService.adminCheckInMember(target.id, 'Presensi Scanner QR Kasir Pintu Masuk');
-      playTerminalBeep('success');
-      setScanResult({
-        status: 'SUCCESS',
-        title: 'SILAKAN MASUK! MEMBER AKTIF',
-        message: `Akses Diizinkan! Selamat datang, ${target.name}. Pintu Turnstile Terbuka.`,
-        member: target,
-        turnstile: 'OPEN',
-        time: timeStr
-      });
-      await refreshAll();
-      showToast?.(`✅ ${target.name} terverifikasi masuk gym!`);
+      const res = await apiService.adminScanQrCheckIn(raw, 'Presensi Kamera QR Kasir Pintu Masuk');
+      const scanStatus = res?.scanStatus || (res?.ok ? 'ACTIVE' : 'NOT_FOUND');
+      const timeStr = res?.verifiedAt || fallbackTime;
+
+      if (scanStatus === 'ACTIVE') {
+        playTerminalBeep('success');
+        showTimedScanResult({
+          status: 'SUCCESS',
+          scannedCode: res.scannedCode,
+          databaseSource: res.databaseSource,
+          message: res.message,
+          member: res.member,
+          membership: res.membership,
+          time: timeStr
+        });
+        await refreshAll();
+        showToast?.(`✅ ${res.member?.name || 'Member'} terverifikasi aktif (${res.membership?.durationLabel || 'Aktif'})!`);
+      } else if (scanStatus === 'DUPLICATE') {
+        playTerminalBeep('error');
+        showTimedScanResult({
+          status: 'DUPLICATE',
+          scannedCode: res.scannedCode,
+          databaseSource: res.databaseSource,
+          message: res.message,
+          member: res.member,
+          membership: res.membership,
+          todayCheckInTime: res.todayCheckInTime,
+          time: timeStr
+        });
+      } else if (scanStatus === 'EXPIRED') {
+        playTerminalBeep('error');
+        showTimedScanResult({
+          status: 'EXPIRED',
+          scannedCode: res.scannedCode,
+          databaseSource: res.databaseSource,
+          message: res.message,
+          tip: res.tip,
+          member: res.member,
+          membership: res.membership,
+          time: timeStr
+        });
+      } else if (scanStatus === 'UNPAID') {
+        playTerminalBeep('error');
+        showTimedScanResult({
+          status: 'UNPAID',
+          scannedCode: res.scannedCode,
+          databaseSource: res.databaseSource,
+          message: res.message,
+          tip: res.tip,
+          member: res.member,
+          membership: res.membership,
+          time: timeStr
+        });
+      } else {
+        playTerminalBeep('error');
+        showTimedScanResult({
+          status: 'NOT_FOUND',
+          title: 'Kode QR / ID Member Tidak Ditemukan di Database',
+          scannedCode: res?.scannedCode || (raw.includes('|') ? raw.split('|')[0].trim() : raw),
+          databaseSource: res?.databaseSource,
+          message: res?.message || `Tidak ada data member di database yang cocok dengan kode QR "${raw}".`,
+          time: timeStr
+        });
+      }
     } catch (err) {
       playTerminalBeep('error');
-      setScanResult({
-        status: 'DUPLICATE',
-        title: 'SUDAH CHECK-IN HARI INI',
-        message: err.message || 'Member ini sudah tercatat check-in hari ini.',
-        member: target,
-        turnstile: 'OPEN_INFO',
-        time: timeStr
+      showTimedScanResult({
+        status: 'SERVER_ERROR',
+        title: 'Gagal Menghubungi Database Server',
+        scannedCode: raw.includes('|') ? raw.split('|')[0].trim() : raw,
+        message: err?.message || 'Koneksi ke server database gagal. Pastikan backend Express & MySQL aktif.',
+        time: fallbackTime
       });
     } finally {
       setIsScanning(false);
@@ -452,13 +461,13 @@ export default function AdminDashboardView({ onSwitchToMemberView, onSettingsUpd
             </p>
           </div>
 
-          {/* Actions: Switch to Member View & Logout */}
+          {/* Actions: Buka Halaman Member (Tab Baru) & Logout Admin */}
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             <button
               onClick={onSwitchToMemberView}
               className="py-2.5 px-4 rounded-full bg-neutral-950/75 hover:bg-neutral-900 backdrop-blur-md text-zinc-100 hover:text-amber-300 border border-white/15 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
             >
-              <span>Pratinjau Layar Member</span>
+              <span>Buka Halaman Member</span>
               <ChevronRight className="w-4 h-4 text-amber-400" />
             </button>
 
@@ -1456,8 +1465,8 @@ export default function AdminDashboardView({ onSwitchToMemberView, onSettingsUpd
       {/* 5. TAB 3: PRESENSI KASIR & LAPORAN KEHADIRAN (MODUL 9) */}
       {activeAdminTab === 'attendance' && (
         <div className="space-y-4">
-          {/* A. TERMINAL SCANNER KOMPUTER KASIR / TURNSTILE GATE (SESUAI AUDIO INSTRUKSI) */}
-          <div className="bg-[#111319] rounded-2xl p-5 md:p-6 border border-amber-500/30 relative overflow-hidden">
+          {/* A. TERMINAL SCANNER KAMERA KASIR STAY-ON (KOMPUTER RESEPSIONIS) */}
+          <div ref={terminalMonitorRef} className="bg-[#111319] rounded-2xl p-5 md:p-6 border border-amber-500/30 relative overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/20 text-amber-400 flex items-center justify-center shrink-0">
@@ -1466,15 +1475,15 @@ export default function AdminDashboardView({ onSwitchToMemberView, onSettingsUpd
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm md:text-base font-bold text-white">
-                      Terminal Scanner QR Kasir & Turnstile
+                      Monitor Kamera Kasir (Stay-On QR Scanner)
                     </h3>
                     <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      LIVE MONITOR
+                      KAMERA STAY ON
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Scan QR code member dari smartphone atau tampilkan Token Booth HMAC 60 detik untuk presensi mandiri.
+                    Komputer kasir siaga memindai QR Code dari HP member langsung ke database (tampil profil &amp; sisa masa aktif).
                   </p>
                 </div>
               </div>
@@ -1494,249 +1503,49 @@ export default function AdminDashboardView({ onSwitchToMemberView, onSettingsUpd
               </div>
             </div>
 
-            {/* Input Form Scanner Kasir */}
-            <form onSubmit={(e) => { e.preventDefault(); handleTerminalScan(); }} className="mt-4 flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1">
-                <QrCode className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-                <input
-                  type="text"
-                  value={scannerQuery}
-                  onChange={(e) => setScannerQuery(e.target.value)}
-                  placeholder="Ketik atau scan ID Member (contoh: TRISIS-2026-089) / QR Payload..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-zinc-900/80 border border-white/[0.08] rounded-xl text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 font-mono"
+            {/* Grid 2 Kolom: Kamera Webcam Stay-On (Kiri) + Monitor Hasil & Cadangan Input (Kanan) */}
+            <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div className="lg:col-span-5">
+                <AdminLiveCameraScanner
+                  onDetect={(decodedText) => handleTerminalScan(decodedText)}
+                  isBusy={isScanning}
+                  autoStart={true}
+                  fullscreenContainerRef={terminalMonitorRef}
                 />
               </div>
-              <button
-                type="submit"
-                disabled={isScanning}
-                className="py-2.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-neutral-950 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0 shadow-md"
-              >
-                <Scan className="w-4 h-4 text-neutral-950" />
-                <span>{isScanning ? 'Memindai...' : 'Pindai QR Member'}</span>
-              </button>
-            </form>
 
-            {/* Pilih Cepat Member dari Database untuk Verifikasi Kasir */}
-            {members.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-[11px] text-zinc-500 font-semibold uppercase tracking-wider">Pilih Cepat Member Database:</span>
-                {members.slice(0, 4).map((m) => (
+              <div className="lg:col-span-7 space-y-3">
+                {/* Input Cadangan Hardware USB Barcode Scanner / Ketik ID Member */}
+                <form onSubmit={(e) => { e.preventDefault(); handleTerminalScan(); }} className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <QrCode className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+                    <input
+                      type="text"
+                      value={scannerQuery}
+                      onChange={(e) => setScannerQuery(e.target.value)}
+                      placeholder="Cadangan USB QR Scanner / ketik ID Member dari database..."
+                      className="w-full pl-10 pr-4 py-2.5 bg-zinc-900/80 border border-white/[0.08] rounded-xl text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 font-mono"
+                    />
+                  </div>
                   <button
-                    key={m.id || m.memberId}
-                    type="button"
-                    onClick={() => handleTerminalScan(m.memberId)}
-                    className="py-1 px-2.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] font-medium transition-colors cursor-pointer border border-white/[0.04] flex items-center gap-1"
+                    type="submit"
+                    disabled={isScanning}
+                    className="py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-neutral-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 shadow-md"
                   >
-                    <Zap className={`w-3 h-3 ${m.status === 'Aktif' ? 'text-emerald-400' : 'text-rose-400'}`} />
-                    <span>{m.name} ({m.memberId})</span>
+                    <Scan className="w-4 h-4 text-neutral-950" />
+                    <span>{isScanning ? 'Memverifikasi DB...' : 'Cek Database'}</span>
                   </button>
-                ))}
+                </form>
+
+                {/* Layar Monitor Profil Member & Masa Aktif (Langsung dari Database) */}
+                <div className="pt-1">
+                  <AdminScanResultCard
+                    key={scanResult?.scannedCode ? `${scanResult.scannedCode}-${scanResult.time}` : 'standby'}
+                    scanResult={scanResult}
+                    onReset={() => setScanResult(null)}
+                  />
+                </div>
               </div>
-            )}
-
-            {/* Layar Terminal Kasir / Monitor Turnstile */}
-            <div className="mt-4 pt-4 border-t border-white/[0.08]">
-              {!scanResult ? (
-                <div className="rounded-xl bg-zinc-900/40 border border-white/[0.04] p-6 text-center text-zinc-500 space-y-2">
-                  <div className="w-10 h-10 rounded-full bg-zinc-800 border border-white/[0.06] mx-auto flex items-center justify-center text-zinc-400">
-                    <QrCode className="w-5 h-5 opacity-60" />
-                  </div>
-                  <p className="text-xs font-medium text-zinc-400">
-                    Layar Kasir Siaga — Arahkan barcode QR member ke sensor scanner.
-                  </p>
-                  <p className="text-[11px] text-zinc-500">
-                    Sistem akan memverifikasi apakah akun berstatus aktif, masa berlaku paket, dan hak akses turnstile.
-                  </p>
-                </div>
-              ) : scanResult.status === 'SUCCESS' ? (
-                /* SCREEN 1: ✅ SILAKAN MASUK! MEMBER AKTIF */
-                <div className="rounded-xl bg-emerald-950/30 border-2 border-emerald-500/50 p-5 space-y-4 animate-in zoom-in-95 duration-200">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-emerald-500/20">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="w-7 h-7 text-emerald-400" />
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/30">
-                          AKSES DIIZINKAN • TURNSTILE TERBUKA
-                        </span>
-                        <h4 className="text-base md:text-lg font-black text-white mt-1">
-                          SILAKAN MASUK! MEMBER RESMI AKTIF
-                        </h4>
-                      </div>
-                    </div>
-                    <div className="sm:text-right">
-                      <span className="text-[10px] text-zinc-400 block">Waktu Verifikasi</span>
-                      <span className="font-mono text-xs font-bold text-emerald-400">{scanResult.time}</span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-zinc-900/60 p-3.5 rounded-xl border border-white/[0.04]">
-                    <div>
-                      <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Nama Member</span>
-                      <span className="font-bold text-white text-sm">{scanResult.member?.name}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">ID Keanggotaan</span>
-                      <span className="font-mono font-bold text-amber-400">{scanResult.member?.memberId}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Paket Membership</span>
-                      <span className="font-semibold text-zinc-200">{scanResult.member?.planName}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Masa Berlaku</span>
-                      <span className="font-semibold text-emerald-400">s/d {scanResult.member?.validUntil}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-emerald-300">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <Unlock className="w-4 h-4 text-emerald-400" />
-                      Pintu turnstile otomatis terbuka untuk 1 orang
-                    </span>
-                    <button
-                      onClick={() => setScanResult(null)}
-                      className="text-[11px] text-zinc-400 hover:text-white underline cursor-pointer"
-                    >
-                      Reset Monitor
-                    </button>
-                  </div>
-                </div>
-              ) : scanResult.status === 'UNPAID' ? (
-                /* SCREEN 2: ❌ AKSES DITOLAK! MEMBER BELUM BAYAR */
-                <div className="rounded-xl bg-rose-950/40 border-2 border-rose-500/50 p-5 space-y-4 animate-in zoom-in-95 duration-200">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-rose-500/20">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0">
-                        <XCircle className="w-7 h-7 text-rose-400" />
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-rose-400 bg-rose-500/20 px-2 py-0.5 rounded border border-rose-500/30">
-                          AKSES DITOLAK • TURNSTILE TERKUNCI
-                        </span>
-                        <h4 className="text-base md:text-lg font-black text-rose-100 mt-1">
-                          AKSES DITOLAK! MEMBER BELUM BAYAR
-                        </h4>
-                      </div>
-                    </div>
-                    <div className="sm:text-right">
-                      <span className="text-[10px] text-zinc-400 block">Waktu Percobaan</span>
-                      <span className="font-mono text-xs font-bold text-rose-400">{scanResult.time}</span>
-                    </div>
-                  </div>
-
-                  <div className="bg-zinc-900/80 p-3.5 rounded-xl border border-white/[0.04] space-y-2 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-zinc-400">Nama Member:</span>
-                      <strong className="text-white">{scanResult.member?.name}</strong>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-zinc-400">ID Member:</span>
-                      <span className="font-mono font-bold text-amber-400">{scanResult.member?.memberId}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-zinc-400">Status Pembayaran:</span>
-                      <span className="font-bold text-rose-400">Belum Bayar (Menunggu Pembayaran)</span>
-                    </div>
-                    <div className="pt-2 border-t border-white/[0.06] text-amber-300/90 text-[11px] leading-relaxed">
-                      💡 <strong>Petunjuk Kasir:</strong> {scanResult.tip}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-rose-300">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <Lock className="w-4 h-4 text-rose-400" />
-                      Palang turnstile tetap terkunci
-                    </span>
-                    <button
-                      onClick={() => setScanResult(null)}
-                      className="text-[11px] text-zinc-400 hover:text-white underline cursor-pointer"
-                    >
-                      Reset Monitor
-                    </button>
-                  </div>
-                </div>
-              ) : scanResult.status === 'EXPIRED' ? (
-                /* SCREEN 3: ❌ AKSES DITOLAK! PAKET KADALUWARSA */
-                <div className="rounded-xl bg-amber-950/40 border-2 border-amber-500/50 p-5 space-y-4 animate-in zoom-in-95 duration-200">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-amber-500/20">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-                        <AlertTriangle className="w-7 h-7 text-amber-400" />
-                      </div>
-                      <div>
-                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400 bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/30">
-                          AKSES DITOLAK • PAKET KADALUWARSA
-                        </span>
-                        <h4 className="text-base md:text-lg font-black text-amber-100 mt-1">
-                          MASA AKTIF PAKET TELAH HABIS
-                        </h4>
-                      </div>
-                    </div>
-                    <div className="sm:text-right">
-                      <span className="text-[10px] text-zinc-400 block">Waktu Percobaan</span>
-                      <span className="font-mono text-xs font-bold text-amber-400">{scanResult.time}</span>
-                    </div>
-                  </div>
-
-                  <div className="bg-zinc-900/80 p-3.5 rounded-xl border border-white/[0.04] space-y-2 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="text-zinc-400">Nama Member:</span>
-                      <strong className="text-white">{scanResult.member?.name}</strong>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-zinc-400">ID Member:</span>
-                      <span className="font-mono font-bold text-amber-400">{scanResult.member?.memberId}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-zinc-400">Paket Terakhir:</span>
-                      <span className="text-zinc-200">{scanResult.member?.planName}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-zinc-400">Kadaluarsa Pada:</span>
-                      <span className="font-bold text-rose-400">{scanResult.member?.validUntil}</span>
-                    </div>
-                    <div className="pt-2 border-t border-white/[0.06] text-amber-300/90 text-[11px] leading-relaxed">
-                      💡 <strong>Petunjuk Kasir:</strong> {scanResult.tip}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-amber-300">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <Lock className="w-4 h-4 text-amber-400" />
-                      Palang turnstile tetap terkunci
-                    </span>
-                    <button
-                      onClick={() => setScanResult(null)}
-                      className="text-[11px] text-zinc-400 hover:text-white underline cursor-pointer"
-                    >
-                      Reset Monitor
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* SCREEN 4: ❌ KODE QR TIDAK DIKENALI */
-                <div className="rounded-xl bg-zinc-900 border border-rose-500/30 p-5 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
-                      <XCircle className="w-6 h-6 text-rose-400" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white">Kode QR / ID Member Tidak Ditemukan</h4>
-                      <p className="text-xs text-zinc-400 mt-0.5">{scanResult.message}</p>
-                    </div>
-                  </div>
-                  <div className="pt-2 flex justify-end">
-                    <button
-                      onClick={() => setScanResult(null)}
-                      className="text-xs text-zinc-400 hover:text-white underline cursor-pointer"
-                    >
-                      Tutup Pesan
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1865,11 +1674,11 @@ export default function AdminDashboardView({ onSwitchToMemberView, onSettingsUpd
                         </td>
                         <td className="py-3.5 px-4">
                           <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
-                            chk.method === 'SCAN_QR_KASIR'
-                              ? 'bg-zinc-800 text-zinc-200 border-zinc-700/80'
+                            chk.method === 'QR_SCAN_KASIR' || chk.method === 'SCAN_QR_KASIR'
+                              ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
                               : 'bg-amber-400/10 text-amber-400 border-amber-400/20'
                           }`}>
-                            {chk.method === 'SCAN_QR_KASIR' ? '📱 Scan QR Kasir' : '📝 Manual Kasir'}
+                            {chk.method === 'QR_SCAN_KASIR' || chk.method === 'SCAN_QR_KASIR' ? '📷 Scan QR Kasir' : '📝 Manual Kasir'}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-zinc-300">

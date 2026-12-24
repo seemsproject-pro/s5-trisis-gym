@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 
 export const SESSION_COOKIE_NAME = 'trisis_session';
+export const ADMIN_SESSION_COOKIE_NAME = 'trisis_admin_session';
+export const MEMBER_SESSION_COOKIE_NAME = 'trisis_member_session';
 export const SESSION_MAX_AGE_SECONDS = 24 * 60 * 60; // 24 jam
 
 const INSECURE_DEFAULT_SECRETS = new Set([
@@ -100,34 +102,45 @@ export function parseCookies(cookieHeader) {
   return cookies;
 }
 
-export function setSessionCookie(res, token) {
+function buildCookieString(name, value, maxAgeSeconds) {
   const isProd = isProductionEnv();
   const attributes = [
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    `${name}=${value ? encodeURIComponent(value) : ''}`,
     'HttpOnly',
     'Path=/',
     'SameSite=Lax',
-    `Max-Age=${SESSION_MAX_AGE_SECONDS}`
+    `Max-Age=${maxAgeSeconds}`
   ];
   if (isProd) {
     attributes.push('Secure');
   }
-  res.setHeader('Set-Cookie', attributes.join('; '));
+  return attributes.join('; ');
 }
 
-export function clearSessionCookie(res) {
-  const isProd = isProductionEnv();
-  const attributes = [
-    `${SESSION_COOKIE_NAME}=`,
-    'HttpOnly',
-    'Path=/',
-    'SameSite=Lax',
-    'Max-Age=0'
-  ];
-  if (isProd) {
-    attributes.push('Secure');
+export function setSessionCookie(res, token, role = null) {
+  const cookies = [buildCookieString(SESSION_COOKIE_NAME, token, SESSION_MAX_AGE_SECONDS)];
+  if (role === 'admin') {
+    cookies.push(buildCookieString(ADMIN_SESSION_COOKIE_NAME, token, SESSION_MAX_AGE_SECONDS));
+  } else if (role === 'member') {
+    cookies.push(buildCookieString(MEMBER_SESSION_COOKIE_NAME, token, SESSION_MAX_AGE_SECONDS));
   }
-  res.setHeader('Set-Cookie', attributes.join('; '));
+  res.setHeader('Set-Cookie', cookies.length === 1 ? cookies[0] : cookies);
+}
+
+export function clearSessionCookie(res, scope = 'all') {
+  const cookies = [];
+  if (scope === 'admin') {
+    cookies.push(buildCookieString(ADMIN_SESSION_COOKIE_NAME, '', 0));
+    cookies.push(buildCookieString(SESSION_COOKIE_NAME, '', 0));
+  } else if (scope === 'member') {
+    cookies.push(buildCookieString(MEMBER_SESSION_COOKIE_NAME, '', 0));
+    cookies.push(buildCookieString(SESSION_COOKIE_NAME, '', 0));
+  } else {
+    cookies.push(buildCookieString(SESSION_COOKIE_NAME, '', 0));
+    cookies.push(buildCookieString(ADMIN_SESSION_COOKIE_NAME, '', 0));
+    cookies.push(buildCookieString(MEMBER_SESSION_COOKIE_NAME, '', 0));
+  }
+  res.setHeader('Set-Cookie', cookies);
 }
 
 export const CHECKIN_TOKEN_WINDOW_SEC = 60;

@@ -19,7 +19,6 @@ import { ScrollReveal, Tilt3DCard, AnimatedCounter } from '../../components/Moti
 
 export default function GymLandingView({ 
   onOpenLogin, 
-  onRegisterComplete,
   onGoogleSuccess,
   auth, 
   gymSettings = {},
@@ -579,10 +578,10 @@ export default function GymLandingView({
             </div>
 
             <button
-              onClick={() => openRegister('bulanan')}
+              onClick={() => openRegister(plans.find((item) => item.id === 'bulanan') || null)}
               className="w-full py-3 rounded-xl btn-gold-luxury text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Ambil Paket Bulanan (Rp {priceMonthly.toLocaleString('id-ID')})</span>
+              <span>{auth?.isAuthenticated ? `Pilih Paket Bulanan (Rp ${priceMonthly.toLocaleString('id-ID')})` : 'Masuk Google untuk Pilih Paket Bulanan'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -606,7 +605,7 @@ export default function GymLandingView({
             <p className="text-xs sm:text-sm text-zinc-400">
               Tiga pilihan transparan tanpa biaya administrasi tersembunyi.{' '}
               <span className="text-amber-300/90 font-medium">
-                Buat akun member terlebih dahulu — pemilihan paket &amp; pembayaran dilakukan setelah masuk ke Dashboard Member.
+                Daftar / masuk dengan Akun Google terlebih dahulu — seluruh pemilihan paket &amp; pembayaran dilakukan di dalam akun member masing-masing.
               </span>
             </p>
           </div>
@@ -673,7 +672,7 @@ export default function GymLandingView({
                       : 'bg-white/[0.06] hover:bg-white/12 text-white border border-white/10 transition-all'
                   }`}
                 >
-                  <span>{auth?.isAuthenticated ? 'Pilih Paket di Dashboard' : 'Buat Akun untuk Pilih Paket'}</span>
+                  <span>{auth?.isAuthenticated ? 'Pilih Paket di Dashboard' : 'Masuk Google untuk Pilih Paket'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </Tilt3DCard>
@@ -1041,18 +1040,12 @@ export default function GymLandingView({
       </footer>
 
       {/* ============================================================== */}
-      {/* MODAL BUAT AKUN MEMBER (PILIH PAKET & BAYAR DI DASHBOARD) */}
+      {/* MODAL MASUK / DAFTAR MEMBER VIA GOOGLE (PILIH PAKET DI AKUN) */}
       {/* ============================================================== */}
       <RegisterMemberModal
         isOpen={isRegisterModalOpen}
         onClose={() => setIsRegisterModalOpen(false)}
-        onRegisterComplete={(newMember, autoEnter) => {
-          if (onRegisterComplete) {
-            return onRegisterComplete(newMember, autoEnter);
-          }
-        }}
         onGoogleSuccess={onGoogleSuccess}
-        onOpenLogin={onOpenLogin}
       />
 
       {/* ============================================================== */}

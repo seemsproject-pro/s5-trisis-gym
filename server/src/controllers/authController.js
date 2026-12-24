@@ -208,7 +208,7 @@ export async function login(req, res) {
     clearFailedAttempts(rateKey);
     const token = signSecureToken(user);
     const userPayload = buildUserPayload(user, membership, profile);
-    setSessionCookie(res, token);
+    setSessionCookie(res, token, user.role === 'admin' ? 'admin' : 'member');
 
     return res.json({
       success: true,
@@ -347,7 +347,7 @@ export async function register(req, res) {
     const userPayload = buildUserPayload(createdUser, null, {
       profile_completed: phone && String(phone).trim().length >= 8 ? 1 : 0
     });
-    setSessionCookie(res, token);
+    setSessionCookie(res, token, 'member');
 
     return res.status(201).json({
       success: true,
@@ -411,12 +411,14 @@ export async function getMe(req, res) {
 
 export async function logout(req, res) {
   try {
+    const portal = String(req.headers?.['x-portal-context'] || '').trim().toLowerCase();
+    const scope = portal === 'admin' ? 'admin' : portal === 'member' ? 'member' : 'all';
     const token = extractRequestToken(req);
     if (token) {
       const decoded = jwt.decode(token);
       revokeJwtToken(token, decoded?.jti);
     }
-    clearSessionCookie(res);
+    clearSessionCookie(res, scope);
     return res.json({
       success: true,
       message: 'Sesi berhasil diakhiri dan token keamanan telah dicabut.'
@@ -619,7 +621,7 @@ export async function googleLogin(req, res) {
 
     const token = signSecureToken(user);
     const userPayload = buildUserPayload(user, membership, profile);
-    setSessionCookie(res, token);
+    setSessionCookie(res, token, user.role === 'admin' ? 'admin' : 'member');
 
     return res.json({
       success: true,

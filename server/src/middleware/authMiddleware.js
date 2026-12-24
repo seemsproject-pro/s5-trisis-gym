@@ -2,7 +2,13 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import { pool, isDbConnected } from '../config/db.js';
 import { localStore } from '../config/localStore.js';
-import { getJwtSecret, parseCookies, SESSION_COOKIE_NAME } from '../config/security.js';
+import {
+  getJwtSecret,
+  parseCookies,
+  SESSION_COOKIE_NAME,
+  ADMIN_SESSION_COOKIE_NAME,
+  MEMBER_SESSION_COOKIE_NAME
+} from '../config/security.js';
 
 dotenv.config();
 
@@ -31,8 +37,32 @@ export function isJwtTokenRevoked(token, jti) {
 
 export function extractRequestToken(req) {
   const cookies = parseCookies(req.headers?.cookie);
+  const portal = String(req.headers?.['x-portal-context'] || '').trim().toLowerCase();
+
+  // Isolasi cookie portal Admin (/admin) dan Member (/ & /login) agar bisa dibuka bersamaan
+  // tanpa saling menimpa sesi; caller tanpa header (curl/test) tetap memakai trisis_session.
+  if (portal === 'admin') {
+    if (cookies[ADMIN_SESSION_COOKIE_NAME]) {
+      return cookies[ADMIN_SESSION_COOKIE_NAME];
+    }
+    return null;
+  }
+
+  if (portal === 'member') {
+    if (cookies[MEMBER_SESSION_COOKIE_NAME]) {
+      return cookies[MEMBER_SESSION_COOKIE_NAME];
+    }
+    return null;
+  }
+
   if (cookies[SESSION_COOKIE_NAME]) {
     return cookies[SESSION_COOKIE_NAME];
+  }
+  if (cookies[ADMIN_SESSION_COOKIE_NAME]) {
+    return cookies[ADMIN_SESSION_COOKIE_NAME];
+  }
+  if (cookies[MEMBER_SESSION_COOKIE_NAME]) {
+    return cookies[MEMBER_SESSION_COOKIE_NAME];
   }
 
   const authHeader = req.headers['authorization'];

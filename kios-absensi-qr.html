@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trisis Gym — Kios Absensi QR & Manajemen Member</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts (opsional, fallback otomatis ke system font jika offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Library qrcode.js (https://www.npmjs.com/package/qrcode) via CDN + Fallback -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"
+    onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js';"
+  ></script>
+
+  <style>
+    body {
+      background-color: #07080c;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Animasi garis laser pemindai di state siap */
+    @keyframes scanBeam {
+      0%, 100% { transform: translateY(-62px); opacity: 0.35; }
+      50% { transform: translateY(62px); opacity: 1; }
+    }
+    .scan-beam {
+      animation: scanBeam 2.4s ease-in-out infinite;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Hidden accessible input untuk USB 2D QR Scanner (tetap fokus tanpa merusak layout) */
+    .scanner-capture-input {
+      position: fixed;
+      top: -100px;
+      left: -100px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Gaya khusus cetak kartu QR member (@media print) */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #print-card-area,
+      #print-card-area * {
+        visibility: visible !important;
+      }
+      #print-card-area {
+        position: fixed !important;
+        inset: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .print-card-box {
+        border: 2px solid #18181b !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        color: #09090b !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-400 selection:text-neutral-950">
+
+  <!-- Input tersembunyi khusus 2D QR Scanner USB (auto-focus terkunci saat Mode Kios aktif) -->
+  <input
+    id="kiosk-scanner-input"
+    type="text"
+    class="scanner-capture-input"
+    autocomplete="off"
+    autocapitalize="characters"
+    spellcheck="false"
+    aria-label="Input Barcode 2D QR Scanner USB"
+  />
+
+  <!-- ====================================================================== -->
+  <!-- HEADER & NAVIGASI TAB                                                  -->
+  <!-- ====================================================================== -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#0B0D14]/90 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-amber-400 font-black text-lg tracking-tighter">
+          TG
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-black tracking-tight text-white leading-tight">
+            TRISIS<span class="text-amber-400">GYM</span>
+            <span class="hidden sm:inline font-semibold text-zinc-400 text-xs ml-1.5">• Sistem Kios Absensi QR</span>
+          </h1>
+          <p class="text-[11px] text-zinc-400" id="header-clock">Memuat waktu...</p>
+        </div>
+      </div>
+
+      <!-- Tab Switcher -->
+      <nav class="flex items-center gap-1.5 bg-zinc-900/90 p-1 rounded-xl border border-white/10" role="tablist" aria-label="Menu Utama Kios">
+        <button
+          id="tab-btn-kiosk"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          onclick="switchTab('kiosk')"
+          class="px-3.5 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer bg-amber-400 text-neutral-950 shadow-md shadow-amber-400/20"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"/></svg>
+          <span>Mode Kios Absensi</span>
+        </button>
+        <button
+          id="tab-btn-members"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          onclick="switchTab('members')"
+          class="px-3.5 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer text-zinc-300 hover:text-white hover:bg-white/5"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>Data Member &amp; QR</span>
+          <span id="badge-member-count" class="px-1.5 py-0.5 rounded-md bg-white/10 text-[10px] font-mono">3</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ====================================================================== -->
+  <!-- MAIN CONTAINER                                                         -->
+  <!-- ====================================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ==================================================================== -->
+    <!-- TAB 1: MODE KIOS ABSENSI (LAYAR MONITOR RESEPSIONIS + USB SCANNER)   -->
+    <!-- ==================================================================== -->
+    <section id="panel-kiosk" class="space-y-6">
+      <!-- Status Bar Kios -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-[#111319] border border-white/10 rounded-2xl px-4 py-3">
+        <div class="flex items-center gap-2.5">
+          <span id="scanner-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="scanner-status-text" class="text-xs font-bold text-emerald-300">
+            Scanner USB 2D Aktif • Auto-Focus Terkunci
+          </span>
+          <span id="live-buffer-indicator" class="hidden text-[11px] font-mono px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-white/10 text-zinc-300 cursor-pointer select-none">
+            <input id="toggle-sound" type="checkbox" checked class="accent-amber-400 rounded cursor-pointer" />
+            <span>Suara Beep</span>
+          </label>
+          <button
+            type="button"
+            onclick="toggleFullscreen()"
+            class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-300 hover:text-white font-semibold transition-colors cursor-pointer"
+          >
+            Layar Penuh
+          </button>
+        </div>
+      </div>
+
+      <!-- Grid Utama Kios: Layar Scan (Kiri/Atas) + Ringkasan & Riwayat Hari Ini (Kanan/Bawah) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- KARTU LAYAR KIOS PEMINDAI (7 kolom di desktop) -->
+        <div class="lg:col-span-7 space-y-4">
+          <div
+            id="kiosk-stage"
+            class="relative rounded-3xl bg-gradient-to-b from-[#141824] to-[#0D0F16] border-2 border-white/10 shadow-2xl p-6 sm:p-10 min-h-[410px] flex flex-col items-center justify-center text-center overflow-hidden transition-all duration-300"
+          >
+            <!-- STATE A: SIAP MEMINDAI -->
+            <div id="state-ready" class="space-y-6 w-full max-w-md mx-auto">
+              <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider">
+                <span>Kios Check-In Resepsionis</span>
+              </div>
+
+              <!-- Viewfinder Ilustrasi Scanner -->
+              <div class="relative w-44 h-44 mx-auto rounded-3xl bg-zinc-950/80 border border-white/10 flex items-center justify-center overflow-hidden">
+                <div class="absolute top-3 left-3 w-7 h-7 border-t-[3px] border-l-[3px] border-amber-400 rounded-tl-lg"></div>
+                <div class="absolute top-3 right-3 w-7 h-7 border-t-[3px] border-r-[3px] border-amber-400 rounded-tr-lg"></div>
+                <div class="absolute bottom-3 left-3 w-7 h-7 border-b-[3px] border-l-[3px] border-amber-400 rounded-bl-lg"></div>
+                <div class="absolute bottom-3 right-3 w-7 h-7 border-b-[3px] border-r-[3px] border-amber-400 rounded-br-lg"></div>
+                <div class="scan-beam absolute left-4 right-4 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent shadow-[0_0_12px_#F59E0B]"></div>
+                <svg class="w-20 h-20 text-zinc-500" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 13.5h2.25v2.25H13.5V13.5zm3.75 3.75h2.25v2.25h-2.25v-2.25zm0-3.75h2.25v1.5h-2.25V13.5zm-3.75 3.75h1.5v2.25H13.5v-2.25z" />
+                </svg>
+              </div>
+
+              <div class="space-y-1.5">
+                <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                  Silakan Pindai QR Member
+                </h2>
+                <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                  Dekatkan kartu QR member ke alat <strong class="text-zinc-200">2D QR Scanner USB</strong>.
+                  Sistem akan memverifikasi status membership dan mencatat kehadiran secara otomatis.
+                </p>
+              </div>
+            </div>
+
+            <!-- STATE B: CHECK-IN SUKSES (HIJAU) -->
+            <div id="state-success" class="hidden animate-pop space-y-5 w-full max-w-md mx-auto">
+              <div class="w-20 h-20 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center shadow-[0_0_40px_rgba(16,185,129,0.35)]">
+                <svg class="w-11 h-11 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+
+              <div class="space-y-1.5">
+                <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-extrabold uppercase tracking-widest">
+                  Akses Diterima • Membership Aktif
+                </span>
+                <h2 id="success-title" class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                  Selamat Datang, Budi Santoso
+                </h2>
+                <p class="text-sm text-emerald-200/90 font-medium">
+                  Presensi masuk hari ini berhasil dicatat. Selamat berolahraga!
+                </p>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2.5 bg-black/35 border border-emerald-500/25 rounded-2xl p-3.5 text-left text-xs">
+                <div>
+                  <span class="text-[10px] uppercase text-zinc-400 block">ID Member</span>
+                  <strong id="success-id" class="font-mono text-amber-400 font-bold block mt-0.5 truncate">-</strong>
+                </div>
+                <div>
+                  <span class="text-[10px] uppercase text-zinc-400 block">Paket</span>
+                  <strong id="success-plan" class="text-white font-bold block mt-0.5 truncate">-</strong>
+                </div>
+                <div>
+                  <span class="text-[10px] uppercase text-zinc-400 block">Waktu Masuk</span>
+                  <strong id="success-time" class="font-mono text-emerald-300 font-bold block mt-0.5">-</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- STATE C: AKSES DITOLAK / TIDAK DITEMUKAN (MERAH) -->
+            <div id="state-denied" class="hidden animate-pop space-y-5 w-full max-w-md mx-auto">
+              <div class="w-20 h-20 mx-auto rounded-full bg-rose-500/20 border-2 border-rose-400 flex items-center justify-center shadow-[0_0_40px_rgba(244,63,94,0.35)]">
+                <svg class="w-11 h-11 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </div>
+
+              <div class="space-y-1.5">
+                <span class="inline-block px-3.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-xs font-extrabold uppercase tracking-widest">
+                  Peringatan Keamanan Pintu Masuk
+                </span>
+                <h2 id="denied-title" class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                  Akses Ditolak / Member Tidak Ditemukan
+                </h2>
+                <p id="denied-reason" class="text-sm text-rose-200/90 font-medium">
+                  Kode QR tidak terdaftar di sistem atau masa aktif membership telah habis.
+                </p>
+              </div>
+
+              <div class="bg-black/35 border border-rose-500/25 rounded-2xl p-3.5 text-xs flex items-center justify-between gap-2">
+                <span class="text-zinc-400">Kode Terbaca:</span>
+                <strong id="denied-code" class="font-mono text-rose-300 font-bold truncate">-</strong>
+              </div>
+            </div>
+
+            <!-- Progress Bar Auto-Reset 3 Detik -->
+            <div id="reset-progress-wrap" class="hidden absolute bottom-0 left-0 right-0 h-1.5 bg-white/10">
+              <div id="reset-progress-bar" class="h-full bg-emerald-400 transition-all ease-linear" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <!-- Panel Simulasi Uji Cepat (Tanpa harus mencolok scanner fisik saat testing) -->
+          <div class="bg-[#111319] border border-white/10 rounded-2xl p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                Uji Cepat Simulasi Scanner USB (Tekan untuk tes langsung)
+              </span>
+              <span class="text-[11px] text-zinc-500">Atau langsung ketik ID + Enter di keyboard</span>
+            </div>
+            <div id="quick-test-buttons" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <!-- PANEL RINGKASAN & RIWAYAT CHECK-IN HARI INI (5 kolom di desktop) -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- KPI Ringkas -->
+          <div class="grid grid-cols-3 gap-3">
+            <div class="bg-[#111319] border border-white/10 rounded-2xl p-3.5">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">Hadir Hari Ini</span>
+              <strong id="kpi-today-checkins" class="text-2xl font-black font-mono text-emerald-400 block mt-1">0</strong>
+            </div>
+            <div class="bg-[#111319] border border-white/10 rounded-2xl p-3.5">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">Member Aktif</span>
+              <strong id="kpi-active-members" class="text-2xl font-black font-mono text-amber-400 block mt-1">0</strong>
+            </div>
+            <div class="bg-[#111319] border border-white/10 rounded-2xl p-3.5">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">Ditolak</span>
+              <strong id="kpi-today-denied" class="text-2xl font-black font-mono text-rose-400 block mt-1">0</strong>
+            </div>
+          </div>
+
+          <!-- Tabel Riwayat Check-In Hari Ini -->
+          <div class="bg-[#111319] border border-white/10 rounded-2xl overflow-hidden">
+            <div class="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Riwayat Check-In Hari Ini</h3>
+                <p id="today-date-label" class="text-[11px] text-zinc-400">-</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="exportTodayCsv()"
+                  class="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer"
+                >
+                  Ekspor CSV
+                </button>
+                <button
+                  type="button"
+                  onclick="clearTodayHistory()"
+                  class="px-2.5 py-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/50 border border-rose-500/30 text-[11px] font-semibold text-rose-300 cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto max-h-[380px] overflow-y-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-zinc-900/90 text-[10px] uppercase tracking-wider text-zinc-400 sticky top-0">
+                  <tr>
+                    <th class="py-2.5 px-3.5">Waktu</th>
+                    <th class="py-2.5 px-3.5">Member</th>
+                    <th class="py-2.5 px-3.5">Paket</th>
+                  </tr>
+                </thead>
+                <tbody id="checkin-history-tbody" class="divide-y divide-white/[0.06]">
+                  <!-- Diisi dinamis oleh JavaScript -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================== -->
+    <!-- TAB 2: DATA MEMBER & GENERASI QR CODE UNIK                           -->
+    <!-- ==================================================================== -->
+    <section id="panel-members" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- FORM TAMBAH MEMBER BARU (4 kolom) -->
+        <div class="lg:col-span-4 bg-[#111319] border border-white/10 rounded-2xl p-5 space-y-4">
+          <div class="border-b border-white/10 pb-3">
+            <h2 class="text-base font-extrabold text-white">Tambah Member Baru</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">
+              QR Code unik otomatis dibuat dari ID Member dan langsung siap dipindai di Mode Kios.
+            </p>
+          </div>
+
+          <form id="form-add-member" class="space-y-3.5">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="input-member-id" class="text-xs font-semibold text-zinc-300">ID Member / Kode Unik *</label>
+                <button
+                  type="button"
+                  onclick="generateMemberCode()"
+                  class="text-[11px] font-bold text-amber-400 hover:text-amber-300 cursor-pointer"
+                >
+                  Auto-Generate
+                </button>
+              </div>
+              <input
+                id="input-member-id"
+                type="text"
+                required
+                placeholder="Contoh: TRISIS-2026-004"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+
+            <div>
+              <label for="input-member-name" class="block text-xs font-semibold text-zinc-300 mb-1">Nama Lengkap *</label>
+              <input
+                id="input-member-name"
+                type="text"
+                required
+                placeholder="Contoh: Raka Pratama"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+
+            <div>
+              <label for="input-member-plan" class="block text-xs font-semibold text-zinc-300 mb-1">Paket Membership *</label>
+              <select
+                id="input-member-plan"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white focus:outline-none focus:border-amber-400"
+              >
+                <option value="Paket Bulanan (Monthly Pass)">Paket Bulanan (Monthly Pass)</option>
+                <option value="Paket Tahunan (Annual Pass)">Paket Tahunan (Annual Pass)</option>
+                <option value="Per-Visit (Harian Flex)">Per-Visit (Harian Flex)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="input-member-status" class="block text-xs font-semibold text-zinc-300 mb-1">Status Keanggotaan *</label>
+              <select
+                id="input-member-status"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white focus:outline-none focus:border-amber-400"
+              >
+                <option value="Aktif">Aktif (Diizinkan Masuk)</option>
+                <option value="Tidak Aktif">Tidak Aktif / Kadaluarsa (Ditolak)</option>
+              </select>
+            </div>
+
+            <div id="member-form-alert" class="hidden p-2.5 rounded-xl text-xs font-semibold"></div>
+
+            <button
+              type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              Simpan Member &amp; Buat QR Code
+            </button>
+          </form>
+
+          <div class="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-400">
+            <span>Tersimpan di localStorage</span>
+            <button
+              type="button"
+              onclick="resetDummyData()"
+              class="text-zinc-400 hover:text-amber-300 underline cursor-pointer"
+            >
+              Reset 3 Data Dummy
+            </button>
+          </div>
+        </div>
+
+        <!-- DAFTAR MEMBER & QR CODE (8 kolom) -->
+        <div class="lg:col-span-8 bg-[#111319] border border-white/10 rounded-2xl overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-extrabold text-white">Daftar Member Terdaftar</h2>
+              <p class="text-xs text-zinc-400">Klik Lihat, Unduh PNG, atau Cetak pada kartu QR setiap member.</p>
+            </div>
+            <input
+              id="search-member-input"
+              type="search"
+              placeholder="Cari nama atau ID member..."
+              oninput="renderMembersTable()"
+              class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400"
+            />
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-zinc-900/80 text-[10px] uppercase tracking-wider text-zinc-400 border-b border-white/10">
+                <tr>
+                  <th class="py-3 px-4">QR Unik</th>
+                  <th class="py-3 px-4">Member &amp; ID</th>
+                  <th class="py-3 px-4">Paket &amp; Status</th>
+                  <th class="py-3 px-4 text-right">Aksi Kartu QR &amp; Data</th>
+                </tr>
+              </thead>
+              <tbody id="members-tbody" class="divide-y divide-white/[0.06]">
+                <!-- Diisi dinamis oleh JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL LIHAT, UNDUH, & CETAK KARTU QR MEMBER                            -->
+  <!-- ====================================================================== -->
+  <div
+    id="qr-modal"
+    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="qr-modal-title"
+  >
+    <div class="w-full max-w-sm rounded-3xl bg-[#111319] border border-white/15 shadow-2xl overflow-hidden animate-pop">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 id="qr-modal-title" class="text-sm font-extrabold text-white">Kartu QR Member</h3>
+          <p class="text-[11px] text-zinc-400">Tunjukkan ke scanner USB 2D saat masuk gym</p>
+        </div>
+        <button
+          type="button"
+          onclick="closeQrModal()"
+          aria-label="Tutup modal kartu QR"
+          class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Area Kartu yang Dicetak (@media print) -->
+      <div id="print-card-area" class="p-6 flex justify-center">
+        <div class="print-card-box w-full max-w-[300px] rounded-2xl bg-white text-neutral-950 p-5 text-center shadow-xl border border-zinc-200 space-y-3">
+          <div class="flex items-center justify-between border-b border-zinc-200 pb-2.5 text-left">
+            <div>
+              <span class="text-[10px] font-black tracking-widest text-amber-600 uppercase block">TRISIS GYM BOGOR</span>
+              <strong id="modal-member-name" class="text-sm font-black text-neutral-950 block leading-tight">-</strong>
+            </div>
+            <span id="modal-member-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase">-</span>
+          </div>
+
+          <div class="flex items-center justify-center py-1">
+            <canvas id="modal-qr-canvas" class="rounded-lg"></canvas>
+          </div>
+
+          <div class="pt-2 border-t border-zinc-200 space-y-0.5">
+            <div id="modal-member-id" class="font-mono text-sm font-extrabold tracking-wider text-neutral-950">-</div>
+            <div id="modal-member-plan" class="text-[11px] font-semibold text-zinc-600">-</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Modal -->
+      <div class="px-5 pb-5 grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onclick="downloadCurrentMemberCard()"
+          class="py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/></svg>
+          <span>Unduh PNG</span>
+        </button>
+        <button
+          type="button"
+          onclick="printCurrentMemberCard()"
+          class="py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-12 0h12v4H6v-4z"/></svg>
+          <span>Cetak Kartu</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- JAVASCRIPT MURNI (STORAGE, QR GENERATOR, AUDIO, USB SCANNER KIOS)      -->
+  <!-- ====================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. KONSTANTA & DATA DUMMY AWAL (3 MEMBER SIAP TES)
+    // =========================================================================
+    const STORAGE_KEY_MEMBERS = 'trisis_kiosk_members_v1';
+    const STORAGE_KEY_CHECKINS = 'trisis_kiosk_checkins_v1';
+    const STORAGE_KEY_DENIED = 'trisis_kiosk_denied_count_v1';
+    const RESET_DELAY_MS = 3000;
+
+    const DEFAULT_DUMMY_MEMBERS = [
+      {
+        id: 'TRISIS-2026-001',
+        name: 'Budi Santoso',
+        plan: 'Paket Bulanan (Monthly Pass)',
+        status: 'Aktif',
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: 'TRISIS-2026-002',
+        name: 'Siti Rahmawati',
+        plan: 'Paket Tahunan (Annual Pass)',
+        status: 'Aktif',
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: 'TRISIS-2026-003',
+        name: 'Andi Wijaya',
+        plan: 'Per-Visit (Harian Flex)',
+        status: 'Tidak Aktif',
+        createdAt: new Date().toISOString()
+      }
+    ];
+
+    let activeTab = 'kiosk';
+    let members = [];
+    let checkIns = [];
+    let deniedTodayCount = 0;
+    let resetTimer = null;
+    let currentModalMemberId = null;
+    let audioCtx = null;
+
+    // =========================================================================
+    // 2. HELPER UTILITAS (TANGGAL, ESCAPE HTML, WEB AUDIO BEEP)
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getTodayIsoDate() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatTimeWib(date = new Date()) {
+      const hh = String(date.getHours()).padStart(2, '0');
+      const mm = String(date.getMinutes()).padStart(2, '0');
+      const ss = String(date.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss} WIB`;
+    }
+
+    function formatDateIndo(date = new Date()) {
+      return date.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+    }
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtor) audioCtx = new AudioCtor();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    // Efek Suara Beep Sukses (2 nada naik jernih, tanpa file MP3 eksternal)
+    function playSuccessBeep() {
+      const soundToggle = document.getElementById('toggle-sound');
+      if (soundToggle && !soundToggle.checked) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const playTone = (freq, startOffset, duration) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          gain.gain.setValueAtTime(0.22, now + startOffset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + duration);
+        };
+
+        playTone(880, 0, 0.12);
+        playTone(1318.5, 0.13, 0.22);
+      } catch {
+        // Browser memblokir autoplay audio sebelum ada interaksi pertama
+      }
+    }
+
+    // Efek Suara Gagal (2 nada rendah peringatan)
+    function playErrorBeep() {
+      const soundToggle = document.getElementById('toggle-sound');
+      if (soundToggle && !soundToggle.checked) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const playBuzz = (freq, startOffset, duration) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          gain.gain.setValueAtTime(0.16, now + startOffset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + duration);
+        };
+
+        playBuzz(240, 0, 0.16);
+        playBuzz(175, 0.18, 0.28);
+      } catch {
+        // Abaikan jika browser memblokir audio
+      }
+    }
+
+    // =========================================================================
+    // 3. LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    function loadFromStorage() {
+      try {
+        const rawMembers = localStorage.getItem(STORAGE_KEY_MEMBERS);
+        if (rawMembers) {
+          const parsed = JSON.parse(rawMembers);
+          members = Array.isArray(parsed) && parsed.length > 0 ? parsed : [...DEFAULT_DUMMY_MEMBERS];
+        } else {
+          members = [...DEFAULT_DUMMY_MEMBERS];
+          localStorage.setItem(STORAGE_KEY_MEMBERS, JSON.stringify(members));
+        }
+      } catch {
+        members = [...DEFAULT_DUMMY_MEMBERS];
+      }
+
+      try {
+        const rawCheckins = localStorage.getItem(STORAGE_KEY_CHECKINS);
+        const parsed = rawCheckins ? JSON.parse(rawCheckins) : [];
+        checkIns = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        checkIns = [];
+      }
+
+      try {
+        const rawDenied = localStorage.getItem(STORAGE_KEY_DENIED);
+        const obj = rawDenied ? JSON.parse(rawDenied) : null;
+        deniedTodayCount = obj && obj.date === getTodayIsoDate() ? Number(obj.count) || 0 : 0;
+      } catch {
+        deniedTodayCount = 0;
+      }
+    }
+
+    function saveMembers() {
+      localStorage.setItem(STORAGE_KEY_MEMBERS, JSON.stringify(members));
+    }
+
+    function saveCheckIns() {
+      localStorage.setItem(STORAGE_KEY_CHECKINS, JSON.stringify(checkIns));
+    }
+
+    function saveDeniedCount() {
+      localStorage.setItem(
+        STORAGE_KEY_DENIED,
+        JSON.stringify({ date: getTodayIsoDate(), count: deniedTodayCount })
+      );
+    }
+
+    // =========================================================================
+    // 4. NAVIGASI TAB & AUTO-FOCUS PENGUNCI USB SCANNER
+    // =========================================================================
+    const scannerInput = document.getElementById('kiosk-scanner-input');
+
+    function isModalOpen() {
+      return !document.getElementById('qr-modal').classList.contains('hidden');
+    }
+
+    function focusScannerInput() {
+      if (activeTab !== 'kiosk' || isModalOpen()) return;
+      if (document.activeElement !== scannerInput) {
+        scannerInput.focus({ preventScroll: true });
+      }
+      updateFocusIndicator(true);
+    }
+
+    function updateFocusIndicator(isFocused) {
+      const dot = document.getElementById('scanner-status-dot');
+      const text = document.getElementById('scanner-status-text');
+      if (!dot || !text) return;
+      if (isFocused) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        text.className = 'text-xs font-bold text-emerald-300';
+        text.textContent = 'Scanner USB 2D Aktif • Auto-Focus Terkunci';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        text.className = 'text-xs font-bold text-amber-300';
+        text.textContent = 'Mengembalikan fokus ke Scanner USB...';
+      }
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const kioskPanel = document.getElementById('panel-kiosk');
+      const membersPanel = document.getElementById('panel-members');
+      const btnKiosk = document.getElementById('tab-btn-kiosk');
+      const btnMembers = document.getElementById('tab-btn-members');
+
+      if (tabName === 'kiosk') {
+        kioskPanel.classList.remove('hidden');
+        membersPanel.classList.add('hidden');
+        btnKiosk.className = 'px-3.5 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer bg-amber-400 text-neutral-950 shadow-md shadow-amber-400/20';
+        btnMembers.className = 'px-3.5 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer text-zinc-300 hover:text-white hover:bg-white/5';
+        btnKiosk.setAttribute('aria-selected', 'true');
+        btnMembers.setAttribute('aria-selected', 'false');
+        renderQuickTestButtons();
+        renderTodayHistory();
+        setTimeout(focusScannerInput, 30);
+      } else {
+        kioskPanel.classList.add('hidden');
+        membersPanel.classList.remove('hidden');
+        btnMembers.className = 'px-3.5 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer bg-amber-400 text-neutral-950 shadow-md shadow-amber-400/20';
+        btnKiosk.className = 'px-3.5 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer text-zinc-300 hover:text-white hover:bg-white/5';
+        btnMembers.setAttribute('aria-selected', 'true');
+        btnKiosk.setAttribute('aria-selected', 'false');
+        renderMembersTable();
+      }
+    }
+
+    // Pengunci auto-focus permanen di Mode Kios (tidak pernah kehilangan fokus walau klik layar di mana saja)
+    scannerInput.addEventListener('blur', () => {
+      if (activeTab === 'kiosk' && !isModalOpen()) {
+        updateFocusIndicator(false);
+        setTimeout(focusScannerInput, 10);
+      }
+    });
+
+    scannerInput.addEventListener('focus', () => updateFocusIndicator(true));
+
+    document.addEventListener('click', () => {
+      if (activeTab === 'kiosk' && !isModalOpen()) {
+        setTimeout(focusScannerInput, 10);
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      if (activeTab === 'kiosk' && !isModalOpen()) {
+        setTimeout(focusScannerInput, 20);
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && activeTab === 'kiosk' && !isModalOpen()) {
+        setTimeout(focusScannerInput, 20);
+      }
+    });
+
+    // Tangkap input scanner USB: alat scanner otomatis mengetik karakter + mengirim Enter
+    scannerInput.addEventListener('input', () => {
+      const badge = document.getElementById('live-buffer-indicator');
+      const val = scannerInput.value.trim();
+      if (val) {
+        badge.textContent = `Membaca: ${val}`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    });
+
+    scannerInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const scannedCode = scannerInput.value.trim();
+        scannerInput.value = '';
+        document.getElementById('live-buffer-indicator').classList.add('hidden');
+        if (scannedCode) {
+          processCheckInScan(scannedCode);
+        }
+      }
+    });
+
+    // Jaring pengaman tambahan: jika fokus sempat terlepas sesaat dan scanner mulai mengetik
+    document.addEventListener('keydown', (e) => {
+      if (activeTab !== 'kiosk' || isModalOpen()) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (document.activeElement !== scannerInput) {
+        focusScannerInput();
+      }
+    });
+
+    // =========================================================================
+    // 5. LOGIKA VALIDASI CHECK-IN & RESET OTOMATIS 3 DETIK
+    // =========================================================================
+    function processCheckInScan(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) return;
+
+      const member = members.find((m) => m.id.toUpperCase() === code);
+      const now = new Date();
+      const timeStr = formatTimeWib(now);
+
+      if (member && member.status === 'Aktif') {
+        // VALID & AKTIF -> Hijau + Beep Sukses + Catat ke Riwayat Hari Ini
+        playSuccessBeep();
+
+        checkIns.unshift({
+          logId: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          dateIso: getTodayIsoDate(),
+          time: timeStr,
+          memberId: member.id,
+          memberName: member.name,
+          plan: member.plan,
+          status: member.status
+        });
+        saveCheckIns();
+
+        showKioskResult('success', {
+          member,
+          timeStr
+        });
+        renderTodayHistory();
+      } else {
+        // TIDAK DITEMUKAN ATAU TIDAK AKTIF -> Merah + Beep Gagal
+        playErrorBeep();
+        deniedTodayCount += 1;
+        saveDeniedCount();
+
+        let title = 'Akses Ditolak / Member Tidak Ditemukan';
+        let reason = `ID "${code}" tidak terdaftar dalam database member aktif.`;
+
+        if (member && member.status !== 'Aktif') {
+          title = 'Akses Ditolak — Membership Tidak Aktif';
+          reason = `Member ${member.name} (${member.plan}) berstatus "${member.status}". Harap lakukan perpanjangan di kasir.`;
+        }
+
+        showKioskResult('denied', {
+          code,
+          title,
+          reason
+        });
+        renderTodayHistory();
+      }
+    }
+
+    function showKioskResult(type, payload) {
+      if (resetTimer) {
+        clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+
+      const stage = document.getElementById('kiosk-stage');
+      const stateReady = document.getElementById('state-ready');
+      const stateSuccess = document.getElementById('state-success');
+      const stateDenied = document.getElementById('state-denied');
+      const progressWrap = document.getElementById('reset-progress-wrap');
+      const progressBar = document.getElementById('reset-progress-bar');
+
+      stateReady.classList.add('hidden');
+      stateSuccess.classList.add('hidden');
+      stateDenied.classList.add('hidden');
+
+      if (type === 'success') {
+        stage.className = 'relative rounded-3xl bg-gradient-to-b from-emerald-950/90 to-[#0B1712] border-2 border-emerald-400 shadow-[0_0_50px_rgba(16,185,129,0.22)] p-6 sm:p-10 min-h-[410px] flex flex-col items-center justify-center text-center overflow-hidden transition-all duration-200';
+        document.getElementById('success-title').textContent = `Selamat Datang, ${payload.member.name}`;
+        document.getElementById('success-id').textContent = payload.member.id;
+        document.getElementById('success-plan').textContent = payload.member.plan;
+        document.getElementById('success-time').textContent = payload.timeStr;
+        stateSuccess.classList.remove('hidden');
+        progressBar.className = 'h-full bg-emerald-400 transition-all ease-linear';
+      } else {
+        stage.className = 'relative rounded-3xl bg-gradient-to-b from-rose-950/90 to-[#190B0E] border-2 border-rose-500 shadow-[0_0_50px_rgba(244,63,94,0.25)] p-6 sm:p-10 min-h-[410px] flex flex-col items-center justify-center text-center overflow-hidden transition-all duration-200';
+        document.getElementById('denied-title').textContent = payload.title;
+        document.getElementById('denied-reason').textContent = payload.reason;
+        document.getElementById('denied-code').textContent = payload.code;
+        stateDenied.classList.remove('hidden');
+        progressBar.className = 'h-full bg-rose-500 transition-all ease-linear';
+      }
+
+      // Jalankan animasi progress bar 3 detik
+      progressWrap.classList.remove('hidden');
+      progressBar.style.transitionDuration = '0ms';
+      progressBar.style.width = '100%';
+      void progressBar.offsetWidth; // paksa reflow agar transisi CSS mulai dari 100%
+      progressBar.style.transitionDuration = `${RESET_DELAY_MS}ms`;
+      progressBar.style.width = '0%';
+
+      resetTimer = setTimeout(resetKioskToReady, RESET_DELAY_MS);
+    }
+
+    function resetKioskToReady() {
+      const stage = document.getElementById('kiosk-stage');
+      stage.className = 'relative rounded-3xl bg-gradient-to-b from-[#141824] to-[#0D0F16] border-2 border-white/10 shadow-2xl p-6 sm:p-10 min-h-[410px] flex flex-col items-center justify-center text-center overflow-hidden transition-all duration-300';
+      document.getElementById('state-success').classList.add('hidden');
+      document.getElementById('state-denied').classList.add('hidden');
+      document.getElementById('reset-progress-wrap').classList.add('hidden');
+      document.getElementById('state-ready').classList.remove('hidden');
+      resetTimer = null;
+      focusScannerInput();
+    }
+
+    function renderTodayHistory() {
+      const todayIso = getTodayIsoDate();
+      const todayLogs = checkIns.filter((c) => c.dateIso === todayIso);
+      const activeMemberCount = members.filter((m) => m.status === 'Aktif').length;
+
+      document.getElementById('today-date-label').textContent = formatDateIndo(new Date());
+      document.getElementById('kpi-today-checkins').textContent = String(todayLogs.length);
+      document.getElementById('kpi-active-members').textContent = String(activeMemberCount);
+      document.getElementById('kpi-today-denied').textContent = String(deniedTodayCount);
+      document.getElementById('badge-member-count').textContent = String(members.length);
+
+      const tbody = document.getElementById('checkin-history-tbody');
+      if (todayLogs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="3" class="py-10 px-4 text-center text-zinc-500">
+              Belum ada member yang melakukan check-in hari ini.<br />
+              <span class="text-[11px] text-zinc-600">Pindai QR member untuk mencatat kehadiran pertama.</span>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = todayLogs
+        .map(
+          (log) => `
+          <tr class="hover:bg-white/[0.03] transition-colors">
+            <td class="py-3 px-3.5 font-mono text-emerald-400 font-bold whitespace-nowrap">${escapeHtml(log.time)}</td>
+            <td class="py-3 px-3.5">
+              <div class="font-bold text-white">${escapeHtml(log.memberName)}</div>
+              <div class="text-[10px] font-mono text-amber-400">${escapeHtml(log.memberId)}</div>
+            </td>
+            <td class="py-3 px-3.5">
+              <span class="inline-block px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] font-semibold">
+                ${escapeHtml(log.plan)}
+              </span>
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+    }
+
+    function renderQuickTestButtons() {
+      const wrap = document.getElementById('quick-test-buttons');
+      if (!wrap) return;
+      const sampleButtons = members.slice(0, 4).map((m) => {
+        const isAktif = m.status === 'Aktif';
+        const cls = isAktif
+          ? 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 text-emerald-300'
+          : 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300';
+        return `
+          <button
+            type="button"
+            onclick="simulateScannerInput('${escapeHtml(m.id)}')"
+            class="px-3 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${cls}"
+          >
+            Scan ${escapeHtml(m.id)} (${escapeHtml(m.name.split(' ')[0])} • ${escapeHtml(m.status)})
+          </button>
+        `;
+      });
+
+      sampleButtons.push(`
+        <button
+          type="button"
+          onclick="simulateScannerInput('TRISIS-TIDAK-ADA')"
+          class="px-3 py-1.5 rounded-lg border bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-300 text-[11px] font-semibold transition-colors cursor-pointer"
+        >
+          Scan ID Fiktif (Tes Ditolak)
+        </button>
+      `);
+
+      wrap.innerHTML = sampleButtons.join('');
+    }
+
+    // Simulasi mengetikkan ID ke input scanner + mengirim Enter (persis cara kerja 2D Scanner USB)
+    function simulateScannerInput(code) {
+      focusScannerInput();
+      scannerInput.value = code;
+      scannerInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    }
+
+    function clearTodayHistory() {
+      const todayIso = getTodayIsoDate();
+      checkIns = checkIns.filter((c) => c.dateIso !== todayIso);
+      deniedTodayCount = 0;
+      saveCheckIns();
+      saveDeniedCount();
+      renderTodayHistory();
+      focusScannerInput();
+    }
+
+    function exportTodayCsv() {
+      const todayIso = getTodayIsoDate();
+      const todayLogs = checkIns.filter((c) => c.dateIso === todayIso);
+      const header = ['Tanggal', 'Waktu Masuk', 'ID Member', 'Nama Lengkap', 'Paket', 'Status'];
+      const rows = todayLogs.map((l) => [
+        l.dateIso,
+        l.time,
+        l.memberId,
+        `"${String(l.memberName).replace(/"/g, '""')}"`,
+        `"${String(l.plan).replace(/"/g, '""')}"`,
+        l.status
+      ]);
+      const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `riwayat-absensi-trisis-gym-${todayIso}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      focusScannerInput();
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+      setTimeout(focusScannerInput, 100);
+    }
+
+    // =========================================================================
+    // 6. TAB DATA MEMBER & GENERASI QR UNIK (qrcode.js)
+    // =========================================================================
+    function generateMemberCode() {
+      let nextNum = members.length + 1;
+      let candidate = '';
+      do {
+        candidate = `TRISIS-2026-${String(nextNum).padStart(3, '0')}`;
+        nextNum += 1;
+      } while (members.some((m) => m.id.toUpperCase() === candidate));
+      document.getElementById('input-member-id').value = candidate;
+    }
+
+    function showMemberFormAlert(message, isError = false) {
+      const el = document.getElementById('member-form-alert');
+      el.textContent = message;
+      el.className = isError
+        ? 'p-2.5 rounded-xl text-xs font-semibold bg-rose-950/60 border border-rose-500/40 text-rose-200'
+        : 'p-2.5 rounded-xl text-xs font-semibold bg-emerald-950/60 border border-emerald-500/40 text-emerald-200';
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3500);
+    }
+
+    document.getElementById('form-add-member').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('input-member-id').value.trim().toUpperCase();
+      const name = document.getElementById('input-member-name').value.trim();
+      const plan = document.getElementById('input-member-plan').value;
+      const status = document.getElementById('input-member-status').value;
+
+      if (!id || !name) {
+        showMemberFormAlert('ID Member dan Nama Lengkap wajib diisi.', true);
+        return;
+      }
+
+      if (members.some((m) => m.id.toUpperCase() === id)) {
+        showMemberFormAlert(`ID Member "${id}" sudah digunakan. Gunakan kode unik lain.`, true);
+        return;
+      }
+
+      members.unshift({
+        id,
+        name,
+        plan,
+        status,
+        createdAt: new Date().toISOString()
+      });
+      saveMembers();
+
+      document.getElementById('form-add-member').reset();
+      generateMemberCode();
+      showMemberFormAlert(`Member ${name} (${id}) berhasil ditambahkan beserta QR Code uniknya!`);
+      renderMembersTable();
+      renderTodayHistory();
+      renderQuickTestButtons();
+    });
+
+    function toggleMemberStatus(memberId) {
+      const target = members.find((m) => m.id === memberId);
+      if (!target) return;
+      target.status = target.status === 'Aktif' ? 'Tidak Aktif' : 'Aktif';
+      saveMembers();
+      renderMembersTable();
+      renderTodayHistory();
+      renderQuickTestButtons();
+    }
+
+    function deleteMember(memberId) {
+      const target = members.find((m) => m.id === memberId);
+      if (!target) return;
+      if (!confirm(`Hapus member "${target.name}" (${target.id}) dari daftar?`)) return;
+      members = members.filter((m) => m.id !== memberId);
+      saveMembers();
+      renderMembersTable();
+      renderTodayHistory();
+      renderQuickTestButtons();
+    }
+
+    function resetDummyData() {
+      members = [...DEFAULT_DUMMY_MEMBERS];
+      saveMembers();
+      renderMembersTable();
+      renderTodayHistory();
+      renderQuickTestButtons();
+      generateMemberCode();
+      showMemberFormAlert('3 data dummy member berhasil dipulihkan.');
+    }
+
+    function renderQrToCanvas(canvasEl, text, width = 64) {
+      if (!canvasEl) return;
+      if (window.QRCode && typeof window.QRCode.toCanvas === 'function') {
+        window.QRCode.toCanvas(
+          canvasEl,
+          text,
+          {
+            width,
+            margin: 1,
+            errorCorrectionLevel: 'M',
+            color: { dark: '#09090b', light: '#ffffff' }
+          },
+          (err) => {
+            if (err) console.error('QR render error:', err);
+          }
+        );
+      }
+    }
+
+    function renderMembersTable() {
+      const query = (document.getElementById('search-member-input')?.value || '').trim().toLowerCase();
+      const filtered = members.filter(
+        (m) =>
+          m.id.toLowerCase().includes(query) ||
+          m.name.toLowerCase().includes(query) ||
+          m.plan.toLowerCase().includes(query)
+      );
+
+      document.getElementById('badge-member-count').textContent = String(members.length);
+      const tbody = document.getElementById('members-tbody');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="py-10 px-4 text-center text-zinc-500">
+              Tidak ada data member yang cocok dengan pencarian.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((m, idx) => {
+          const isAktif = m.status === 'Aktif';
+          const statusClass = isAktif
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+          return `
+            <tr class="hover:bg-white/[0.02] transition-colors">
+              <td class="py-3 px-4">
+                <button
+                  type="button"
+                  onclick="openQrModal('${escapeHtml(m.id)}')"
+                  title="Klik untuk perbesar QR"
+                  class="bg-white p-1.5 rounded-xl inline-flex items-center justify-center shadow cursor-pointer hover:scale-105 transition-transform"
+                >
+                  <canvas id="qr-thumb-${idx}" width="56" height="56"></canvas>
+                </button>
+              </td>
+              <td class="py-3 px-4">
+                <div class="font-bold text-white text-sm">${escapeHtml(m.name)}</div>
+                <div class="font-mono text-amber-400 font-bold text-xs mt-0.5">${escapeHtml(m.id)}</div>
+              </td>
+              <td class="py-3 px-4 space-y-1.5">
+                <div class="text-zinc-200 font-medium">${escapeHtml(m.plan)}</div>
+                <button
+                  type="button"
+                  onclick="toggleMemberStatus('${escapeHtml(m.id)}')"
+                  title="Klik untuk ubah status Aktif / Tidak Aktif"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold cursor-pointer ${statusClass}"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full ${isAktif ? 'bg-emerald-400' : 'bg-rose-400'}"></span>
+                  <span>${escapeHtml(m.status)}</span>
+                </button>
+              </td>
+              <td class="py-3 px-4 text-right">
+                <div class="inline-flex flex-wrap justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onclick="openQrModal('${escapeHtml(m.id)}')"
+                    class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 font-semibold text-[11px] cursor-pointer"
+                  >
+                    Lihat QR
+                  </button>
+                  <button
+                    type="button"
+                    onclick="downloadMemberCardById('${escapeHtml(m.id)}')"
+                    class="px-2.5 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/30 font-semibold text-[11px] cursor-pointer"
+                  >
+                    Unduh
+                  </button>
+                  <button
+                    type="button"
+                    onclick="printMemberCardById('${escapeHtml(m.id)}')"
+                    class="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-semibold text-[11px] cursor-pointer"
+                  >
+                    Cetak
+                  </button>
+                  <button
+                    type="button"
+                    onclick="deleteMember('${escapeHtml(m.id)}')"
+                    class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-semibold text-[11px] cursor-pointer"
+                  >
+                    Hapus
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      // Render QR asli ke setiap canvas thumbnail
+      filtered.forEach((m, idx) => {
+        const canvas = document.getElementById(`qr-thumb-${idx}`);
+        renderQrToCanvas(canvas, m.id, 56);
+      });
+    }
+
+    // =========================================================================
+    // 7. MODAL LIHAT, UNDUH PNG KARTU LENGKAP, & CETAK KARTU QR
+    // =========================================================================
+    function openQrModal(memberId) {
+      const member = members.find((m) => m.id === memberId);
+      if (!member) return;
+      currentModalMemberId = member.id;
+
+      document.getElementById('modal-member-name').textContent = member.name;
+      document.getElementById('modal-member-id').textContent = member.id;
+      document.getElementById('modal-member-plan').textContent = member.plan;
+
+      const pill = document.getElementById('modal-member-status-pill');
+      const isAktif = member.status === 'Aktif';
+      pill.textContent = member.status;
+      pill.className = isAktif
+        ? 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300'
+        : 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-rose-100 text-rose-800 border border-rose-300';
+
+      const canvas = document.getElementById('modal-qr-canvas');
+      renderQrToCanvas(canvas, member.id, 210);
+
+      document.getElementById('qr-modal').classList.remove('hidden');
+    }
+
+    function closeQrModal() {
+      document.getElementById('qr-modal').classList.add('hidden');
+      currentModalMemberId = null;
+      if (activeTab === 'kiosk') {
+        setTimeout(focusScannerInput, 30);
+      }
+    }
+
+    async function downloadMemberCardById(memberId) {
+      const member = members.find((m) => m.id === memberId);
+      if (!member || !window.QRCode) return;
+
+      // Render kartu member beresolusi tinggi (600x760 px) ke offscreen canvas
+      const cardCanvas = document.createElement('canvas');
+      cardCanvas.width = 600;
+      cardCanvas.height = 760;
+      const ctx = cardCanvas.getContext('2d');
+
+      // Background kartu putih bersih + border gelap
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 600, 760);
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(16, 16, 568, 728);
+
+      // Header bar gelap
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(16, 16, 568, 124);
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = '900 26px Inter, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TRISIS GYM CENTRE BOGOR', 300, 68);
+
+      ctx.fillStyle = '#d4d4d8';
+      ctx.font = '600 18px Inter, Arial, sans-serif';
+      ctx.fillText('KARTU AKSES QR MEMBER RESMI', 300, 104);
+
+      // Generate QR code beresolusi tinggi
+      const qrCanvas = document.createElement('canvas');
+      await window.QRCode.toCanvas(qrCanvas, member.id, {
+        width: 360,
+        margin: 2,
+        errorCorrectionLevel: 'H',
+        color: { dark: '#09090b', light: '#ffffff' }
+      });
+      ctx.drawImage(qrCanvas, 120, 175, 360, 360);
+
+      // Identitas Member
+      ctx.fillStyle = '#09090b';
+      ctx.font = '800 32px Inter, Arial, sans-serif';
+      ctx.fillText(member.name, 300, 595);
+
+      ctx.fillStyle = '#d97706';
+      ctx.font = '700 26px Consolas, monospace';
+      ctx.fillText(member.id, 300, 638);
+
+      ctx.fillStyle = '#52525b';
+      ctx.font = '600 20px Inter, Arial, sans-serif';
+      ctx.fillText(`${member.plan} • Status: ${member.status.toUpperCase()}`, 300, 680);
+
+      ctx.fillStyle = '#71717a';
+      ctx.font = '500 15px Inter, Arial, sans-serif';
+      ctx.fillText('Arahkan QR Code ke alat Scanner USB 2D di meja resepsionis', 300, 718);
+
+      const link = document.createElement('a');
+      link.download = `Kartu-QR-${member.id}.png`;
+      link.href = cardCanvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function downloadCurrentMemberCard() {
+      if (currentModalMemberId) {
+        downloadMemberCardById(currentModalMemberId);
+      }
+    }
+
+    function printMemberCardById(memberId) {
+      openQrModal(memberId);
+      setTimeout(() => window.print(), 250);
+    }
+
+    function printCurrentMemberCard() {
+      window.print();
+    }
+
+    // Tutup modal via tombol ESC
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isModalOpen()) {
+        closeQrModal();
+      }
+    });
+
+    // =========================================================================
+    // 8. INISIALISASI APLIKASI & JAM REAL-TIME
+    // =========================================================================
+    function startHeaderClock() {
+      const update = () => {
+        const now = new Date();
+        document.getElementById('header-clock').textContent = `${formatDateIndo(now)} • ${formatTimeWib(now)}`;
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      startHeaderClock();
+      generateMemberCode();
+      renderQuickTestButtons();
+      renderTodayHistory();
+      renderMembersTable();
+      switchTab('kiosk');
+    });
+  </script>
+</body>
+</html>

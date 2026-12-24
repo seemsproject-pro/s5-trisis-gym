@@ -22,6 +22,7 @@ const __dirname = path.dirname(__filename);
 const CLIENT_DIST_PATH = path.resolve(__dirname, '../../client/dist');
 
 const app = express();
+app.set('trust proxy', 1);
 
 function buildAllowedOrigins() {
   const origins = new Set([
@@ -33,6 +34,9 @@ function buildAllowedOrigins() {
   }
   if (process.env.VERCEL_URL) {
     origins.add(`https://${process.env.VERCEL_URL.trim()}`);
+  }
+  if (process.env.RAILWAY_PUBLIC_DOMAIN) {
+    origins.add(`https://${process.env.RAILWAY_PUBLIC_DOMAIN.trim()}`);
   }
   if (process.env.ALLOWED_ORIGINS) {
     for (const o of process.env.ALLOWED_ORIGINS.split(',')) {
@@ -85,6 +89,7 @@ app.get('/api/health', (req, res) => {
     message: 'Backend API Trisis Gym Berjalan Normal',
     storage: isDbConnected ? 'mysql' : 'tmp-fallback',
     database: isDbConnected ? 'mysql_connected' : 'local_persistent_store',
+    mlService: process.env.PYTHON_ML_URL ? 'python_microservice_configured' : 'embedded_json_artifact',
     timestamp: new Date().toISOString()
   });
 });

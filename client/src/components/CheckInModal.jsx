@@ -13,6 +13,7 @@ import {
   Zap
 } from 'lucide-react';
 import { apiService } from '../services/apiService';
+import QrCodeCanvas from './QrCodeCanvas';
 
 // Helper audio synth beep untuk simulasi barcode scanner kasir
 function playBeepSound() {
@@ -55,8 +56,11 @@ export default function CheckInModal({
   const [notes, setNotes] = useState('');
   const [countdown, setCountdown] = useState(60);
   const [qrToken, setQrToken] = useState('');
+  const [serverMemberId, setServerMemberId] = useState('');
   const [boothTokenInput, setBoothTokenInput] = useState('');
   const [tokenLoading, setTokenLoading] = useState(false);
+
+  const activeMemberId = serverMemberId || user?.memberId || 'TRISIS-2026-089';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -66,6 +70,9 @@ export default function CheckInModal({
       try {
         const res = await apiService.fetchCheckInToken();
         if (!active) return;
+        if (res?.memberId) {
+          setServerMemberId(res.memberId);
+        }
         if (res?.token) {
           setQrToken(res.token);
           setCountdown(Number(res.expiresInSeconds) || 60);
@@ -285,84 +292,22 @@ export default function CheckInModal({
                       </span>
                     </div>
 
-                    {/* SVG QR Code Pattern */}
-                    <div className="relative mx-auto w-48 h-48 bg-white p-2 flex items-center justify-center">
-                      <svg
-                        viewBox="0 0 100 100"
-                        className="w-full h-full text-neutral-950"
-                        shapeRendering="crispEdges"
-                      >
-                        {/* Corner Finder Patterns */}
-                        {/* Top-Left */}
-                        <rect x="5" y="5" width="26" height="26" fill="currentColor" rx="4" />
-                        <rect x="9" y="9" width="18" height="18" fill="white" rx="2" />
-                        <rect x="13" y="13" width="10" height="10" fill="currentColor" rx="1" />
-
-                        {/* Top-Right */}
-                        <rect x="69" y="5" width="26" height="26" fill="currentColor" rx="4" />
-                        <rect x="73" y="9" width="18" height="18" fill="white" rx="2" />
-                        <rect x="77" y="13" width="10" height="10" fill="currentColor" rx="1" />
-
-                        {/* Bottom-Left */}
-                        <rect x="5" y="69" width="26" height="26" fill="currentColor" rx="4" />
-                        <rect x="9" y="73" width="18" height="18" fill="white" rx="2" />
-                        <rect x="13" y="77" width="10" height="10" fill="currentColor" rx="1" />
-
-                        {/* Timing Patterns */}
-                        <rect x="34" y="15" width="4" height="4" fill="currentColor" />
-                        <rect x="42" y="15" width="4" height="4" fill="currentColor" />
-                        <rect x="50" y="15" width="4" height="4" fill="currentColor" />
-                        <rect x="58" y="15" width="4" height="4" fill="currentColor" />
-                        <rect x="15" y="34" width="4" height="4" fill="currentColor" />
-                        <rect x="15" y="42" width="4" height="4" fill="currentColor" />
-                        <rect x="15" y="50" width="4" height="4" fill="currentColor" />
-                        <rect x="15" y="58" width="4" height="4" fill="currentColor" />
-
-                        {/* Alignment Pattern */}
-                        <rect x="67" y="67" width="16" height="16" fill="currentColor" rx="2" />
-                        <rect x="71" y="71" width="8" height="8" fill="white" />
-                        <rect x="73" y="73" width="4" height="4" fill="currentColor" />
-
-                        {/* Data Blocks */}
-                        <rect x="35" y="35" width="5" height="5" fill="currentColor" />
-                        <rect x="43" y="35" width="5" height="5" fill="currentColor" />
-                        <rect x="51" y="38" width="5" height="5" fill="currentColor" />
-                        <rect x="59" y="35" width="5" height="5" fill="currentColor" />
-
-                        <rect x="35" y="43" width="6" height="6" fill="currentColor" />
-                        <rect x="45" y="45" width="6" height="6" fill="currentColor" />
-                        <rect x="55" y="45" width="5" height="5" fill="currentColor" />
-
-                        <rect x="35" y="55" width="5" height="5" fill="currentColor" />
-                        <rect x="43" y="53" width="5" height="5" fill="currentColor" />
-                        <rect x="51" y="55" width="5" height="5" fill="currentColor" />
-                        <rect x="59" y="53" width="5" height="5" fill="currentColor" />
-
-                        <rect x="35" y="65" width="5" height="5" fill="currentColor" />
-                        <rect x="45" y="68" width="5" height="5" fill="currentColor" />
-                        <rect x="53" y="65" width="5" height="5" fill="currentColor" />
-
-                        <rect x="35" y="75" width="6" height="6" fill="currentColor" />
-                        <rect x="45" y="77" width="5" height="5" fill="currentColor" />
-                        <rect x="55" y="75" width="6" height="6" fill="currentColor" />
-
-                        <rect x="75" y="35" width="5" height="5" fill="currentColor" />
-                        <rect x="85" y="38" width="5" height="5" fill="currentColor" />
-                        <rect x="78" y="45" width="5" height="5" fill="currentColor" />
-                        <rect x="85" y="48" width="5" height="5" fill="currentColor" />
-                        <rect x="75" y="55" width="5" height="5" fill="currentColor" />
-
-                        <rect x="5" y="35" width="5" height="5" fill="currentColor" />
-                        <rect x="5" y="45" width="5" height="5" fill="currentColor" />
-                        <rect x="5" y="55" width="5" height="5" fill="currentColor" />
-                      </svg>
+                    {/* QR Code Asli (Scannable oleh Kamera Kasir Admin) */}
+                    <div className="relative mx-auto w-52 h-52 bg-white p-2 flex items-center justify-center">
+                      <QrCodeCanvas
+                        value={qrToken ? `${activeMemberId}|${qrToken}` : activeMemberId}
+                        size={192}
+                        errorCorrectionLevel="M"
+                        ariaLabel={`QR Presensi Member ${activeMemberId}`}
+                        className="rounded-lg"
+                      />
                     </div>
 
                     {/* Member Barcode String & Dynamic HMAC 60s Token */}
                     <div className="pt-2 border-t border-zinc-100 space-y-1 text-[11px] text-zinc-500 font-mono">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-neutral-900 tracking-wider">
-                          {user?.memberId || 'TRISIS-2026-089'}
+                          {activeMemberId}
                         </span>
                         <span className="flex items-center gap-1 text-[10px] text-amber-600 font-sans font-bold">
                           <RefreshCw className={`w-3 h-3 ${tokenLoading ? 'animate-spin' : ''}`} />
@@ -379,10 +324,10 @@ export default function CheckInModal({
                   <div className="p-3 rounded-xl bg-zinc-900/60 border border-white/[0.06] text-xs text-zinc-300 space-y-1">
                     <span className="font-semibold text-white flex items-center gap-1.5">
                       <Scan className="w-3.5 h-3.5 text-amber-400" />
-                      Simulasi Presensi — Token Dinamis Server (60 Detik):
+                      Tunjukkan QR Code ke Kamera Kasir (Rotasi 60 Detik):
                     </span>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
-                      Token di atas ditandatangani HMAC-SHA256 oleh server dan berganti setiap 60 detik. Identitas member diambil dari sesi JWT dan dibatasi 1x per hari.
+                      Arahkan layar HP ini ke kamera webcam komputer kasir Trisis Gym. QR memuat ID member + token HMAC-SHA256 dinamis yang berganti setiap 60 detik (1x presensi per hari).
                     </p>
                   </div>
                 </div>
