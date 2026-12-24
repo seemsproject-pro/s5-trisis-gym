@@ -102,6 +102,8 @@ def _predict_with_json_ensemble(raw_vec_1d):
 
 @app.route("/", methods=["GET"])
 @app.route("/health", methods=["GET"])
+@app.route("/api/ml", methods=["GET"])
+@app.route("/api/ml/health", methods=["GET"])
 def health():
     is_ready = (model_artifact is not None) or (json_ensemble is not None)
     n_trees = 0
@@ -121,6 +123,7 @@ def health():
 
 
 @app.route("/metrics", methods=["GET"])
+@app.route("/api/ml/metrics", methods=["GET"])
 def get_metrics():
     if os.path.exists(METRICS_PATH):
         with open(METRICS_PATH, "r", encoding="utf-8") as f:
@@ -129,6 +132,7 @@ def get_metrics():
 
 
 @app.route("/predict", methods=["POST"])
+@app.route("/api/ml/predict", methods=["POST"])
 def predict():
     if model_artifact is None and json_ensemble is None:
         return jsonify({"error": "Model artifact not loaded"}), 500

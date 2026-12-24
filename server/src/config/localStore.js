@@ -32,6 +32,16 @@ if (!IS_SERVERLESS) {
 
 let cache = null;
 
+function applyEnvAdminSeedPassword(data) {
+  const explicitAdminPass = String(process.env.ADMIN_SEED_PASSWORD || '').trim();
+  if (!explicitAdminPass || !Array.isArray(data?.users)) return data;
+  const admin = data.users.find((u) => u.role === 'admin' && u.email === 'admin@trisisgym.com');
+  if (admin && (!admin.password_hash || !bcrypt.compareSync(explicitAdminPass, admin.password_hash))) {
+    admin.password_hash = bcrypt.hashSync(explicitAdminPass, 10);
+  }
+  return data;
+}
+
 function loadData() {
   if (cache) return cache;
   const targetFile = getActiveDataFile();
@@ -39,7 +49,7 @@ function loadData() {
   // On serverless, prefer /tmp runtime copy if already modified during warm instance
   if (!process.env.LOCAL_DB_FILE && IS_SERVERLESS && fs.existsSync(TMP_DATA_FILE)) {
     try {
-      cache = JSON.parse(fs.readFileSync(TMP_DATA_FILE, 'utf-8'));
+      cache = applyEnvAdminSeedPassword(JSON.parse(fs.readFileSync(TMP_DATA_FILE, 'utf-8')));
       return cache;
     } catch {
       // fallback to bundled file
@@ -47,7 +57,7 @@ function loadData() {
   }
   if (fs.existsSync(targetFile)) {
     try {
-      cache = JSON.parse(fs.readFileSync(targetFile, 'utf-8'));
+      cache = applyEnvAdminSeedPassword(JSON.parse(fs.readFileSync(targetFile, 'utf-8')));
       return cache;
     } catch {
       // fallback

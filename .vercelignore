@@ -12,12 +12,14 @@ client/.env.*
 !server/.env.example
 ml/data/
 ml/artifacts/
-ml/*.pkl
-ml/models/*.pkl
 docs/
+sot_backend/
 *.csv
 server/data/*.csv
 *.log
 *.xlsx
+*.pptx
+kios-absensi-qr.html
+DOKUMENTASI_LENGKAP_SISTEM_UNTUK_CLAUDE.md
 deploy-ngrok.bat
 connect-railway-db.bat
