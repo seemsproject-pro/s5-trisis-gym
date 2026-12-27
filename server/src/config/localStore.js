@@ -9,7 +9,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const BUNDLED_DATA_FILE = path.resolve(__dirname, '../../data/local_db.json');
 const TMP_DATA_FILE = path.join(os.tmpdir(), 'trisis_local_db.json');
-const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const IS_SERVERLESS = false;
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 function getActiveDataFile() {
   if (process.env.LOCAL_DB_FILE) {
@@ -152,22 +153,18 @@ function loadData() {
 
 function saveData(data) {
   cache = data;
+  // Pada production Hostinger, data utama disimpan di MySQL; hindari menulis data aplikasi ke /tmp sementara
+  if (!process.env.LOCAL_DB_FILE && IS_PRODUCTION) {
+    return;
+  }
   const serialized = JSON.stringify(data, null, 2);
   const targetFile = getActiveDataFile();
-  if (process.env.LOCAL_DB_FILE || !IS_SERVERLESS) {
-    try {
-      const dir = path.dirname(targetFile);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(targetFile, serialized, 'utf-8');
-      return;
-    } catch {
-      // fallback to os.tmpdir() if read-only
-    }
-  }
   try {
-    fs.writeFileSync(TMP_DATA_FILE, serialized, 'utf-8');
+    const dir = path.dirname(targetFile);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(targetFile, serialized, 'utf-8');
   } catch {
-    // Keep in memory cache if even tmp is restricted
+    // Biarkan tetap di memori bila filesystem read-only
   }
 }
 

@@ -365,7 +365,6 @@ async function ensureSchemaAndSeed(conn) {
 }
 
 export async function testConnection() {
-  // Jika berjalan di Vercel tanpa konfigurasi MySQL eksternal (Railway), langsung gunakan LocalStore tanpa menunggu timeout localhost:3306
   const hasExternalDb = Boolean(
     process.env.MYSQL_PUBLIC_URL ||
     process.env.MYSQL_URL ||
@@ -374,32 +373,31 @@ export async function testConnection() {
     (process.env.DB_HOST && process.env.DB_HOST !== 'localhost' && process.env.DB_HOST !== '127.0.0.1')
   );
 
-  if (process.env.VERCEL && !hasExternalDb) {
-    isDbConnected = false;
-    return false;
-  }
-
-  const maxAttempts = hasExternalDb ? 4 : 1;
+  const maxAttempts = hasExternalDb ? 3 : 2;
   let lastError = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       const conn = await pool.getConnection();
       await ensureSchemaAndSeed(conn);
-      console.log('[Database] Storage Mode: mysql — Terhubung ke MySQL & 9 tabel skema terverifikasi!');
+      console.log('[Database] Storage Mode: mysql — Terhubung ke MySQL & 9 tabel skema terverifikasi.');
       conn.release();
       isDbConnected = true;
       return true;
     } catch (error) {
       lastError = error;
       if (attempt < maxAttempts) {
-        console.warn(`[Database] Menunggu kesiapan MySQL (percobaan ${attempt}/${maxAttempts}): ${error.code || error.message}`);
-        await new Promise((r) => setTimeout(r, 2500));
+        console.warn(
+          `[Database] Menunggu kesiapan MySQL (percobaan ${attempt}/${maxAttempts}): ${error.code || 'CONNECT_RETRY'}`
+        );
+        await new Promise((r) => setTimeout(r, 1500));
       }
     }
   }
 
-  console.warn(`[Database] Storage Mode: tmp-fallback (non-persisten antar instance serverless; hanya untuk demo lokal). Info MySQL: ${lastError?.code || lastError?.message}`);
+  console.warn(
+    `[Database] MySQL belum terjangkau (${lastError?.code || 'DISCONNECTED'}). Periksa variabel DB_HOST, DB_PORT, DB_NAME, DB_USER, dan DB_PASSWORD.`
+  );
   isDbConnected = false;
   return false;
 }

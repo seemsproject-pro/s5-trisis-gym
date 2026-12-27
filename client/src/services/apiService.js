@@ -13,17 +13,11 @@ async function loadClientRandomForest() {
 }
 
 function resolveApiBaseUrl() {
-  const envUrl = import.meta.env.VITE_API_BASE_URL;
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    const isLocalBrowser = host === 'localhost' || host === '127.0.0.1';
-    if (!isLocalBrowser) {
-      if (!envUrl || envUrl.includes('localhost') || envUrl.includes('127.0.0.1')) {
-        return '/api';
-      }
-    }
+  const rawEnv = String(import.meta.env.VITE_API_BASE_URL || '').trim();
+  if (rawEnv && !rawEnv.includes('localhost') && !rawEnv.includes('127.0.0.1')) {
+    return rawEnv.replace(/\/+$/, '');
   }
-  return envUrl || '/api';
+  return '/api';
 }
 
 const API_BASE_URL = resolveApiBaseUrl();

@@ -9,7 +9,7 @@ export default function GoogleCloudConfigModal({ isOpen, onClose, onSaved }) {
 
   if (!isOpen) return null;
 
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
 
   const handleCopyOrigin = () => {
     navigator.clipboard?.writeText(currentOrigin);

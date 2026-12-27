@@ -13,8 +13,10 @@ import membershipRoutes from './routes/membershipRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import recommendationRoutes from './routes/recommendationRoutes.js';
 import coachRoutes from './routes/coachRoutes.js';
+import mlRoutes from './routes/ml.js';
 import { isDbConnected } from './config/db.js';
 import { isProductionEnv } from './config/security.js';
+import { getModelLoadStatus } from './ml/modelLoader.js';
 
 dotenv.config();
 
@@ -26,30 +28,28 @@ const app = express();
 app.set('trust proxy', 1);
 
 function buildAllowedOrigins() {
-  const origins = new Set([
-    'https://client-nine-lake-10.vercel.app'
-  ]);
+  const origins = new Set();
 
-  if (process.env.CLIENT_URL) {
-    origins.add(process.env.CLIENT_URL.trim());
-  }
-  if (process.env.VERCEL_URL) {
-    origins.add(`https://${process.env.VERCEL_URL.trim()}`);
-  }
-  if (process.env.RAILWAY_PUBLIC_DOMAIN) {
-    origins.add(`https://${process.env.RAILWAY_PUBLIC_DOMAIN.trim()}`);
-  }
-  if (process.env.ALLOWED_ORIGINS) {
-    for (const o of process.env.ALLOWED_ORIGINS.split(',')) {
-      const clean = o.trim();
+  const rawLists = [
+    process.env.CORS_ORIGIN,
+    process.env.CLIENT_URL,
+    process.env.ALLOWED_ORIGINS
+  ];
+
+  for (const raw of rawLists) {
+    if (!raw) continue;
+    for (const item of String(raw).split(',')) {
+      const clean = item.trim().replace(/\/+$/, '');
       if (clean) origins.add(clean);
     }
   }
+
   if (!isProductionEnv()) {
+    origins.add('http://localhost:3000');
+    origins.add('http://localhost:5000');
     origins.add('http://localhost:5173');
     origins.add('http://localhost:5174');
     origins.add('http://127.0.0.1:5173');
-    origins.add('http://localhost:5000');
   }
   return origins;
 }
@@ -72,53 +72,58 @@ function isAllowedDevNetworkOrigin(origin) {
   try {
     const parsed = new URL(origin);
     const host = parsed.hostname.toLowerCase();
-    // Izinkan akses dari perangkat HP di jaringan Wi-Fi / LAN yang sama maupun tunnel dev lokal
-    const isPrivateLan =
+    return (
       host === 'localhost' ||
       host === '127.0.0.1' ||
       /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host) ||
       /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(host);
-    const isDevTunnel =
-      host.endsWith('.ngrok-free.app') ||
-      host.endsWith('.ngrok.io') ||
-      host.endsWith('.trycloudflare.com') ||
-      host.endsWith('.loca.lt');
-    return isPrivateLan || isDevTunnel;
+      /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(host)
+    );
   } catch {
     return false;
   }
 }
 
-app.use(cors({
-  origin: (origin, callback) => {
-    // Izinkan request same-origin / server-to-server tanpa header Origin
-    if (!origin) return callback(null, true);
-    const allowedOrigins = buildAllowedOrigins();
-    if (allowedOrigins.has(origin) || isAllowedDevNetworkOrigin(origin)) {
-      return callback(null, true);
-    }
-    return callback(null, false);
-  },
-  credentials: true
-}));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Request same-origin (frontend disajikan dari domain Express yang sama) tidak mengirim Origin silang
+      if (!origin) return callback(null, true);
+      const normalizedOrigin = String(origin).trim().replace(/\/+$/, '');
+      const allowedOrigins = buildAllowedOrigins();
+      if (allowedOrigins.has('*') || allowedOrigins.has(normalizedOrigin) || isAllowedDevNetworkOrigin(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true
+  })
+);
 
 app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// Health Check
+// Endpoint Health Check Utama (Tanpa membocorkan credential, path internal, atau stack trace)
 app.get('/api/health', (req, res) => {
+  const mlStatus = getModelLoadStatus();
   res.json({
-    status: 'ok',
-    message: 'Backend API Trisis Gym Berjalan Normal',
-    storage: isDbConnected ? 'mysql' : 'tmp-fallback',
-    database: isDbConnected ? 'mysql_connected' : 'local_persistent_store',
-    mlService: process.env.PYTHON_ML_URL ? 'python_microservice_configured' : 'embedded_json_artifact',
+    status: mlStatus.modelLoaded ? 'ok' : 'degraded',
+    server: 'active',
+    message: 'Backend Node.js Express Trisis Gym Aktif',
+    nodeRuntime: true,
+    pythonUsed: false,
+    modelLoaded: mlStatus.modelLoaded,
+    modelTrees: mlStatus.nEstimators,
+    mlService: 'node_json_rf_ensemble',
+    databaseConnected: Boolean(isDbConnected),
+    database: isDbConnected ? 'mysql_connected' : 'disconnected',
+    storage: isDbConnected ? 'mysql' : 'local_fallback',
     timestamp: new Date().toISOString()
   });
 });
 
-// Mount Routes
+// Mount API Routes
+app.use('/api/ml', mlRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/checkins', checkinRoutes);
@@ -128,16 +133,17 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/coach', coachRoutes);
 
-// Serve Frontend Production Build (client/dist) untuk Single-Tunnel Lokal (non-Vercel)
-if (!process.env.VERCEL && fs.existsSync(CLIENT_DIST_PATH)) {
+// Sajikan Static Build Frontend React/Vite (client/dist) dalam satu aplikasi Node.js Hostinger
+if (fs.existsSync(CLIENT_DIST_PATH)) {
   app.use(express.static(CLIENT_DIST_PATH));
 
-  app.get(/^(?!\/api).*/, (req, res) => {
+  // SPA Routing Fallback untuk refresh pada /login, /admin, /member, /profil, /profil/edit
+  app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
     res.sendFile(path.join(CLIENT_DIST_PATH, 'index.html'));
   });
 }
 
-// 404 Handler
+// 404 Handler untuk endpoint API yang tidak dikenal
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -145,14 +151,14 @@ app.use((req, res) => {
   });
 });
 
-// Error Handler (tidak pernah membocorkan stack trace ke klien)
+// Error Handler Production Aman (tanpa pernah membocorkan stack trace ke klien)
 app.use((err, req, res, _next) => {
-  console.error('[Server Error]:', err.message);
-  res.status(err.status || 500).json({
+  console.error('[Server Error]:', err?.message || 'Internal Server Error');
+  res.status(err?.status || 500).json({
     success: false,
     message: isProductionEnv()
       ? 'Terjadi kesalahan internal pada server.'
-      : (err.message || 'Terjadi kesalahan internal pada server.')
+      : err?.message || 'Terjadi kesalahan internal pada server.'
   });
 });
 

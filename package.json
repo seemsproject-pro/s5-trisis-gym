@@ -1,13 +1,15 @@
 {
-  "name": "trisis-gym-fullstack",
+  "name": "trisis-gym-hostinger-deploy",
   "version": "1.0.0",
   "private": true,
-  "description": "Full-Stack Trisis Gym Member & Admin Application (React Vite + Express API + MySQL)",
+  "description": "Full-Stack Trisis Gym Production Build for Hostinger Premium Web Hosting (React/Vite + Node.js Express + MySQL + JSON Random Forest ML, Zero Python Runtime)",
   "type": "module",
   "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
     "build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build",
     "start": "node server/src/server.js",
-    "dev": "npm --prefix client run dev"
+    "dev": "npm --prefix client run dev",
+    "test": "npm --prefix server test"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

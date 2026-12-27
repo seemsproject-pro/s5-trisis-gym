@@ -9,67 +9,20 @@
  * - Nutrisi: Baseline Mifflin-St Jeor transparan + kalibrasi pengeluaran energi sesi & hidrasi Dataset Kaggle
  */
 
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { calculateMacroEstimates as baseCalculateMacroEstimates } from './macroCalculator.js';
+import { getLoadedEnsembleModel, getLoadedMetrics } from './modelLoader.js';
+import {
+  FEATURE_NAMES,
+  normalizeExperienceLevel,
+  preprocessProfileFeatures
+} from './preprocessing.js';
+import {
+  traverseDecisionTree,
+  traceDecisionTreePath,
+  evaluateEnsembleOnVector
+} from './predictor.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-let ensembleModel = null;
-let metricsData = null;
-
-function resolveFirstExisting(candidates) {
-  for (const p of candidates) {
-    if (fs.existsSync(p)) return p;
-  }
-  return null;
-}
-
-try {
-  const modelJsonPath = resolveFirstExisting([
-    path.resolve(__dirname, '../../../ml/models/random_forest_split.json'),
-    path.join(__dirname, 'random_forest_split.json')
-  ]);
-  if (modelJsonPath) {
-    ensembleModel = JSON.parse(fs.readFileSync(modelJsonPath, 'utf8'));
-  }
-} catch (err) {
-  console.warn('[RandomForestModel] Gagal memuat random_forest_split.json:', err.message);
-}
-
-try {
-  const metricsJsonPath = resolveFirstExisting([
-    path.resolve(__dirname, '../../../ml/reports/metrics.json'),
-    path.join(__dirname, 'metrics.json')
-  ]);
-  if (metricsJsonPath) {
-    metricsData = JSON.parse(fs.readFileSync(metricsJsonPath, 'utf8'));
-  }
-} catch (err) {
-  console.warn('[RandomForestModel] Gagal memuat metrics.json:', err.message);
-}
-
-export function normalizeExperienceLevel(raw) {
-  if (raw === undefined || raw === null || raw === '') {
-    return { num: 2.0, code: 'intermediate', label: 'Menengah (Level 2)' };
-  }
-  if (typeof raw === 'number' && Number.isFinite(raw)) {
-    const rounded = Math.max(1, Math.min(3, Math.round(raw)));
-    if (rounded === 1) return { num: 1.0, code: 'beginner', label: 'Pemula (Level 1)' };
-    if (rounded === 3) return { num: 3.0, code: 'advanced', label: 'Lanjutan (Level 3)' };
-    return { num: 2.0, code: 'intermediate', label: 'Menengah (Level 2)' };
-  }
-  const text = String(raw).trim().toLowerCase();
-  if (text === '1' || text === '1.0' || text === 'beginner' || text === 'pemula') {
-    return { num: 1.0, code: 'beginner', label: 'Pemula (Level 1)' };
-  }
-  if (text === '3' || text === '3.0' || text === 'advanced' || text === 'lanjutan') {
-    return { num: 3.0, code: 'advanced', label: 'Lanjutan (Level 3)' };
-  }
-  return { num: 2.0, code: 'intermediate', label: 'Menengah (Level 2)' };
-}
+export { normalizeExperienceLevel };
 
 function mapSessionTypeToKaggleType(sessionType = 'Strength', fallbackType = 'strength') {
   const s = String(sessionType || '').toLowerCase();
@@ -82,10 +35,10 @@ function mapSessionTypeToKaggleType(sessionType = 'Strength', fallbackType = 'st
 
 export class RandomForestModel {
   constructor() {
-    this.model = ensembleModel;
-    this.metrics = metricsData;
+    this.model = getLoadedEnsembleModel();
+    this.metrics = getLoadedMetrics();
     this.modelName = 'Random Forest Classifier (100 Decision Trees)';
-    this.version = '2.1.0-scikit-learn-kaggle';
+    this.version = '2.1.0-node-json-kaggle';
   }
 
   /**
@@ -144,92 +97,7 @@ export class RandomForestModel {
    * Preprocessing fitur profil member menjadi 13 dimensi vektor input pra-sesi
    */
   preprocessFeatures(profile = {}) {
-    const age = Number(profile?.age) || 25;
-    const rawWeight = Number(profile?.weight_kg ?? profile?.weight) || 70;
-    const rawHeight = Number(profile?.height_cm ?? profile?.height) || 170;
-    const gender = String(profile?.gender || 'male').trim().toLowerCase() === 'female' ? 'female' : 'male';
-    const isMale = gender === 'male';
-
-    const heightM = rawHeight > 3.0 ? rawHeight / 100.0 : rawHeight;
-    const bmi = heightM > 0 ? parseFloat((rawWeight / (heightM * heightM)).toFixed(2)) : 24.2;
-
-    let fatPercentage = Number(profile?.fat_percentage ?? profile?.fatPercentage);
-    if (!fatPercentage || Number.isNaN(fatPercentage)) {
-      const sexVal = isMale ? 1 : 0;
-      fatPercentage = parseFloat((1.20 * bmi + 0.23 * age - 10.8 * sexVal - 5.4).toFixed(1));
-      fatPercentage = Math.max(8.0, Math.min(45.0, fatPercentage));
-    }
-
-    let waterIntake = Number(profile?.water_intake ?? profile?.waterIntake);
-    if (!waterIntake || Number.isNaN(waterIntake)) {
-      waterIntake = parseFloat((rawWeight * 0.035).toFixed(1));
-      waterIntake = Math.max(1.5, Math.min(4.0, waterIntake));
-    }
-
-    let restingBpm = Number(profile?.resting_bpm ?? profile?.restingBpm);
-    if (!restingBpm || Number.isNaN(restingBpm)) {
-      restingBpm = 64;
-    }
-
-    const expInfo = normalizeExperienceLevel(
-      profile?.experience_level ?? profile?.experienceLevel ?? profile?.experienceLevelNum
-    );
-
-    const explicitType = String(profile?.workout_type ?? profile?.workoutType ?? '').trim().toLowerCase();
-    const goal = String(profile?.fitness_goal ?? profile?.fitnessGoal ?? 'muscle_building').toLowerCase();
-    let workoutType = 'strength';
-    if (['cardio', 'hiit', 'strength', 'yoga'].includes(explicitType)) {
-      workoutType = explicitType;
-    } else if (goal.includes('loss') || goal.includes('weight')) {
-      workoutType = 'hiit';
-    } else if (goal.includes('endurance') || goal.includes('cardio')) {
-      workoutType = 'cardio';
-    } else if (goal.includes('flexibility') || goal.includes('rehab')) {
-      workoutType = 'yoga';
-    }
-
-    // 13 fitur pra-sesi:
-    // 0: Age, 1: Weight (kg), 2: Height (m), 3: BMI, 4: Fat_Percentage,
-    // 5: Water_Intake (liters), 6: Resting_BPM, 7: Experience_Level,
-    // 8: Gender_Is_Male, 9..12: Workout_Type_[Cardio, HIIT, Strength, Yoga]
-    const rawVector = [
-      age,
-      rawWeight,
-      heightM,
-      bmi,
-      fatPercentage,
-      waterIntake,
-      restingBpm,
-      expInfo.num,
-      isMale ? 1.0 : 0.0,
-      workoutType === 'cardio' ? 1.0 : 0.0,
-      workoutType === 'hiit' ? 1.0 : 0.0,
-      workoutType === 'strength' ? 1.0 : 0.0,
-      workoutType === 'yoga' ? 1.0 : 0.0
-    ];
-
-    let bmiCategory = 'Normal / Ideal';
-    if (bmi < 18.5) bmiCategory = 'Berat Kurang (Underweight)';
-    else if (bmi >= 25 && bmi < 30) bmiCategory = 'Berat Berlebih (Overweight)';
-    else if (bmi >= 30) bmiCategory = 'Obesitas (Obese)';
-
-    return {
-      age,
-      gender,
-      heightCm: Math.round(heightM * 100),
-      heightM,
-      weightKg: rawWeight,
-      bmi,
-      bmiCategory,
-      fatPercentage,
-      waterIntake,
-      restingBpm,
-      experienceLevel: expInfo.code,
-      experienceLevelNum: expInfo.num,
-      experienceLabel: expInfo.label,
-      workoutType,
-      featureVector: rawVector
-    };
+    return preprocessProfileFeatures(profile);
   }
 
   /**
@@ -353,82 +221,15 @@ export class RandomForestModel {
   }
 
   traverseTree(tree, scaledX) {
-    let node = 0;
-    while (tree.left[node] !== -1) {
-      const featIdx = tree.feature[node];
-      const threshold = tree.threshold[node];
-      if (Math.fround(scaledX[featIdx]) <= threshold) {
-        node = tree.left[node];
-      } else {
-        node = tree.right[node];
-      }
-    }
-    const val = tree.values[node][0];
-    const sum = val.reduce((acc, v) => acc + v, 0);
-    return sum > 0 ? val.map((v) => v / sum) : [0.33, 0.33, 0.34];
+    return traverseDecisionTree(tree, scaledX);
   }
 
   traceTreePath(tree, scaledX, rawX) {
-    const nScaled = this.model?.numeric_scaled_count || this.model?.scaler?.mean?.length || 8;
-    const featNames = this.model?.features || [
-      'Age', 'Weight (kg)', 'Height (m)', 'BMI',
-      'Fat_Percentage', 'Water_Intake (liters)', 'Resting_BPM', 'Experience_Level',
-      'Gender_Is_Male', 'Workout_Type_Cardio', 'Workout_Type_HIIT',
-      'Workout_Type_Strength', 'Workout_Type_Yoga'
-    ];
-    const classes = this.model?.classes || ['Full Body', 'Upper / Lower', 'Push / Pull / Legs'];
-    const mean = this.model?.scaler?.mean || [];
-    const scale = this.model?.scaler?.scale || [];
-
-    let node = 0;
-    const steps = [];
-    while (tree.left[node] !== -1) {
-      const featIdx = tree.feature[node];
-      const threshold = tree.threshold[node];
-      const goLeft = Math.fround(scaledX[featIdx]) <= threshold;
-      const realThreshold =
-        featIdx < nScaled && mean[featIdx] !== undefined && scale[featIdx] !== undefined
-          ? parseFloat((threshold * scale[featIdx] + mean[featIdx]).toFixed(2))
-          : parseFloat(threshold.toFixed(2));
-
-      steps.push({
-        nodeId: node,
-        featureIdx: featIdx,
-        featureName: featNames[featIdx] || `Feature_${featIdx}`,
-        rawValue: parseFloat(Number(rawX[featIdx]).toFixed(2)),
-        scaledValue: parseFloat(Number(scaledX[featIdx]).toFixed(3)),
-        realThreshold,
-        scaledThreshold: parseFloat(threshold.toFixed(3)),
-        operator: goLeft ? '≤' : '>',
-        branch: goLeft ? 'Cabang Kiri (True)' : 'Cabang Kanan (False)'
-      });
-      node = goLeft ? tree.left[node] : tree.right[node];
-    }
-
-    const val = tree.values[node][0];
-    const sum = val.reduce((acc, v) => acc + v, 0);
-    const leafProbs = sum > 0 ? val.map((v) => v / sum) : [0.33, 0.33, 0.34];
-    let winIdx = 0;
-    for (let i = 1; i < leafProbs.length; i++) {
-      if (leafProbs[i] > leafProbs[winIdx]) winIdx = i;
-    }
-
-    return {
-      leafNodeId: node,
-      depth: steps.length,
-      steps,
-      predictedClass: classes[winIdx],
-      leafConfidence: parseFloat((leafProbs[winIdx] * 100).toFixed(1)),
-      leafDistribution: classes.map((c, idx) => ({
-        className: c,
-        probability: parseFloat((leafProbs[idx] * 100).toFixed(1))
-      }))
-    };
+    return traceDecisionTreePath(tree, scaledX, rawX, this.model);
   }
 
   predictWorkoutSplit(profile) {
     const inputFeatures = this.preprocessFeatures(profile);
-    const classes = this.model?.classes || ['Full Body', 'Upper / Lower', 'Push / Pull / Legs'];
     const nScaled = this.model?.numeric_scaled_count || this.model?.scaler?.mean?.length || 8;
 
     let classProbs = [0.33, 0.33, 0.34];
@@ -437,46 +238,13 @@ export class RandomForestModel {
     let sampleTreePaths = [];
     let scaledVector = [...inputFeatures.featureVector];
 
-    if (this.model && this.model.trees && this.model.trees.length > 0) {
-      const scaledX = [...inputFeatures.featureVector];
-      const mean = this.model.scaler.mean;
-      const scale = this.model.scaler.scale;
-      for (let i = 0; i < nScaled; i++) {
-        scaledX[i] = (scaledX[i] - mean[i]) / scale[i];
-      }
-      scaledVector = scaledX.map((v) => parseFloat(Number(v).toFixed(4)));
-
-      const nTrees = this.model.n_estimators || this.model.trees.length;
-      const nClasses = classes.length;
-      const accumulated = new Array(nClasses).fill(0);
-      const hardCounts = new Array(nClasses).fill(0);
-
-      this.model.trees.forEach((tree, tIdx) => {
-        const p = this.traverseTree(tree, scaledX);
-        let tWin = 0;
-        for (let c = 0; c < nClasses; c++) {
-          accumulated[c] += p[c] / nTrees;
-          if (p[c] > p[tWin]) tWin = c;
-        }
-        hardCounts[tWin] += 1;
-
-        if (tIdx < 5) {
-          sampleTreePaths.push({
-            treeIndex: tIdx + 1,
-            ...this.traceTreePath(tree, scaledX, inputFeatures.featureVector)
-          });
-        }
-      });
-
-      classProbs = accumulated;
-      hardVotes = hardCounts;
-      let maxIdx = 0;
-      for (let c = 1; c < nClasses; c++) {
-        if (classProbs[c] > classProbs[maxIdx]) {
-          maxIdx = c;
-        }
-      }
-      winningClass = classes[maxIdx];
+    if (this.model && Array.isArray(this.model.trees) && this.model.trees.length > 0) {
+      const ensemble = evaluateEnsembleOnVector(inputFeatures.featureVector, this.model);
+      classProbs = ensemble.classProbs;
+      hardVotes = ensemble.hardVotes;
+      winningClass = ensemble.winningClass;
+      sampleTreePaths = ensemble.sampleTreePaths;
+      scaledVector = ensemble.scaledVectorRounded;
     }
 
     const requestedDays = profile?.days_per_week ?? profile?.daysPerWeek;
@@ -493,12 +261,7 @@ export class RandomForestModel {
     );
 
     const confidenceVal = Math.round(Math.max(...classProbs) * 100);
-    const featNames = this.model?.features || [
-      'Age', 'Weight (kg)', 'Height (m)', 'BMI',
-      'Fat_Percentage', 'Water_Intake (liters)', 'Resting_BPM', 'Experience_Level',
-      'Gender_Is_Male', 'Workout_Type_Cardio', 'Workout_Type_HIIT',
-      'Workout_Type_Strength', 'Workout_Type_Yoga'
-    ];
+    const featNames = this.model?.features || FEATURE_NAMES;
     const meanArr = this.model?.scaler?.mean || [];
     const scaleArr = this.model?.scaler?.scale || [];
 
