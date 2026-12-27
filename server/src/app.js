@@ -10,6 +10,7 @@ import profileRoutes from './routes/profileRoutes.js';
 import checkinRoutes from './routes/checkinRoutes.js';
 import gymSettingsRoutes from './routes/gymSettingsRoutes.js';
 import membershipRoutes from './routes/membershipRoutes.js';
+import paymentRoutes from './routes/paymentRoutes.js';
 import recommendationRoutes from './routes/recommendationRoutes.js';
 import coachRoutes from './routes/coachRoutes.js';
 import { isDbConnected } from './config/db.js';
@@ -66,12 +67,35 @@ app.use((req, res, next) => {
   next();
 });
 
+function isAllowedDevNetworkOrigin(origin) {
+  if (isProductionEnv() || !origin) return false;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    // Izinkan akses dari perangkat HP di jaringan Wi-Fi / LAN yang sama maupun tunnel dev lokal
+    const isPrivateLan =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host) ||
+      /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
+      /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(host);
+    const isDevTunnel =
+      host.endsWith('.ngrok-free.app') ||
+      host.endsWith('.ngrok.io') ||
+      host.endsWith('.trycloudflare.com') ||
+      host.endsWith('.loca.lt');
+    return isPrivateLan || isDevTunnel;
+  } catch {
+    return false;
+  }
+}
+
 app.use(cors({
   origin: (origin, callback) => {
     // Izinkan request same-origin / server-to-server tanpa header Origin
     if (!origin) return callback(null, true);
     const allowedOrigins = buildAllowedOrigins();
-    if (allowedOrigins.has(origin)) {
+    if (allowedOrigins.has(origin) || isAllowedDevNetworkOrigin(origin)) {
       return callback(null, true);
     }
     return callback(null, false);
@@ -100,6 +124,7 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/checkins', checkinRoutes);
 app.use('/api/gym-settings', gymSettingsRoutes);
 app.use('/api/memberships', membershipRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/coach', coachRoutes);
 

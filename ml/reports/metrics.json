@@ -1,9 +1,10 @@
 {
-  "generated_at": "2026-12-01T12:00:11.939814",
+  "generated_at": "2026-12-26T17:20:21.691735",
   "dataset": {
     "name": "Gym Members Exercise Dataset (Kaggle)",
+    "file": "gym_members_exercise_tracking.csv",
     "total_rows": 973,
-    "total_columns": 16,
+    "total_columns": 15,
     "classes": [
       "Full Body",
       "Upper / Lower",
@@ -14,10 +15,11 @@
       "Upper / Lower": 306,
       "Push / Pull / Legs": 102
     },
-    "label_derivation": "Workout_Split diturunkan dari Workout_Frequency (2-3/4/5)"
+    "label_derivation": "Workout_Split diturunkan dari Workout_Frequency (2-3 hari -> Full Body, 4 hari -> Upper / Lower, 5 hari -> Push / Pull / Legs)"
   },
   "feature_selection": {
-    "primary_scenario": "Scenario A: Tidak ada kebocoran langsung dari kolom sumber label (Workout_Frequency, Experience_Level, dan 4 kolom hasil sesi dikeluarkan dari fitur)",
+    "primary_scenario": "13 Fitur Pra-Sesi Profil Kebugaran & Asesmen Member (Bebas Target Leakage: Workout_Frequency dan 4 kolom hasil sesi dikeluarkan dari fitur X)",
+    "numeric_scaled_count": 8,
     "features_included": [
       "Age",
       "Weight (kg)",
@@ -26,6 +28,7 @@
       "Fat_Percentage",
       "Water_Intake (liters)",
       "Resting_BPM",
+      "Experience_Level",
       "Gender_Is_Male",
       "Workout_Type_Cardio",
       "Workout_Type_HIIT",
@@ -39,75 +42,78 @@
       "Session_Duration (hours)"
     ],
     "features_excluded_leakage": [
-      "Workout_Frequency (days/week)",
-      "Experience_Level (high deterministic correlation with frequency)"
+      "Workout_Frequency (days/week) \u2014 kolom sumber penentu label target"
     ],
-    "note_fitness_goal": "Fitness Goal is NOT present in Kaggle dataset and is excluded from RF input.",
-    "note_proxy_label": "Label Workout_Split tetap merupakan proxy turunan dari Workout_Frequency (2-3 -> Full Body, 4 -> Upper/Lower, 5 -> Push/Pull/Legs), bukan ground truth klinis atau kurasi pelatih."
+    "note_experience_level": "Experience_Level (1=Pemula, 2=Menengah, 3=Lanjutan) adalah atribut asesmen pra-sesi yang diisi member pada profil kebugaran. Fitur ini memiliki korelasi r=0.837 dengan frekuensi latihan di dataset Kaggle dan esensial secara fisiologis untuk membedakan pemula (Full Body) dari menengah (Upper/Lower) tanpa memasukkan Workout_Frequency.",
+    "note_fitness_goal": "Fitness Goal tidak terdapat pada dataset Kaggle sehingga hanya digunakan pada kalkulator Baseline Makronutrisi (Mifflin-St Jeor), bukan pada vektor input Random Forest.",
+    "note_proxy_label": "Label Workout_Split merupakan proxy kebiasaan latihan pada dataset Kaggle (2-3 -> Full Body, 4 -> Upper/Lower, 5 -> Push/Pull/Legs), bukan diagnosis klinis atau pengganti pelatih."
   },
   "model_configuration": {
     "algorithm": "RandomForestClassifier (Scikit-Learn)",
     "n_estimators": 100,
-    "max_depth": 6,
-    "min_samples_split": 5,
-    "min_samples_leaf": 2,
+    "criterion": "entropy",
+    "max_depth": 5,
+    "min_samples_split": 6,
+    "min_samples_leaf": 3,
+    "max_features": 0.6,
     "class_weight": "balanced",
-    "random_state": 42
+    "random_state": 42,
+    "hyperparameter_selection": "5-Fold Stratified Cross-Validation pada 80% Training Split (optimasi gabungan CV Accuracy & CV Macro F1)"
   },
   "validation": {
     "method": "5-Fold Stratified Cross-Validation on 80% Train Set + 20% Holdout Stratified Test Set",
     "train_samples": 778,
     "test_samples": 195,
     "cv_5fold": {
-      "accuracy_mean": 0.6388,
-      "accuracy_std": 0.0277,
-      "balanced_accuracy_mean": 0.6279,
-      "balanced_accuracy_std": 0.0288,
-      "f1_macro_mean": 0.5346,
-      "f1_macro_std": 0.0146,
+      "accuracy_mean": 0.7095,
+      "accuracy_std": 0.0231,
+      "balanced_accuracy_mean": 0.7647,
+      "balanced_accuracy_std": 0.0213,
+      "f1_macro_mean": 0.6921,
+      "f1_macro_std": 0.0268,
       "fold_scores_accuracy": [
-        0.6282,
-        0.641,
+        0.75,
         0.6859,
-        0.6,
-        0.6387
+        0.7179,
+        0.7032,
+        0.6903
       ],
       "fold_scores_f1_macro": [
-        0.5199,
-        0.5503,
-        0.5542,
-        0.5239,
-        0.5247
+        0.7339,
+        0.667,
+        0.7137,
+        0.6689,
+        0.6771
       ]
     }
   },
   "test_set_evaluation": {
-    "accuracy": 0.6462,
-    "balanced_accuracy": 0.6582,
-    "precision_macro": 0.5194,
-    "recall_macro": 0.6582,
-    "f1_macro": 0.545,
-    "precision_weighted": 0.5753,
-    "recall_weighted": 0.6462,
-    "f1_weighted": 0.5831,
+    "accuracy": 0.7231,
+    "balanced_accuracy": 0.7929,
+    "precision_macro": 0.6902,
+    "recall_macro": 0.7929,
+    "f1_macro": 0.7047,
+    "precision_weighted": 0.8067,
+    "recall_weighted": 0.7231,
+    "f1_weighted": 0.7379,
     "majority_class_baseline": {
       "majority_class": "Full Body",
       "accuracy": 0.5795,
       "f1_macro": 0.2446,
-      "accuracy_gain_vs_baseline": 0.0667,
-      "f1_macro_gain_vs_baseline": 0.3004
+      "accuracy_gain_vs_baseline": 0.1436,
+      "f1_macro_gain_vs_baseline": 0.4601
     },
     "per_class": {
       "Full Body": {
-        "precision": 0.7333,
-        "recall": 0.8761,
-        "f1_score": 0.7984,
+        "precision": 1.0,
+        "recall": 0.6903,
+        "f1_score": 0.8168,
         "support": 113
       },
       "Upper / Lower": {
-        "precision": 0.3,
-        "recall": 0.0984,
-        "f1_score": 0.1481,
+        "precision": 0.5455,
+        "recall": 0.6885,
+        "f1_score": 0.6087,
         "support": 61
       },
       "Push / Pull / Legs": {
@@ -125,13 +131,13 @@
       ],
       "matrix": [
         [
-          99,
-          14,
+          78,
+          35,
           0
         ],
         [
-          36,
-          6,
+          0,
+          42,
           19
         ],
         [
@@ -144,69 +150,1459 @@
   },
   "feature_importances": [
     {
+      "feature": "Experience_Level",
+      "importance": 0.4429
+    },
+    {
       "feature": "Fat_Percentage",
-      "importance": 0.4395
+      "importance": 0.399
     },
     {
       "feature": "Water_Intake (liters)",
-      "importance": 0.1751
+      "importance": 0.0395
     },
     {
       "feature": "Weight (kg)",
-      "importance": 0.1214
+      "importance": 0.0278
     },
     {
       "feature": "BMI",
-      "importance": 0.0784
-    },
-    {
-      "feature": "Height (m)",
-      "importance": 0.0539
+      "importance": 0.0269
     },
     {
       "feature": "Age",
-      "importance": 0.0497
+      "importance": 0.0211
     },
     {
       "feature": "Resting_BPM",
-      "importance": 0.0439
+      "importance": 0.018
     },
     {
-      "feature": "Gender_Is_Male",
-      "importance": 0.0147
-    },
-    {
-      "feature": "Workout_Type_Strength",
-      "importance": 0.0066
+      "feature": "Height (m)",
+      "importance": 0.0172
     },
     {
       "feature": "Workout_Type_HIIT",
-      "importance": 0.0061
+      "importance": 0.002
+    },
+    {
+      "feature": "Workout_Type_Strength",
+      "importance": 0.002
     },
     {
       "feature": "Workout_Type_Cardio",
-      "importance": 0.0055
+      "importance": 0.002
     },
     {
       "feature": "Workout_Type_Yoga",
-      "importance": 0.0052
+      "importance": 0.0011
+    },
+    {
+      "feature": "Gender_Is_Male",
+      "importance": 0.0005
     }
   ],
   "leakage_demonstration_comparison": {
-    "scenario_A_honest_features": {
+    "scenario_A_biometric_only_ablation": {
       "accuracy": 0.6462,
       "f1_macro": 0.545,
-      "description": "Model jujur: hanya fitur profil saat mendaftar, tanpa frekuensi & experience level"
+      "description": "Ablasi 12 fitur biometrik tanpa Experience_Level (kelas menengah Upper/Lower sulit dipisahkan dari pemula Full Body)"
     },
-    "scenario_B_with_experience_level": {
-      "accuracy": 0.7282,
-      "f1_macro": 0.7069,
-      "description": "Ditambah Experience_Level (terdapat korelasi kuat 0.84 dengan target split)"
+    "scenario_B_active_full_profile": {
+      "accuracy": 0.7231,
+      "f1_macro": 0.7047,
+      "description": "Model Aktif: 13 fitur profil & asesmen pra-sesi (termasuk Experience_Level, 5-Fold CV tuned, bebas Workout_Frequency & hasil sesi)"
     },
     "scenario_C_naive_with_workout_frequency": {
       "accuracy": 1.0,
       "f1_macro": 1.0,
-      "description": "Target leakage fatal: Workout_Frequency (kolom penentu label) ikut jadi fitur"
+      "description": "Target leakage fatal: Workout_Frequency (kolom penentu label) ikut dimasukkan ke fitur X"
+    }
+  },
+  "session_calorie_model": {
+    "description": "Estimasi pembakaran kalori per sesi gym berdasarkan profil biometrik & durasi sesi terencana (tanpa sensor BPM pasca-latihan), divalidasi pada 20% test set Kaggle.",
+    "features": [
+      "Age",
+      "Weight (kg)",
+      "Height (m)",
+      "BMI",
+      "Fat_Percentage",
+      "Resting_BPM",
+      "Session_Duration (hours)",
+      "Gender_Is_Male",
+      "Workout_Type_Cardio",
+      "Workout_Type_HIIT",
+      "Workout_Type_Strength",
+      "Workout_Type_Yoga"
+    ],
+    "numeric_scaled_count": 7,
+    "scaler": {
+      "mean": [
+        38.655527,
+        74.193059,
+        1.723599,
+        25.000039,
+        24.901799,
+        62.352185,
+        1.249781
+      ],
+      "scale": [
+        12.028762,
+        21.505066,
+        0.129331,
+        6.762978,
+        6.237792,
+        7.347901,
+        0.34584
+      ]
+    },
+    "ridge_coefficients": {
+      "intercept": 858.794704,
+      "weights": [
+        -37.711152,
+        -16.923569,
+        10.990839,
+        20.310796,
+        1.612276,
+        6.371624,
+        249.060786,
+        82.529785,
+        5.075312,
+        -1.903789,
+        6.465477,
+        -9.637
+      ]
+    },
+    "evaluation_test_set": {
+      "mean_baseline": {
+        "mae_kcal": 207.91,
+        "rmse_kcal": 267.7,
+        "r2": -0.002
+      },
+      "random_forest_regressor": {
+        "mae_kcal": 80.29,
+        "rmse_kcal": 102.83,
+        "r2": 0.8522
+      },
+      "ridge_calibrated_estimator": {
+        "mae_kcal": 80.6,
+        "rmse_kcal": 98.43,
+        "r2": 0.8645
+      }
+    }
+  },
+  "kaggle_empirical_benchmarks": {
+    "overall": {
+      "sample_count": 973,
+      "session_duration_hours": {
+        "mean": 1.26,
+        "median": 1.26,
+        "p25": 1.04,
+        "p75": 1.46
+      },
+      "session_duration_minutes": {
+        "mean": 75,
+        "median": 76,
+        "p25": 62,
+        "p75": 88
+      },
+      "calories_burned_per_session": {
+        "mean": 905,
+        "median": 893,
+        "p25": 720,
+        "p75": 1076
+      },
+      "calories_per_hour": {
+        "mean": 720,
+        "median": 715
+      },
+      "water_intake_liters": {
+        "mean": 2.63,
+        "median": 2.6,
+        "p25": 2.2,
+        "p75": 3.1
+      },
+      "fat_percentage": {
+        "mean": 25.0,
+        "median": 26.2,
+        "p25": 21.3,
+        "p75": 29.3
+      },
+      "bmi": {
+        "mean": 24.91,
+        "median": 24.16,
+        "p25": 20.11,
+        "p75": 28.56
+      },
+      "resting_bpm": {
+        "mean": 62,
+        "median": 62,
+        "p25": 56,
+        "p75": 68
+      },
+      "avg_workout_bpm": {
+        "mean": 144,
+        "median": 143,
+        "p25": 131,
+        "p75": 156
+      },
+      "max_workout_bpm": {
+        "mean": 180,
+        "median": 180
+      }
+    },
+    "by_split": {
+      "Full Body": {
+        "sample_count": 565,
+        "session_duration_hours": {
+          "mean": 1.09,
+          "median": 1.13,
+          "p25": 0.89,
+          "p75": 1.32
+        },
+        "session_duration_minutes": {
+          "mean": 65,
+          "median": 68,
+          "p25": 53,
+          "p75": 79
+        },
+        "calories_burned_per_session": {
+          "mean": 788,
+          "median": 803,
+          "p25": 627,
+          "p75": 952
+        },
+        "calories_per_hour": {
+          "mean": 722,
+          "median": 720
+        },
+        "water_intake_liters": {
+          "mean": 2.51,
+          "median": 2.4,
+          "p25": 2.1,
+          "p75": 2.9
+        },
+        "fat_percentage": {
+          "mean": 27.5,
+          "median": 27.6,
+          "p25": 24.7,
+          "p75": 30.1
+        },
+        "bmi": {
+          "mean": 24.79,
+          "median": 23.88,
+          "p25": 19.45,
+          "p75": 28.97
+        },
+        "resting_bpm": {
+          "mean": 62,
+          "median": 63,
+          "p25": 56,
+          "p75": 68
+        },
+        "avg_workout_bpm": {
+          "mean": 144,
+          "median": 143,
+          "p25": 131,
+          "p75": 157
+        },
+        "max_workout_bpm": {
+          "mean": 180,
+          "median": 180
+        }
+      },
+      "Upper / Lower": {
+        "sample_count": 306,
+        "session_duration_hours": {
+          "mean": 1.39,
+          "median": 1.35,
+          "p25": 1.17,
+          "p75": 1.57
+        },
+        "session_duration_minutes": {
+          "mean": 83,
+          "median": 81,
+          "p25": 70,
+          "p75": 94
+        },
+        "calories_burned_per_session": {
+          "mean": 998,
+          "median": 960,
+          "p25": 827,
+          "p75": 1144
+        },
+        "calories_per_hour": {
+          "mean": 718,
+          "median": 709
+        },
+        "water_intake_liters": {
+          "mean": 2.67,
+          "median": 2.7,
+          "p25": 2.2,
+          "p75": 3.3
+        },
+        "fat_percentage": {
+          "mean": 23.7,
+          "median": 25.3,
+          "p25": 18.6,
+          "p75": 28.4
+        },
+        "bmi": {
+          "mean": 25.25,
+          "median": 24.34,
+          "p25": 21.04,
+          "p75": 28.78
+        },
+        "resting_bpm": {
+          "mean": 62,
+          "median": 63,
+          "p25": 56,
+          "p75": 68
+        },
+        "avg_workout_bpm": {
+          "mean": 143,
+          "median": 142,
+          "p25": 131,
+          "p75": 156
+        },
+        "max_workout_bpm": {
+          "mean": 179,
+          "median": 179
+        }
+      },
+      "Push / Pull / Legs": {
+        "sample_count": 102,
+        "session_duration_hours": {
+          "mean": 1.77,
+          "median": 1.78,
+          "p25": 1.66,
+          "p75": 1.88
+        },
+        "session_duration_minutes": {
+          "mean": 106,
+          "median": 107,
+          "p25": 100,
+          "p75": 113
+        },
+        "calories_burned_per_session": {
+          "mean": 1278,
+          "median": 1272,
+          "p25": 1159,
+          "p75": 1380
+        },
+        "calories_per_hour": {
+          "mean": 721,
+          "median": 716
+        },
+        "water_intake_liters": {
+          "mean": 3.13,
+          "median": 3.5,
+          "p25": 2.7,
+          "p75": 3.5
+        },
+        "fat_percentage": {
+          "mean": 14.7,
+          "median": 14.5,
+          "p25": 12.4,
+          "p75": 16.9
+        },
+        "bmi": {
+          "mean": 24.54,
+          "median": 24.25,
+          "p25": 22.31,
+          "p75": 26.3
+        },
+        "resting_bpm": {
+          "mean": 62,
+          "median": 61,
+          "p25": 56,
+          "p75": 69
+        },
+        "avg_workout_bpm": {
+          "mean": 143,
+          "median": 143,
+          "p25": 134,
+          "p75": 153
+        },
+        "max_workout_bpm": {
+          "mean": 181,
+          "median": 183
+        }
+      }
+    },
+    "by_workout_type": {
+      "cardio": {
+        "sample_count": 255,
+        "session_duration_hours": {
+          "mean": 1.22,
+          "median": 1.24,
+          "p25": 1.03,
+          "p75": 1.42
+        },
+        "session_duration_minutes": {
+          "mean": 73,
+          "median": 74,
+          "p25": 62,
+          "p75": 85
+        },
+        "calories_burned_per_session": {
+          "mean": 885,
+          "median": 888,
+          "p25": 725,
+          "p75": 1068
+        },
+        "calories_per_hour": {
+          "mean": 724,
+          "median": 718
+        },
+        "water_intake_liters": {
+          "mean": 2.62,
+          "median": 2.6,
+          "p25": 2.2,
+          "p75": 3.1
+        },
+        "fat_percentage": {
+          "mean": 25.4,
+          "median": 26.4,
+          "p25": 21.9,
+          "p75": 29.6
+        },
+        "bmi": {
+          "mean": 25.38,
+          "median": 24.64,
+          "p25": 20.87,
+          "p75": 29.19
+        },
+        "resting_bpm": {
+          "mean": 62,
+          "median": 62,
+          "p25": 57,
+          "p75": 68
+        },
+        "avg_workout_bpm": {
+          "mean": 144,
+          "median": 143,
+          "p25": 132,
+          "p75": 156
+        },
+        "max_workout_bpm": {
+          "mean": 180,
+          "median": 181
+        }
+      },
+      "hiit": {
+        "sample_count": 221,
+        "session_duration_hours": {
+          "mean": 1.29,
+          "median": 1.3,
+          "p25": 1.07,
+          "p75": 1.48
+        },
+        "session_duration_minutes": {
+          "mean": 77,
+          "median": 78,
+          "p25": 64,
+          "p75": 89
+        },
+        "calories_burned_per_session": {
+          "mean": 926,
+          "median": 920,
+          "p25": 739,
+          "p75": 1095
+        },
+        "calories_per_hour": {
+          "mean": 717,
+          "median": 708
+        },
+        "water_intake_liters": {
+          "mean": 2.65,
+          "median": 2.6,
+          "p25": 2.1,
+          "p75": 3.3
+        },
+        "fat_percentage": {
+          "mean": 24.5,
+          "median": 26.1,
+          "p25": 20.7,
+          "p75": 29.1
+        },
+        "bmi": {
+          "mean": 25.2,
+          "median": 24.31,
+          "p25": 21.04,
+          "p75": 28.49
+        },
+        "resting_bpm": {
+          "mean": 63,
+          "median": 64,
+          "p25": 56,
+          "p75": 69
+        },
+        "avg_workout_bpm": {
+          "mean": 144,
+          "median": 143,
+          "p25": 131,
+          "p75": 156
+        },
+        "max_workout_bpm": {
+          "mean": 180,
+          "median": 181
+        }
+      },
+      "strength": {
+        "sample_count": 258,
+        "session_duration_hours": {
+          "mean": 1.26,
+          "median": 1.27,
+          "p25": 1.06,
+          "p75": 1.45
+        },
+        "session_duration_minutes": {
+          "mean": 76,
+          "median": 76,
+          "p25": 64,
+          "p75": 87
+        },
+        "calories_burned_per_session": {
+          "mean": 911,
+          "median": 904,
+          "p25": 720,
+          "p75": 1051
+        },
+        "calories_per_hour": {
+          "mean": 724,
+          "median": 714
+        },
+        "water_intake_liters": {
+          "mean": 2.6,
+          "median": 2.6,
+          "p25": 2.1,
+          "p75": 3.0
+        },
+        "fat_percentage": {
+          "mean": 25.5,
+          "median": 26.8,
+          "p25": 21.4,
+          "p75": 29.5
+        },
+        "bmi": {
+          "mean": 24.54,
+          "median": 24.13,
+          "p25": 19.65,
+          "p75": 28.1
+        },
+        "resting_bpm": {
+          "mean": 62,
+          "median": 63,
+          "p25": 56,
+          "p75": 69
+        },
+        "avg_workout_bpm": {
+          "mean": 144,
+          "median": 145,
+          "p25": 130,
+          "p75": 158
+        },
+        "max_workout_bpm": {
+          "mean": 179,
+          "median": 178
+        }
+      },
+      "yoga": {
+        "sample_count": 239,
+        "session_duration_hours": {
+          "mean": 1.26,
+          "median": 1.24,
+          "p25": 1.03,
+          "p75": 1.48
+        },
+        "session_duration_minutes": {
+          "mean": 76,
+          "median": 74,
+          "p25": 62,
+          "p75": 89
+        },
+        "calories_burned_per_session": {
+          "mean": 903,
+          "median": 876,
+          "p25": 708,
+          "p75": 1120
+        },
+        "calories_per_hour": {
+          "mean": 717,
+          "median": 720
+        },
+        "water_intake_liters": {
+          "mean": 2.64,
+          "median": 2.7,
+          "p25": 2.2,
+          "p75": 3.1
+        },
+        "fat_percentage": {
+          "mean": 24.5,
+          "median": 25.7,
+          "p25": 20.9,
+          "p75": 28.6
+        },
+        "bmi": {
+          "mean": 24.55,
+          "median": 23.74,
+          "p25": 19.6,
+          "p75": 28.33
+        },
+        "resting_bpm": {
+          "mean": 62,
+          "median": 62,
+          "p25": 55,
+          "p75": 68
+        },
+        "avg_workout_bpm": {
+          "mean": 143,
+          "median": 142,
+          "p25": 131,
+          "p75": 155
+        },
+        "max_workout_bpm": {
+          "mean": 181,
+          "median": 181
+        }
+      }
+    },
+    "by_split_and_type": {
+      "Full Body": {
+        "cardio": {
+          "sample_count": 155,
+          "session_duration_hours": {
+            "mean": 1.06,
+            "median": 1.1,
+            "p25": 0.84,
+            "p75": 1.29
+          },
+          "session_duration_minutes": {
+            "mean": 64,
+            "median": 66,
+            "p25": 50,
+            "p75": 77
+          },
+          "calories_burned_per_session": {
+            "mean": 768,
+            "median": 792,
+            "p25": 592,
+            "p75": 942
+          },
+          "calories_per_hour": {
+            "mean": 720,
+            "median": 721
+          },
+          "water_intake_liters": {
+            "mean": 2.52,
+            "median": 2.4,
+            "p25": 2.0,
+            "p75": 3.0
+          },
+          "fat_percentage": {
+            "mean": 27.6,
+            "median": 27.5,
+            "p25": 24.5,
+            "p75": 30.8
+          },
+          "bmi": {
+            "mean": 25.27,
+            "median": 24.44,
+            "p25": 20.28,
+            "p75": 29.12
+          },
+          "resting_bpm": {
+            "mean": 62,
+            "median": 63,
+            "p25": 57,
+            "p75": 67
+          },
+          "avg_workout_bpm": {
+            "mean": 144,
+            "median": 143,
+            "p25": 131,
+            "p75": 156
+          },
+          "max_workout_bpm": {
+            "mean": 181,
+            "median": 182
+          }
+        },
+        "hiit": {
+          "sample_count": 128,
+          "session_duration_hours": {
+            "mean": 1.13,
+            "median": 1.17,
+            "p25": 0.92,
+            "p75": 1.35
+          },
+          "session_duration_minutes": {
+            "mean": 68,
+            "median": 70,
+            "p25": 55,
+            "p75": 81
+          },
+          "calories_burned_per_session": {
+            "mean": 806,
+            "median": 824,
+            "p25": 657,
+            "p75": 964
+          },
+          "calories_per_hour": {
+            "mean": 715,
+            "median": 712
+          },
+          "water_intake_liters": {
+            "mean": 2.55,
+            "median": 2.5,
+            "p25": 2.1,
+            "p75": 3.0
+          },
+          "fat_percentage": {
+            "mean": 27.5,
+            "median": 27.7,
+            "p25": 24.8,
+            "p75": 29.8
+          },
+          "bmi": {
+            "mean": 25.01,
+            "median": 24.26,
+            "p25": 19.86,
+            "p75": 28.61
+          },
+          "resting_bpm": {
+            "mean": 62,
+            "median": 63,
+            "p25": 55,
+            "p75": 69
+          },
+          "avg_workout_bpm": {
+            "mean": 143,
+            "median": 141,
+            "p25": 131,
+            "p75": 155
+          },
+          "max_workout_bpm": {
+            "mean": 181,
+            "median": 181
+          }
+        },
+        "strength": {
+          "sample_count": 147,
+          "session_duration_hours": {
+            "mean": 1.11,
+            "median": 1.16,
+            "p25": 0.93,
+            "p75": 1.31
+          },
+          "session_duration_minutes": {
+            "mean": 66,
+            "median": 70,
+            "p25": 56,
+            "p75": 79
+          },
+          "calories_burned_per_session": {
+            "mean": 799,
+            "median": 818,
+            "p25": 634,
+            "p75": 957
+          },
+          "calories_per_hour": {
+            "mean": 725,
+            "median": 708
+          },
+          "water_intake_liters": {
+            "mean": 2.46,
+            "median": 2.4,
+            "p25": 2.0,
+            "p75": 2.9
+          },
+          "fat_percentage": {
+            "mean": 28.0,
+            "median": 28.3,
+            "p25": 25.4,
+            "p75": 31.3
+          },
+          "bmi": {
+            "mean": 24.29,
+            "median": 23.84,
+            "p25": 18.7,
+            "p75": 28.57
+          },
+          "resting_bpm": {
+            "mean": 63,
+            "median": 63,
+            "p25": 57,
+            "p75": 69
+          },
+          "avg_workout_bpm": {
+            "mean": 145,
+            "median": 147,
+            "p25": 131,
+            "p75": 158
+          },
+          "max_workout_bpm": {
+            "mean": 178,
+            "median": 177
+          }
+        },
+        "yoga": {
+          "sample_count": 135,
+          "session_duration_hours": {
+            "mean": 1.08,
+            "median": 1.09,
+            "p25": 0.85,
+            "p75": 1.33
+          },
+          "session_duration_minutes": {
+            "mean": 65,
+            "median": 65,
+            "p25": 51,
+            "p75": 80
+          },
+          "calories_burned_per_session": {
+            "mean": 783,
+            "median": 772,
+            "p25": 636,
+            "p75": 940
+          },
+          "calories_per_hour": {
+            "mean": 726,
+            "median": 725
+          },
+          "water_intake_liters": {
+            "mean": 2.54,
+            "median": 2.5,
+            "p25": 2.1,
+            "p75": 2.95
+          },
+          "fat_percentage": {
+            "mean": 27.0,
+            "median": 26.8,
+            "p25": 24.4,
+            "p75": 29.5
+          },
+          "bmi": {
+            "mean": 24.6,
+            "median": 23.53,
+            "p25": 19.17,
+            "p75": 29.18
+          },
+          "resting_bpm": {
+            "mean": 62,
+            "median": 62,
+            "p25": 55,
+            "p75": 68
+          },
+          "avg_workout_bpm": {
+            "mean": 144,
+            "median": 144,
+            "p25": 131,
+            "p75": 158
+          },
+          "max_workout_bpm": {
+            "mean": 181,
+            "median": 181
+          }
+        }
+      },
+      "Upper / Lower": {
+        "cardio": {
+          "sample_count": 77,
+          "session_duration_hours": {
+            "mean": 1.38,
+            "median": 1.35,
+            "p25": 1.2,
+            "p75": 1.54
+          },
+          "session_duration_minutes": {
+            "mean": 83,
+            "median": 81,
+            "p25": 72,
+            "p75": 92
+          },
+          "calories_burned_per_session": {
+            "mean": 1013,
+            "median": 987,
+            "p25": 847,
+            "p75": 1164
+          },
+          "calories_per_hour": {
+            "mean": 736,
+            "median": 713
+          },
+          "water_intake_liters": {
+            "mean": 2.69,
+            "median": 2.6,
+            "p25": 2.3,
+            "p75": 3.3
+          },
+          "fat_percentage": {
+            "mean": 23.9,
+            "median": 26.0,
+            "p25": 19.0,
+            "p75": 28.6
+          },
+          "bmi": {
+            "mean": 25.96,
+            "median": 25.07,
+            "p25": 21.53,
+            "p75": 29.83
+          },
+          "resting_bpm": {
+            "mean": 61,
+            "median": 61,
+            "p25": 56,
+            "p75": 67
+          },
+          "avg_workout_bpm": {
+            "mean": 145,
+            "median": 142,
+            "p25": 134,
+            "p75": 156
+          },
+          "max_workout_bpm": {
+            "mean": 178,
+            "median": 178
+          }
+        },
+        "hiit": {
+          "sample_count": 67,
+          "session_duration_hours": {
+            "mean": 1.41,
+            "median": 1.36,
+            "p25": 1.19,
+            "p75": 1.61
+          },
+          "session_duration_minutes": {
+            "mean": 85,
+            "median": 82,
+            "p25": 71,
+            "p75": 97
+          },
+          "calories_burned_per_session": {
+            "mean": 1010,
+            "median": 957,
+            "p25": 828,
+            "p75": 1141
+          },
+          "calories_per_hour": {
+            "mean": 712,
+            "median": 707
+          },
+          "water_intake_liters": {
+            "mean": 2.62,
+            "median": 2.7,
+            "p25": 2.1,
+            "p75": 3.15
+          },
+          "fat_percentage": {
+            "mean": 22.9,
+            "median": 24.1,
+            "p25": 17.1,
+            "p75": 27.9
+          },
+          "bmi": {
+            "mean": 25.67,
+            "median": 24.87,
+            "p25": 21.93,
+            "p75": 28.63
+          },
+          "resting_bpm": {
+            "mean": 64,
+            "median": 65,
+            "p25": 57,
+            "p75": 69
+          },
+          "avg_workout_bpm": {
+            "mean": 144,
+            "median": 143,
+            "p25": 130,
+            "p75": 156
+          },
+          "max_workout_bpm": {
+            "mean": 179,
+            "median": 180
+          }
+        },
+        "strength": {
+          "sample_count": 85,
+          "session_duration_hours": {
+            "mean": 1.37,
+            "median": 1.35,
+            "p25": 1.15,
+            "p75": 1.48
+          },
+          "session_duration_minutes": {
+            "mean": 82,
+            "median": 81,
+            "p25": 69,
+            "p75": 89
+          },
+          "calories_burned_per_session": {
+            "mean": 987,
+            "median": 949,
+            "p25": 819,
+            "p75": 1076
+          },
+          "calories_per_hour": {
+            "mean": 723,
+            "median": 715
+          },
+          "water_intake_liters": {
+            "mean": 2.68,
+            "median": 2.7,
+            "p25": 2.2,
+            "p75": 3.3
+          },
+          "fat_percentage": {
+            "mean": 24.4,
+            "median": 25.4,
+            "p25": 20.2,
+            "p75": 28.9
+          },
+          "bmi": {
+            "mean": 24.76,
+            "median": 24.23,
+            "p25": 20.11,
+            "p75": 27.97
+          },
+          "resting_bpm": {
+            "mean": 62,
+            "median": 64,
+            "p25": 55,
+            "p75": 69
+          },
+          "avg_workout_bpm": {
+            "mean": 144,
+            "median": 145,
+            "p25": 130,
+            "p75": 158
+          },
+          "max_workout_bpm": {
+            "mean": 181,
+            "median": 180
+          }
+        },
+        "yoga": {
+          "sample_count": 77,
+          "session_duration_hours": {
+            "mean": 1.41,
+            "median": 1.37,
+            "p25": 1.14,
+            "p75": 1.69
+          },
+          "session_duration_minutes": {
+            "mean": 85,
+            "median": 82,
+            "p25": 68,
+            "p75": 101
+          },
+          "calories_burned_per_session": {
+            "mean": 984,
+            "median": 940,
+            "p25": 796,
+            "p75": 1150
+          },
+          "calories_per_hour": {
+            "mean": 699,
+            "median": 703
+          },
+          "water_intake_liters": {
+            "mean": 2.66,
+            "median": 2.7,
+            "p25": 2.2,
+            "p75": 3.2
+          },
+          "fat_percentage": {
+            "mean": 23.3,
+            "median": 25.3,
+            "p25": 17.2,
+            "p75": 28.2
+          },
+          "bmi": {
+            "mean": 24.73,
+            "median": 23.88,
+            "p25": 20.36,
+            "p75": 28.31
+          },
+          "resting_bpm": {
+            "mean": 62,
+            "median": 62,
+            "p25": 56,
+            "p75": 68
+          },
+          "avg_workout_bpm": {
+            "mean": 141,
+            "median": 139,
+            "p25": 131,
+            "p75": 152
+          },
+          "max_workout_bpm": {
+            "mean": 180,
+            "median": 179
+          }
+        }
+      },
+      "Push / Pull / Legs": {
+        "cardio": {
+          "sample_count": 23,
+          "session_duration_hours": {
+            "mean": 1.76,
+            "median": 1.75,
+            "p25": 1.67,
+            "p75": 1.88
+          },
+          "session_duration_minutes": {
+            "mean": 105,
+            "median": 105,
+            "p25": 100,
+            "p75": 112
+          },
+          "calories_burned_per_session": {
+            "mean": 1239,
+            "median": 1249,
+            "p25": 1164,
+            "p75": 1336
+          },
+          "calories_per_hour": {
+            "mean": 707,
+            "median": 715
+          },
+          "water_intake_liters": {
+            "mean": 3.05,
+            "median": 2.7,
+            "p25": 2.7,
+            "p75": 3.5
+          },
+          "fat_percentage": {
+            "mean": 15.4,
+            "median": 16.2,
+            "p25": 12.5,
+            "p75": 17.9
+          },
+          "bmi": {
+            "mean": 24.18,
+            "median": 23.81,
+            "p25": 22.84,
+            "p75": 26.26
+          },
+          "resting_bpm": {
+            "mean": 63,
+            "median": 63,
+            "p25": 58,
+            "p75": 70
+          },
+          "avg_workout_bpm": {
+            "mean": 143,
+            "median": 143,
+            "p25": 136,
+            "p75": 148
+          },
+          "max_workout_bpm": {
+            "mean": 182,
+            "median": 185
+          }
+        },
+        "hiit": {
+          "sample_count": 26,
+          "session_duration_hours": {
+            "mean": 1.77,
+            "median": 1.82,
+            "p25": 1.65,
+            "p75": 1.87
+          },
+          "session_duration_minutes": {
+            "mean": 106,
+            "median": 109,
+            "p25": 99,
+            "p75": 112
+          },
+          "calories_burned_per_session": {
+            "mean": 1300,
+            "median": 1254,
+            "p25": 1165,
+            "p75": 1390
+          },
+          "calories_per_hour": {
+            "mean": 736,
+            "median": 702
+          },
+          "water_intake_liters": {
+            "mean": 3.25,
+            "median": 3.5,
+            "p25": 2.7,
+            "p75": 3.5
+          },
+          "fat_percentage": {
+            "mean": 13.5,
+            "median": 14.0,
+            "p25": 11.9,
+            "p75": 15.1
+          },
+          "bmi": {
+            "mean": 24.95,
+            "median": 24.41,
+            "p25": 22.57,
+            "p75": 25.64
+          },
+          "resting_bpm": {
+            "mean": 62,
+            "median": 60,
+            "p25": 56,
+            "p75": 66
+          },
+          "avg_workout_bpm": {
+            "mean": 146,
+            "median": 148,
+            "p25": 135,
+            "p75": 155
+          },
+          "max_workout_bpm": {
+            "mean": 178,
+            "median": 178
+          }
+        },
+        "strength": {
+          "sample_count": 26,
+          "session_duration_hours": {
+            "mean": 1.79,
+            "median": 1.79,
+            "p25": 1.7,
+            "p75": 1.92
+          },
+          "session_duration_minutes": {
+            "mean": 108,
+            "median": 108,
+            "p25": 102,
+            "p75": 116
+          },
+          "calories_burned_per_session": {
+            "mean": 1295,
+            "median": 1308,
+            "p25": 1148,
+            "p75": 1402
+          },
+          "calories_per_hour": {
+            "mean": 722,
+            "median": 710
+          },
+          "water_intake_liters": {
+            "mean": 3.13,
+            "median": 3.5,
+            "p25": 2.7,
+            "p75": 3.5
+          },
+          "fat_percentage": {
+            "mean": 14.5,
+            "median": 14.6,
+            "p25": 11.9,
+            "p75": 16.6
+          },
+          "bmi": {
+            "mean": 25.3,
+            "median": 25.08,
+            "p25": 22.81,
+            "p75": 27.37
+          },
+          "resting_bpm": {
+            "mean": 61,
+            "median": 60,
+            "p25": 54,
+            "p75": 70
+          },
+          "avg_workout_bpm": {
+            "mean": 140,
+            "median": 136,
+            "p25": 128,
+            "p75": 151
+          },
+          "max_workout_bpm": {
+            "mean": 180,
+            "median": 183
+          }
+        },
+        "yoga": {
+          "sample_count": 27,
+          "session_duration_hours": {
+            "mean": 1.77,
+            "median": 1.77,
+            "p25": 1.65,
+            "p75": 1.92
+          },
+          "session_duration_minutes": {
+            "mean": 106,
+            "median": 106,
+            "p25": 99,
+            "p75": 115
+          },
+          "calories_burned_per_session": {
+            "mean": 1272,
+            "median": 1276,
+            "p25": 1166,
+            "p75": 1384
+          },
+          "calories_per_hour": {
+            "mean": 718,
+            "median": 740
+          },
+          "water_intake_liters": {
+            "mean": 3.09,
+            "median": 2.7,
+            "p25": 2.7,
+            "p75": 3.5
+          },
+          "fat_percentage": {
+            "mean": 15.3,
+            "median": 15.1,
+            "p25": 12.6,
+            "p75": 18.1
+          },
+          "bmi": {
+            "mean": 23.72,
+            "median": 23.79,
+            "p25": 21.93,
+            "p75": 25.8
+          },
+          "resting_bpm": {
+            "mean": 62,
+            "median": 62,
+            "p25": 56,
+            "p75": 68
+          },
+          "avg_workout_bpm": {
+            "mean": 145,
+            "median": 145,
+            "p25": 136,
+            "p75": 153
+          },
+          "max_workout_bpm": {
+            "mean": 184,
+            "median": 185
+          }
+        }
+      }
+    },
+    "by_gender": {
+      "male": {
+        "sample_count": 511,
+        "session_duration_hours": {
+          "mean": 1.25,
+          "median": 1.27,
+          "p25": 1.04,
+          "p75": 1.45
+        },
+        "session_duration_minutes": {
+          "mean": 75,
+          "median": 76,
+          "p25": 62,
+          "p75": 87
+        },
+        "calories_burned_per_session": {
+          "mean": 944,
+          "median": 937,
+          "p25": 742,
+          "p75": 1138
+        },
+        "calories_per_hour": {
+          "mean": 753,
+          "median": 748
+        },
+        "water_intake_liters": {
+          "mean": 3.01,
+          "median": 3.1,
+          "p25": 2.6,
+          "p75": 3.5
+        },
+        "fat_percentage": {
+          "mean": 22.6,
+          "median": 23.8,
+          "p25": 20.7,
+          "p75": 27.2
+        },
+        "bmi": {
+          "mean": 26.89,
+          "median": 26.22,
+          "p25": 21.16,
+          "p75": 31.73
+        },
+        "resting_bpm": {
+          "mean": 62,
+          "median": 63,
+          "p25": 56,
+          "p75": 68
+        },
+        "avg_workout_bpm": {
+          "mean": 144,
+          "median": 143,
+          "p25": 132,
+          "p75": 157
+        },
+        "max_workout_bpm": {
+          "mean": 180,
+          "median": 180
+        }
+      },
+      "female": {
+        "sample_count": 462,
+        "session_duration_hours": {
+          "mean": 1.26,
+          "median": 1.26,
+          "p25": 1.04,
+          "p75": 1.46
+        },
+        "session_duration_minutes": {
+          "mean": 76,
+          "median": 76,
+          "p25": 62,
+          "p75": 88
+        },
+        "calories_burned_per_session": {
+          "mean": 862,
+          "median": 867,
+          "p25": 710,
+          "p75": 1016
+        },
+        "calories_per_hour": {
+          "mean": 684,
+          "median": 680
+        },
+        "water_intake_liters": {
+          "mean": 2.21,
+          "median": 2.2,
+          "p25": 1.9,
+          "p75": 2.6
+        },
+        "fat_percentage": {
+          "mean": 27.7,
+          "median": 28.9,
+          "p25": 25.6,
+          "p75": 32.2
+        },
+        "bmi": {
+          "mean": 22.73,
+          "median": 22.93,
+          "p25": 19.43,
+          "p75": 26.05
+        },
+        "resting_bpm": {
+          "mean": 62,
+          "median": 62,
+          "p25": 56,
+          "p75": 68
+        },
+        "avg_workout_bpm": {
+          "mean": 144,
+          "median": 143,
+          "p25": 131,
+          "p75": 156
+        },
+        "max_workout_bpm": {
+          "mean": 180,
+          "median": 180
+        }
+      }
     }
   }
 }

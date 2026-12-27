@@ -237,6 +237,147 @@ export const EXERCISE_DATABASE = {
       'Bernapas teratur dan tahan posisi tanpa membiarkan pinggul melorot atau terangkat terlalu tinggi.'
     ],
     tips: 'Fokus pada kontraksi perut yang stabil dan pernapasan ritmis.'
+  },
+  'Barbell Bent Over Row': {
+    name: 'Barbell Bent Over Row',
+    category: 'Strength • Pull (Punggung)',
+    equipment: 'Olympic Barbell & Weight Plates',
+    primaryMuscles: ['Punggung Tengah & Lats (Latissimus Dorsi, Rhomboids)'],
+    secondaryMuscles: ['Biceps Brachii', 'Bahu Belakang', 'Erector Spinae'],
+    recommendedSets: '3 - 4 Set',
+    recommendedReps: '8 - 12 Repetisi',
+    restSeconds: '75 - 90 Detik',
+    videoUrl: 'https://www.youtube-nocookie.com/embed/FWJR5Ve8bnQ',
+    steps: [
+      'Berdiri selebar bahu, tekuk pinggul ke belakang ~45 derajat dengan punggung lurus netral.',
+      'Genggam barbel sedikit lebih lebar dari bahu dengan lengan tergantung lurus.',
+      'Tarik barbel ke arah pusar sambil memeras tulang belikat di puncak gerakan.',
+      'Turunkan barbel kembali secara terkendali tanpa mengayunkan punggung.'
+    ],
+    tips: 'Kunci otot core sepanjang set agar pinggang bawah tetap aman dan stabil.'
+  },
+  'Lateral Raise (Dumbbell)': {
+    name: 'Dumbbell Lateral Raise',
+    category: 'Strength • Push (Bahu Samping)',
+    equipment: 'Sepasang Dumbbell',
+    primaryMuscles: ['Bahu Samping (Lateral Deltoid)'],
+    secondaryMuscles: ['Bahu Depan', 'Trapezius Atas'],
+    recommendedSets: '3 - 4 Set',
+    recommendedReps: '12 - 15 Repetisi',
+    restSeconds: '60 Detik',
+    videoUrl: 'https://www.youtube-nocookie.com/embed/3VcKaXpzqRo',
+    steps: [
+      'Berdiri tegak memegang dumbbell di sisi paha dengan siku sedikit ditekuk.',
+      'Angkat lengan menyamping hingga sejajar bahu seperti gerakan menuang air perlahan.',
+      'Tahan sejenak di puncak, lalu turunkan beban secara terkontrol 2-3 detik.'
+    ],
+    tips: 'Gunakan beban moderat agar fokus tetap di otot bahu samping, bukan diayun oleh traps.'
+  },
+  'Treadmill Incline Walk / Jogging': {
+    name: 'Treadmill Incline Walk / Steady Jogging',
+    category: 'Cardio (Pembakaran Kalori)',
+    equipment: 'Treadmill Elektrik Area Kardio',
+    primaryMuscles: ['Kardiovaskular (Jantung & Paru)', 'Betis & Hamstrings'],
+    secondaryMuscles: ['Gluteus', 'Quadriceps', 'Core'],
+    recommendedSets: '1 Sesi Kardio',
+    recommendedReps: '20 - 30 Menit',
+    restSeconds: 'Pendinginan 3 Menit',
+    videoUrl: 'https://www.youtube-nocookie.com/embed/8iPEnn-ltC8',
+    steps: [
+      'Mulai pemanasan jalan santai 3 menit di kecepatan 4.0 km/jam incline 1%.',
+      'Naikkan incline ke 6% - 10% dengan jalan cepat (5.0 - 6.0 km/jam) atau jogging stabil (7.5 - 9.0 km/jam).',
+      'Pertahankan detak jantung di zona pembakaran lemak / aerobik (Zona 2-3, ~125-150 BPM).',
+      'Akhiri dengan jalan pelan 3 menit untuk menurunkan detak jantung secara bertahap.'
+    ],
+    tips: 'Jangan berpegangan terus-menerus pada handrail treadmill agar pembakaran kalori tetap optimal.'
+  },
+  'Stationary Bike Interval (DHZ)': {
+    name: 'Stationary Bike Interval (DHZ Fitness)',
+    category: 'Cardio / HIIT (Stamina)',
+    equipment: 'Sepeda Statis DHZ Fitness',
+    primaryMuscles: ['Quadriceps', 'Sistem Kardiovaskular'],
+    secondaryMuscles: ['Hamstrings', 'Betis (Calves)', 'Gluteus'],
+    recommendedSets: '6 - 8 Putaran',
+    recommendedReps: '45 Detik Cepat / 45 Detik Sedang',
+    restSeconds: 'Kayuhan Ringan',
+    videoUrl: 'https://www.youtube-nocookie.com/embed/vB5OHsJ3EME',
+    steps: [
+      'Sesuaikan tinggi sadel sepeda statis DHZ sejajar tulang pinggul Anda.',
+      'Kayuh pemanasan ringan selama 3 menit pada resistensi rendah.',
+      'Naikkan resistensi ke level menengah-berat dan kayuh cepat selama 45 detik.',
+      'Turunkan resistensi selama 45 detik untuk pemulihan aktif, lalu ulangi 6-8 putaran.'
+    ],
+    tips: 'Sangat ramah bagi persendian lutut (low-impact) sekaligus efektif membakar kalori.'
+  },
+  'Kettlebell / Dumbbell Circuit HIIT': {
+    name: 'Dumbbell Thruster & Swing HIIT Circuit',
+    category: 'HIIT (Metabolic Conditioning)',
+    equipment: 'Dumbbell / Kettlebell Area Fungsional',
+    primaryMuscles: ['Seluruh Tubuh (Glutes, Paha, Bahu, Core)'],
+    secondaryMuscles: ['Sistem Aerobik & Anaerobik', 'Punggung Atas'],
+    recommendedSets: '4 Putaran Sirkuit',
+    recommendedReps: '40 Detik Kerja',
+    restSeconds: '20 - 30 Detik',
+    videoUrl: 'https://www.youtube-nocookie.com/embed/bEv6CCg2BC8',
+    steps: [
+      'Pegang sepasang dumbbell ringan-sedang setinggi bahu.',
+      'Lakukan gerakan squat penuh lalu dorong dumbbell ke atas kepala dalam satu alur ritmis.',
+      'Jaga tempo napas teratur selama 40 detik kerja, lalu istirahat 20-30 detik antar set.',
+      'Selesaikan 4 putaran penuh untuk lonjakan pembakaran kalori (EPOC).'
+    ],
+    tips: 'Pilih beban yang tetap memungkinkan teknik squat dan dorongan bahu tetap rapi hingga detik terakhir.'
+  },
+  'Mountain Climber & Burpee Flow': {
+    name: 'Mountain Climber & Conditioning Flow',
+    category: 'HIIT (Kardio & Core)',
+    equipment: 'Matras Area Fungsional Gym',
+    primaryMuscles: ['Core & Hip Flexors', 'Kardiovaskular'],
+    secondaryMuscles: ['Bahu', 'Dada', 'Quadriceps'],
+    recommendedSets: '3 - 4 Set',
+    recommendedReps: '40 Detik Aktif',
+    restSeconds: '30 Detik',
+    videoUrl: 'https://www.youtube-nocookie.com/embed/ASdvN_XEl_c',
+    steps: [
+      'Mulai dari posisi high plank dengan telapak tangan tepat di bawah bahu.',
+      'Tarik lutut kanan dan kiri secara bergantian ke arah dada dengan tempo cepat namun terkontrol.',
+      'Jaga pinggul tetap sejajar bahu dan tidak terangkat terlalu tinggi.',
+      'Istirahat 30 detik setelah 40 detik kerja aktif.'
+    ],
+    tips: 'Kunci otot perut sepanjang durasi agar beban tidak bertumpu di pinggang bawah.'
+  },
+  'Hanging Knee Raise / Cable Crunch': {
+    name: 'Hanging Knee Raise / Cable Crunch',
+    category: 'Core (Otot Perut)',
+    equipment: 'Pull-Up Bar / Cable Machine',
+    primaryMuscles: ['Perut Bawah & Atas (Rectus Abdominis)'],
+    secondaryMuscles: ['Obliques (Perut Samping)', 'Grip / Forearms'],
+    recommendedSets: '3 - 4 Set',
+    recommendedReps: '12 - 15 Repetisi',
+    restSeconds: '45 - 60 Detik',
+    videoUrl: 'https://www.youtube-nocookie.com/embed/CAwf7n6Luuc',
+    steps: [
+      'Bergantung stabil pada palang pull-up (atau berlutut di depan tali cable machine atas).',
+      'Angkat lutut ke arah dada sambil menggulung panggul ke atas untuk mengontraksikan perut.',
+      'Tahan 1 detik di puncak kontraksi, lalu turunkan kaki perlahan tanpa mengayun badan.'
+    ],
+    tips: 'Hindari memakai momentum ayunan kaki; fokuskan gerakan dari gulungan otot perut.'
+  },
+  'Dynamic Mobility & Yoga Stretch': {
+    name: 'Dynamic Gym Mobility & Yoga Flow',
+    category: 'Yoga & Mobility (Fleksibilitas)',
+    equipment: 'Matras Yoga Area Fungsional',
+    primaryMuscles: ['Mobilitas Panggul, Tulang Belakang Torakal & Bahu'],
+    secondaryMuscles: ['Hamstrings', 'Core Dalam', 'Postur Tubuh'],
+    recommendedSets: '3 Rangkaian',
+    recommendedReps: '8 - 10 Menit Terpandu',
+    restSeconds: '30 Detik Transisi',
+    videoUrl: 'https://www.youtube-nocookie.com/embed/ASdvN_XEl_c',
+    steps: [
+      'Lakukan rangkaian Cat-Cow & Thoracic Rotation 10 repetisi untuk membuka punggung atas.',
+      'Lanjutkan ke World’s Greatest Stretch & Downward Dog untuk memanjangkan hamstring dan betis.',
+      'Tahan Hip Flexor Lunge Stretch 30 detik di tiap sisi sambil mengatur pernapasan diafragma dalam.'
+    ],
+    tips: 'Sangat baik meningkatkan jangkauan gerak (ROM) squat dan bench press di sesi berikutnya.'
   }
 };
 

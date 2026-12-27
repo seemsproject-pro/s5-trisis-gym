@@ -6,6 +6,7 @@ import {
   getMyCheckIns,
   getAllCheckIns,
   resetTodayCheckIn,
+  adminDeleteCheckIn,
   adminPerformCheckIn,
   adminScanQrCheckIn
 } from '../controllers/checkinController.js';
@@ -22,5 +23,6 @@ router.post('/reset-today', authenticateToken, resetTodayCheckIn);
 router.get('/all', authenticateToken, requireAdmin, adminRateLimiter, getAllCheckIns);
 router.post('/admin', authenticateToken, requireAdmin, adminRateLimiter, adminPerformCheckIn);
 router.post('/admin-scan', authenticateToken, requireAdmin, adminRateLimiter, adminScanQrCheckIn);
+router.delete('/admin/:id', authenticateToken, requireAdmin, adminRateLimiter, adminDeleteCheckIn);
 
 export default router;

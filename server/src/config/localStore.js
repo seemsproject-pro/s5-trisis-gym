@@ -244,6 +244,12 @@ export const localStore = {
     return null;
   },
 
+  removeMembershipsByUserId(userId) {
+    const data = loadData();
+    data.memberships = data.memberships.filter((m) => m.user_id !== userId);
+    saveData(data);
+  },
+
   getProfileByUserId(userId) {
     const data = loadData();
     return data.profiles.find(p => p.user_id === userId);
@@ -279,6 +285,17 @@ export const localStore = {
     saveData(data);
   },
 
+  deleteCheckInById(checkInId) {
+    const data = loadData();
+    const before = data.checkins.length;
+    data.checkins = data.checkins.filter((c) => c.id !== checkInId);
+    if (data.checkins.length !== before) {
+      saveData(data);
+      return true;
+    }
+    return false;
+  },
+
   getSettings() {
     const data = loadData();
     return data.gym_settings;
@@ -293,6 +310,7 @@ export const localStore = {
 
   getAllMembers() {
     const data = loadData();
+    const todayKey = new Date().toISOString().split('T')[0];
     return data.users
       .filter(u => u.role === 'member')
       .map(u => {
@@ -301,23 +319,27 @@ export const localStore = {
         const mem = hasMem ? userMems[userMems.length - 1] : {};
         const prof = data.profiles.find(p => p.user_id === u.id) || {};
         const chks = data.checkins.filter(c => c.user_id === u.id);
-        const isActive = hasMem && mem.status === 'active';
+        const endIso = mem.end_date ? String(mem.end_date).slice(0, 10) : '';
+        const isUnpaid = !hasMem || !mem.status || mem.status === 'inactive' || mem.status === 'unpaid';
+        const isDateExpired = Boolean(endIso && endIso < todayKey);
+        const isActive = !isUnpaid && mem.status === 'active' && !isDateExpired;
         return {
           id: u.id,
           name: u.full_name,
           email: u.email,
           phone: u.phone || '-',
           memberId: u.member_id,
-          planName: hasMem ? (mem.plan_name || 'Paket Bulanan (Monthly Pass)') : 'Belum Memiliki Paket',
-          planId: hasMem ? (mem.plan_id || 'bulanan') : null,
-          status: !hasMem ? 'Belum Aktif' : isActive ? 'Aktif' : 'Kadaluarsa',
+          planName: !isUnpaid ? (mem.plan_name || 'Paket Bulanan (Monthly Pass)') : 'Belum Memiliki Paket',
+          planId: !isUnpaid ? (mem.plan_id || 'bulanan') : null,
+          status: isUnpaid ? 'Belum Aktif' : isActive ? 'Aktif' : 'Kadaluarsa',
           hasPaid: isActive,
           joinedDate: mem.start_date
             ? new Date(mem.start_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
             : '-',
-          validUntil: mem.end_date
+          validUntil: !isUnpaid && mem.end_date
             ? new Date(mem.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
             : '-',
+          validUntilIso: !isUnpaid ? endIso : '',
           totalCheckIns: chks.length,
           goal: prof.fitness_goal || 'general_fitness'
         };
@@ -343,6 +365,49 @@ export const localStore = {
     return Array.isArray(data.revoked_tokens) && data.revoked_tokens.includes(tokenIdentifier);
   },
 
+  savePaymentTransaction(txObj) {
+    const data = loadData();
+    if (!Array.isArray(data.payment_transactions)) {
+      data.payment_transactions = [];
+    }
+    const nowIso = new Date().toISOString();
+    const idx = data.payment_transactions.findIndex((t) => t.order_id === txObj.order_id);
+    if (idx !== -1) {
+      const cleanUpdates = Object.fromEntries(
+        Object.entries(txObj).filter(([, v]) => v !== undefined)
+      );
+      data.payment_transactions[idx] = {
+        ...data.payment_transactions[idx],
+        ...cleanUpdates,
+        updated_at: nowIso
+      };
+      saveData(data);
+      return data.payment_transactions[idx];
+    }
+    const created = {
+      created_at: nowIso,
+      updated_at: nowIso,
+      membership_activated: 0,
+      transaction_status: 'pending',
+      ...txObj
+    };
+    data.payment_transactions.unshift(created);
+    saveData(data);
+    return created;
+  },
+
+  getPaymentTransactionByOrderId(orderId) {
+    const data = loadData();
+    if (!Array.isArray(data.payment_transactions)) return null;
+    return data.payment_transactions.find((t) => t.order_id === orderId) || null;
+  },
+
+  getPaymentTransactionsByUserId(userId) {
+    const data = loadData();
+    if (!Array.isArray(data.payment_transactions)) return [];
+    return data.payment_transactions.filter((t) => t.user_id === userId);
+  },
+
   deleteUser(userId) {
     const data = loadData();
     const target = data.users.find(u => u.id === userId);
@@ -356,6 +421,9 @@ export const localStore = {
     data.memberships = data.memberships.filter(m => m.user_id !== userId);
     data.profiles = data.profiles.filter(p => p.user_id !== userId);
     data.checkins = data.checkins.filter(c => c.user_id !== userId);
+    if (Array.isArray(data.payment_transactions)) {
+      data.payment_transactions = data.payment_transactions.filter(t => t.user_id !== userId);
+    }
     saveData(data);
     return { deleted: true };
   }

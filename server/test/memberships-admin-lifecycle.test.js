@@ -364,3 +364,188 @@ test('5. Admin scan QR langsung ke database (/api/checkins/admin-scan): profil, 
   assert.equal(scanMissing.status, 404);
   assert.equal(scanMissing.json?.scanStatus, 'NOT_FOUND');
 });
+
+test('6. Admin Edit Operasional, Konten, Harga & Layout tersinkron penuh ke Beranda, Profil & Aktivasi Paket', async () => {
+  const putCms = await invokeApp(app, {
+    method: 'PUT',
+    url: '/api/gym-settings',
+    headers: { cookie: adminCookie },
+    body: {
+      isOpen: false,
+      openingHours: '08.00 – 22.00 WIB',
+      trainerOnDuty: 'Coach Hendra & Coach Nadya',
+      currentOccupancy: 52,
+      maxCapacity: 80,
+      currentCrowdStatus: 'malam',
+      crowdMalamTime: '19.00 - 22.00 WIB',
+      crowdMalamPercent: 55,
+      crowdMalamLabel: 'Ramai Kondusif',
+      announcementActive: true,
+      announcementText: 'Promo Akhir Tahun Aktif di Kasir!',
+      heroTitle: 'Headline Uji Admin CMS',
+      whatsappNumber: '0812-9999-8888',
+      instagramHandle: '@trisis_bogor_official',
+      addressText: 'Jl. Raya Caringin Bogor No. 88',
+      pricePerVisit: 30000,
+      priceMonthly: 115000,
+      priceAnnual: 1100000,
+      planMonthlyName: 'Paket Bulanan Promo Admin',
+      profileHeroTitle: 'Profil Fisik Member Trisis',
+      profileCoachNote: 'Update berat badan tiap pekan.',
+      showLocationSection: false,
+      showProfileBmiCard: false
+    }
+  });
+  assert.equal(putCms.status, 200);
+
+  // Endpoint publik Beranda & Portal Member menerima seluruh variabel baru
+  const pubRes = await invokeApp(app, { method: 'GET', url: '/api/gym-settings' });
+  assert.equal(pubRes.status, 200);
+  const s = pubRes.json?.data;
+  assert.equal(s?.isOpen, false);
+  assert.equal(s?.openingHours, '08.00 – 22.00 WIB');
+  assert.equal(s?.trainerOnDuty, 'Coach Hendra & Coach Nadya');
+  assert.equal(s?.currentOccupancy, 52);
+  assert.equal(s?.maxCapacity, 80);
+  assert.equal(s?.currentCrowdStatus, 'malam');
+  assert.equal(s?.crowdMalamTime, '19.00 - 22.00 WIB');
+  assert.equal(s?.crowdMalamPercent, 55);
+  assert.equal(s?.heroTitle, 'Headline Uji Admin CMS');
+  assert.equal(s?.whatsappNumber, '0812-9999-8888');
+  assert.equal(s?.instagramHandle, '@trisis_bogor_official');
+  assert.equal(s?.pricePerVisit, 30000);
+  assert.equal(s?.priceMonthly, 115000);
+  assert.equal(s?.priceAnnual, 1100000);
+  assert.equal(s?.planMonthlyName, 'Paket Bulanan Promo Admin');
+  assert.equal(s?.profileHeroTitle, 'Profil Fisik Member Trisis');
+  assert.equal(s?.showLocationSection, false);
+  assert.equal(s?.showProfileBmiCard, false);
+
+  // Aktivasi paket oleh member otomatis memakai nama & harga terbaru yang diatur Admin
+  const loginRes = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/auth/login',
+    body: { email: 'budi.santoso@trisisgym.com', password: TEST_MEMBER_PASSWORD }
+  });
+  const memberCookie = extractSessionCookie(loginRes);
+  const actRes = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/memberships/activate',
+    headers: { cookie: memberCookie },
+    body: { planId: 'bulanan' }
+  });
+  assert.equal(actRes.status, 200);
+  assert.equal(actRes.json?.data?.planName, 'Paket Bulanan Promo Admin');
+  assert.equal(actRes.json?.data?.pricePaid, 115000);
+});
+
+test('7. Admin Edit Member (Belum Aktif -> Aktif + Tanggal -> Scan QR -> Hapus Log Presensi -> Belum Aktif) tersinkron ke Portal Member', async () => {
+  // 1) Member daftar akun baru mandiri (status awal: Belum Aktif)
+  const regRes = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/auth/register',
+    body: {
+      name: 'Fajar Member Baru',
+      email: 'fajar.sync@example.com',
+      phone: '081200001111',
+      password: 'PasswordKuat123!'
+    }
+  });
+  assert.equal(regRes.status, 201);
+  const fajarCookie = extractSessionCookie(regRes);
+  const fajarId = regRes.json?.user?.id;
+  const fajarMemberId = regRes.json?.user?.memberId;
+
+  // Sebelum diaktifkan Admin, scan QR kasir wajib menolak 403 UNPAID
+  const scanBefore = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/checkins/admin-scan',
+    headers: { cookie: adminCookie },
+    body: { qrCode: fajarMemberId }
+  });
+  assert.equal(scanBefore.status, 403);
+  assert.equal(scanBefore.json?.scanStatus, 'UNPAID');
+
+  // 2) Admin mengedit Fajar (mengubah nama, WA, mengaktifkan paket bulanan & set tanggal berlaku kustom)
+  const editByAdmin = await invokeApp(app, {
+    method: 'PUT',
+    url: `/api/memberships/${fajarId}`,
+    headers: { cookie: adminCookie },
+    body: {
+      name: 'Fajar Pratama Sync',
+      phone: '081988887777',
+      status: 'Aktif',
+      planId: 'bulanan',
+      planName: 'Paket Bulanan VIP Kasir',
+      validUntilDate: '2027-08-17'
+    }
+  });
+  assert.equal(editByAdmin.status, 200);
+
+  // 3) Portal Member (/api/auth/me) langsung membaca nama, WA, paket & status Aktif terbaru dari Admin!
+  const meAfterActivate = await invokeApp(app, {
+    method: 'GET',
+    url: '/api/auth/me',
+    headers: { cookie: fajarCookie }
+  });
+  assert.equal(meAfterActivate.status, 200);
+  assert.equal(meAfterActivate.json?.user?.name, 'Fajar Pratama Sync');
+  assert.equal(meAfterActivate.json?.user?.phone, '081988887777');
+  assert.equal(meAfterActivate.json?.user?.status, 'Aktif');
+  assert.equal(meAfterActivate.json?.user?.hasPaid, true);
+  assert.equal(meAfterActivate.json?.user?.planName, 'Paket Bulanan VIP Kasir');
+
+  // 4) Kasir scan QR Fajar -> langsung 201 ACTIVE dengan tanggal berakhir 2027-08-17
+  const scanAfter = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/checkins/admin-scan',
+    headers: { cookie: adminCookie },
+    body: { qrCode: fajarMemberId }
+  });
+  assert.equal(scanAfter.status, 201);
+  assert.equal(scanAfter.json?.scanStatus, 'ACTIVE');
+  assert.equal(scanAfter.json?.membership?.endDateIso, '2027-08-17');
+  const createdCheckInId = scanAfter.json?.checkIn?.id;
+  assert.ok(createdCheckInId);
+
+  // 5) Portal Member (/api/checkins/my) langsung menampilkan log kehadiran dari Kasir
+  const myCheckinsBeforeDel = await invokeApp(app, {
+    method: 'GET',
+    url: '/api/checkins/my',
+    headers: { cookie: fajarCookie }
+  });
+  assert.equal(myCheckinsBeforeDel.status, 200);
+  assert.equal(myCheckinsBeforeDel.json?.data?.length, 1);
+
+  // 6) Admin menghapus log presensi kasir -> riwayat di Portal Member langsung ikut bersih
+  const delLog = await invokeApp(app, {
+    method: 'DELETE',
+    url: `/api/checkins/admin/${createdCheckInId}`,
+    headers: { cookie: adminCookie }
+  });
+  assert.equal(delLog.status, 200);
+
+  const myCheckinsAfterDel = await invokeApp(app, {
+    method: 'GET',
+    url: '/api/checkins/my',
+    headers: { cookie: fajarCookie }
+  });
+  assert.equal(myCheckinsAfterDel.json?.data?.length, 0);
+
+  // 7) Admin mengubah status Fajar kembali menjadi 'Belum Aktif' -> Portal Member & Scanner Kasir langsung ikut berubah
+  const resetToUnpaid = await invokeApp(app, {
+    method: 'PUT',
+    url: `/api/memberships/${fajarId}`,
+    headers: { cookie: adminCookie },
+    body: { status: 'Belum Aktif' }
+  });
+  assert.equal(resetToUnpaid.status, 200);
+
+  const meUnpaid = await invokeApp(app, {
+    method: 'GET',
+    url: '/api/auth/me',
+    headers: { cookie: fajarCookie }
+  });
+  assert.equal(meUnpaid.json?.user?.status, 'Belum Aktif');
+  assert.equal(meUnpaid.json?.user?.hasPaid, false);
+});

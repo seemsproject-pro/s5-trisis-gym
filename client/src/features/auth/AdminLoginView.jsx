@@ -44,7 +44,7 @@ export default function AdminLoginView({ onLoginSuccess, onBackToLanding, onGoTo
   };
 
   return (
-    <div className="min-h-screen bg-[#07080C] text-zinc-100 flex flex-col justify-between px-4 pt-22 pb-8 relative overflow-hidden">
+    <div className="min-h-screen min-h-[100dvh] bg-[#07080C] text-zinc-100 flex flex-col justify-between px-3.5 sm:px-4 pt-20 sm:pt-22 pb-safe relative overflow-x-clip">
       {/* Full-Screen Gym Backdrop */}
       <div className="absolute inset-0 z-0 pointer-events-none select-none overflow-hidden">
         <img
@@ -154,7 +154,8 @@ export default function AdminLoginView({ onLoginSuccess, onBackToLanding, onGoTo
                     type="button"
                     onClick={() => setShowPassword(prev => !prev)}
                     title={showPassword ? 'Sembunyikan Kata Sandi' : 'Lihat Kata Sandi'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                    aria-label={showPassword ? 'Sembunyikan Kata Sandi' : 'Lihat Kata Sandi'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-zinc-400 hover:text-zinc-200 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -164,7 +165,7 @@ export default function AdminLoginView({ onLoginSuccess, onBackToLanding, onGoTo
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-gold-luxury w-full min-h-[46px] rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="btn-gold-luxury w-full min-h-[48px] rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {loading ? (
                   <>

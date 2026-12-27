@@ -11,47 +11,53 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_ml_parity_secret_key_32
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const METRICS_FILE = path.resolve(__dirname, '../../ml/reports/metrics.json');
+const SERVER_METRICS_FILE = path.resolve(__dirname, '../src/ml/metrics.json');
+const CLIENT_METRICS_FILE = path.resolve(__dirname, '../../client/src/data/metrics.json');
 
 const { default: app } = await import('../src/app.js');
 const { randomForestModel } = await import('../src/ml/randomForestModel.js');
 
 // Referensi keluaran aktual dari scikit-learn (ml/models/random_forest_split.pkl)
-// yang dieksekusi langsung melalui Python StandardScaler + RandomForestClassifier.predict_proba
+// yang dieksekusi langsung melalui Python StandardScaler (8 fitur numerik) + RandomForestClassifier.predict_proba (13 fitur)
 const SKLEARN_PARITY_FIXTURES = [
   {
-    label: 'Pria lean atletis, air 3.5L, Strength (PPL)',
-    profile: { age: 24, weight: 76, height: 178, gender: 'male', fatPercentage: 11.5, waterIntake: 3.5, restingBpm: 56, workoutType: 'Strength' },
+    label: 'Pria lean lanjutan, air 3.5L, Strength (PPL)',
+    profile: { age: 24, weight: 76, height: 178, gender: 'male', fatPercentage: 11.5, waterIntake: 3.5, restingBpm: 56, experienceLevel: 'advanced', workoutType: 'Strength' },
     expectedClass: 'Push / Pull / Legs',
-    expectedProbsPct: { 'Full Body': 3.0, 'Upper / Lower': 35.8, 'Push / Pull / Legs': 61.3 }
+    expectedProbsPct: { 'Full Body': 0.0, 'Upper / Lower': 30.8, 'Push / Pull / Legs': 69.2 }
   },
   {
-    label: 'Pria dewasa BMI tinggi, lemak 33%, Cardio (Full Body)',
-    profile: { age: 42, weight: 96, height: 170, gender: 'male', fatPercentage: 33.0, waterIntake: 1.8, restingBpm: 76, workoutType: 'Cardio' },
+    label: 'Pria pemula BMI tinggi, lemak 33%, Cardio (Full Body)',
+    profile: { age: 42, weight: 96, height: 170, gender: 'male', fatPercentage: 33.0, waterIntake: 1.8, restingBpm: 76, experienceLevel: 'beginner', workoutType: 'Cardio' },
     expectedClass: 'Full Body',
-    expectedProbsPct: { 'Full Body': 59.8, 'Upper / Lower': 39.4, 'Push / Pull / Legs': 0.8 }
+    expectedProbsPct: { 'Full Body': 98.1, 'Upper / Lower': 1.9, 'Push / Pull / Legs': 0.0 }
   },
   {
-    label: 'Wanita aktif lemak 18%, air 2.8L, HIIT',
-    profile: { age: 28, weight: 58, height: 162, gender: 'female', fatPercentage: 18.0, waterIntake: 2.8, restingBpm: 65, workoutType: 'HIIT' },
+    label: 'Wanita menengah lemak 23%, air 2.6L, HIIT (Upper / Lower)',
+    profile: { age: 28, weight: 60, height: 164, gender: 'female', fatPercentage: 23.0, waterIntake: 2.6, restingBpm: 63, experienceLevel: 'intermediate', workoutType: 'HIIT' },
+    expectedClass: 'Upper / Lower',
+    expectedProbsPct: { 'Full Body': 34.8, 'Upper / Lower': 65.2, 'Push / Pull / Legs': 0.0 }
+  },
+  {
+    label: 'Pria menengah lemak 29.5%, air 2.1L, Yoga (Upper / Lower)',
+    profile: { age: 35, weight: 84, height: 172, gender: 'male', fatPercentage: 29.5, waterIntake: 2.1, restingBpm: 68, experienceLevel: 'intermediate', workoutType: 'Yoga' },
+    expectedClass: 'Upper / Lower',
+    expectedProbsPct: { 'Full Body': 29.0, 'Upper / Lower': 71.0, 'Push / Pull / Legs': 0.0 }
+  },
+  {
+    label: 'Wanita atletis lanjutan lemak 14.5%, air 3.2L, Strength (PPL)',
+    profile: { age: 22, weight: 55, height: 165, gender: 'female', fatPercentage: 14.5, waterIntake: 3.2, restingBpm: 58, experienceLevel: 'advanced', workoutType: 'Strength' },
     expectedClass: 'Push / Pull / Legs',
-    expectedProbsPct: { 'Full Body': 4.2, 'Upper / Lower': 34.1, 'Push / Pull / Legs': 61.7 }
-  },
-  {
-    label: 'Pria sedang lemak 21%, air 2.5L, Yoga',
-    profile: { age: 30, weight: 72, height: 174, gender: 'male', fatPercentage: 21.0, waterIntake: 2.5, restingBpm: 68, workoutType: 'Yoga' },
-    expectedClass: 'Full Body',
-    expectedProbsPct: { 'Full Body': 59.5, 'Upper / Lower': 40.0, 'Push / Pull / Legs': 0.4 }
-  },
-  {
-    label: 'Wanita atletis lemak 14.5%, air 3.2L, Strength',
-    profile: { age: 22, weight: 55, height: 165, gender: 'female', fatPercentage: 14.5, waterIntake: 3.2, restingBpm: 58, workoutType: 'Strength' },
-    expectedClass: 'Push / Pull / Legs',
-    expectedProbsPct: { 'Full Body': 6.8, 'Upper / Lower': 24.5, 'Push / Pull / Legs': 68.7 }
+    expectedProbsPct: { 'Full Body': 0.0, 'Upper / Lower': 22.7, 'Push / Pull / Legs': 77.3 }
   }
 ];
 
-test('1. GET /api/recommendations/metrics sinkron persis dengan ml/reports/metrics.json (tanpa hardcode)', async () => {
-  const rawMetrics = JSON.parse(fs.readFileSync(METRICS_FILE, 'utf8'));
+test('1. GET /api/recommendations/metrics sinkron persis dengan ml/reports/metrics.json (0% hardcode)', async () => {
+  const rawMetricsText = fs.readFileSync(METRICS_FILE, 'utf8');
+  assert.equal(fs.readFileSync(SERVER_METRICS_FILE, 'utf8'), rawMetricsText, 'server/src/ml/metrics.json wajib identik dengan ml/reports/metrics.json');
+  assert.equal(fs.readFileSync(CLIENT_METRICS_FILE, 'utf8'), rawMetricsText, 'client/src/data/metrics.json wajib identik dengan ml/reports/metrics.json');
+
+  const rawMetrics = JSON.parse(rawMetricsText);
   const te = rawMetrics.test_set_evaluation;
 
   const res = await invokeApp(app, { method: 'GET', url: '/api/recommendations/metrics' });
@@ -65,14 +71,17 @@ test('1. GET /api/recommendations/metrics sinkron persis dengan ml/reports/metri
   assert.equal(apiMetrics.weightedF1, (te.f1_weighted * 100).toFixed(1));
   assert.deepEqual(apiMetrics.confusionMatrix, te.confusion_matrix);
 
-  // Verifikasi majority class baseline & derivasi label ikut diteruskan
   assert.ok(apiMetrics.majorityBaseline, 'majorityBaseline harus tersedia');
   assert.equal(apiMetrics.majorityBaseline.majorityClass, te.majority_class_baseline.majority_class);
   assert.equal(apiMetrics.majorityBaseline.accuracy, (te.majority_class_baseline.accuracy * 100).toFixed(1));
   assert.match(apiMetrics.labelDerivation || '', /Workout_Frequency/i);
+
+  // Verifikasi benchmark empiris Kaggle (n=973) & model kalori sesi ikut diekspor
+  assert.equal(apiMetrics.kaggleBenchmarks?.overall?.sample_count, 973);
+  assert.ok(apiMetrics.sessionCalorieModel?.evaluation_test_set?.ridge_calibrated_estimator?.r2 > 0.80);
 });
 
-test('2. Paritas Inferensi JS (randomForestModel.js) vs Python scikit-learn (.pkl) identik pada 5 profil uji', () => {
+test('2. Paritas Inferensi JS (randomForestModel.js) vs Python scikit-learn (.pkl) identik pada seluruh 3 kelas split', () => {
   for (const fx of SKLEARN_PARITY_FIXTURES) {
     const result = randomForestModel.predictWorkoutSplit(fx.profile);
     assert.equal(

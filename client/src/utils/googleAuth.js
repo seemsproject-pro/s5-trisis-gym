@@ -20,6 +20,21 @@ export function isGoogleClientConfigured() {
 }
 
 /**
+ * Mematikan auto-select Google Identity Services saat logout agar sesi Google sebelumnya
+ * benar-benar terputus dari website dan tidak otomatis masuk ulang.
+ */
+export function disableGoogleAutoSelect() {
+  try {
+    if (typeof window !== 'undefined' && window.google?.accounts?.id) {
+      window.google.accounts.id.disableAutoSelect?.();
+      window.google.accounts.id.cancel?.();
+    }
+  } catch {
+    // Abaikan jika SDK GIS belum dimuat
+  }
+}
+
+/**
  * Menunggu Google Identity Services SDK selesai dimuat dari https://accounts.google.com/gsi/client
  */
 export function waitForGoogleGsi(timeoutMs = 6000) {
@@ -42,9 +57,14 @@ export function waitForGoogleGsi(timeoutMs = 6000) {
   });
 }
 
+let initializedClientId = null;
+let activeCredentialCallback = null;
+let activeErrorCallback = null;
+
 /**
  * Merender tombol resmi "Sign in with Google" dari Google Cloud Console (GIS)
  * yang mengembalikan ID Token (credential) asli bertanda tangan Google.
+ * Responsif penuh di layar mobile sempit (320px–430px) tanpa memanggil initialize() berulang.
  */
 export async function renderGoogleSignInButton(containerEl, { onCredential, onError, text = 'signin_with' } = {}) {
   const clientId = getGoogleClientId();
@@ -57,21 +77,28 @@ export async function renderGoogleSignInButton(containerEl, { onCredential, onEr
     const gsi = await waitForGoogleGsi();
     if (!containerEl) return false;
 
-    gsi.initialize({
-      client_id: clientId,
-      callback: (response) => {
-        if (response?.credential) {
-          if (onCredential) onCredential(response.credential);
-        } else if (onError) {
-          onError(new Error('Google tidak mengembalikan ID Token yang valid.'));
-        }
-      },
-      auto_select: false,
-      cancel_on_tap_outside: true
-    });
+    activeCredentialCallback = onCredential;
+    activeErrorCallback = onError;
+
+    if (initializedClientId !== clientId) {
+      gsi.initialize({
+        client_id: clientId,
+        callback: (response) => {
+          if (response?.credential) {
+            if (activeCredentialCallback) activeCredentialCallback(response.credential);
+          } else if (activeErrorCallback) {
+            activeErrorCallback(new Error('Google tidak mengembalikan ID Token yang valid.'));
+          }
+        },
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+      initializedClientId = clientId;
+    }
 
     containerEl.innerHTML = '';
-    const containerWidth = Math.min(Math.max(Math.floor(containerEl.clientWidth || 320), 240), 400);
+    const measuredWidth = Math.floor(containerEl.clientWidth || 280);
+    const containerWidth = Math.min(Math.max(measuredWidth, 200), 380);
 
     gsi.renderButton(containerEl, {
       type: 'standard',

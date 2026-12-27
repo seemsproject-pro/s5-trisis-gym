@@ -108,6 +108,14 @@ function decodeChunked(str) {
 }
 
 export function extractSessionCookie(res) {
-  const match = String(res.setCookie || '').match(/trisis_session=([^;]+)/);
-  return match ? `trisis_session=${match[1]}` : '';
+  const raw = String(res.setCookie || '');
+  const regex = /(trisis_(?:admin_|member_)?session)=([^;,\s]+)/g;
+  const pairs = [];
+  let m;
+  while ((m = regex.exec(raw)) !== null) {
+    if (m[2]) {
+      pairs.push(`${m[1]}=${m[2]}`);
+    }
+  }
+  return pairs.join('; ');
 }

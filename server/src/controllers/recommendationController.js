@@ -24,6 +24,7 @@ async function queryPythonMlPredict(inputFeatures) {
       fatPercentage: inputFeatures.fatPercentage,
       waterIntake: inputFeatures.waterIntake,
       restingBpm: inputFeatures.restingBpm,
+      experienceLevel: inputFeatures.experienceLevelNum,
       gender: inputFeatures.gender,
       workoutType: inputFeatures.workoutType
     })
@@ -79,11 +80,15 @@ export async function getRecommendations(req, res) {
       try {
         const py = await queryPythonMlPredict(mlPrediction.workoutSplit.inputFeatures);
         if (py && py.recommended_split) {
-          const splitSchedule = randomForestModel.getSplitSchedule(py.recommended_split);
+          const splitSchedule = randomForestModel.getSplitSchedule(
+            py.recommended_split,
+            profile?.days_per_week ?? profile?.daysPerWeek,
+            mlPrediction.workoutSplit?.inputFeatures?.workoutType
+          );
           mlPrediction.workoutSplit = {
             ...mlPrediction.workoutSplit,
             recommendedSplit: py.recommended_split,
-            splitName: `${py.recommended_split} Split (${splitSchedule.frequency})`,
+            splitName: splitSchedule.displayTitle || `${py.recommended_split} Split (${splitSchedule.frequency})`,
             algorithm: py.algorithm || mlPrediction.workoutSplit.algorithm,
             confidence: py.confidence ?? mlPrediction.workoutSplit.confidence,
             confidenceScore: py.confidence ?? mlPrediction.workoutSplit.confidenceScore,

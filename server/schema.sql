@@ -137,6 +137,40 @@ CREATE TABLE IF NOT EXISTS `recommendation_logs` (
   FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- 8. TABEL REVOKASI TOKEN SESI LOGOUT
+CREATE TABLE IF NOT EXISTS `revoked_tokens` (
+  `token_key` VARCHAR(191) NOT NULL,
+  `revoked_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`token_key`)
+) ENGINE=InnoDB;
+
+-- 9. TABEL TRANSAKSI PEMBAYARAN PAYMENT GATEWAY (MIDTRANS SNAP)
+CREATE TABLE IF NOT EXISTS `payment_transactions` (
+  `order_id` VARCHAR(80) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL,
+  `plan_id` VARCHAR(50) NOT NULL,
+  `plan_name` VARCHAR(120) NOT NULL,
+  `gross_amount` INT UNSIGNED NOT NULL,
+  `duration_days` SMALLINT UNSIGNED NOT NULL DEFAULT 30,
+  `gateway` VARCHAR(30) NOT NULL DEFAULT 'midtrans_sandbox',
+  `snap_token` VARCHAR(255) DEFAULT NULL,
+  `redirect_url` VARCHAR(500) DEFAULT NULL,
+  `payment_type` VARCHAR(60) DEFAULT NULL,
+  `transaction_id` VARCHAR(120) DEFAULT NULL,
+  `transaction_status` VARCHAR(40) NOT NULL DEFAULT 'pending',
+  `fraud_status` VARCHAR(40) DEFAULT NULL,
+  `membership_id` VARCHAR(64) DEFAULT NULL,
+  `membership_activated` TINYINT(1) NOT NULL DEFAULT 0,
+  `paid_at` TIMESTAMP NULL DEFAULT NULL,
+  `raw_response` TEXT DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`order_id`),
+  INDEX `idx_payment_user` (`user_id`),
+  INDEX `idx_payment_status` (`transaction_status`),
+  FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- =============================================================================
 -- SEED DATA AWAL
 -- =============================================================================

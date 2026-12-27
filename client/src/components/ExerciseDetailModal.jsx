@@ -12,8 +12,16 @@ export default function ExerciseDetailModal({ isOpen, onClose, exercise }) {
   if (!isOpen || !exercise) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-[#111319] border border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+    >
+      <div className="relative w-full sm:max-w-lg bg-[#111319] border-t sm:border border-white/[0.08] rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-zinc-900/40 shrink-0">
+          <div className="w-10 h-1 rounded-full bg-white/18" />
+        </div>
         {/* Top Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08] bg-zinc-900/40 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -94,7 +102,7 @@ export default function ExerciseDetailModal({ isOpen, onClose, exercise }) {
           </div>
 
           {/* Parameter Latihan (Set, Reps, Rest, Alat) */}
-          <div className="grid grid-cols-3 gap-2.5 text-center">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2.5 text-center">
             <div className="bg-zinc-900/60 rounded-xl p-3 border border-white/[0.06]">
               <span className="text-[10px] text-zinc-400 font-medium block">Target Volume</span>
               <span className="font-bold text-xs text-white mt-0.5 block">{exercise.recommendedSets}</span>
@@ -149,11 +157,11 @@ export default function ExerciseDetailModal({ isOpen, onClose, exercise }) {
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-white/[0.08] bg-zinc-900/40 shrink-0 flex items-center justify-between">
+        <div className="p-4 pb-safe border-t border-white/[0.08] bg-zinc-900/40 shrink-0 flex items-center justify-between gap-2">
           <span className="text-[11px] text-zinc-400">Teknik standar kebugaran Trisis Gym</span>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700/80 text-zinc-200 font-semibold text-xs transition-colors cursor-pointer border border-white/[0.08]"
+            className="min-h-[40px] px-5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700/80 text-zinc-200 font-semibold text-xs transition-colors cursor-pointer border border-white/[0.08]"
           >
             Tutup Panduan
           </button>

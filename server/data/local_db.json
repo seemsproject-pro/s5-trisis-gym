@@ -3,7 +3,7 @@
     {
       "id": "usr_admin_001",
       "email": "admin@trisisgym.com",
-      "password_hash": "$2b$10$qKKs2i4CCdmx3s.JX/vorOiFFHmniRvNkLFS.0.EuIuxnu2GOspRC",
+      "password_hash": "$2b$10$MNLq5EFPqGiUOMTAHSUWMe7XM9icojrDI1RmnuwIYABeG3Yj/IuFa",
       "full_name": "Admin Trisis Gym",
       "phone": "0811-2233-4455",
       "role": "admin",

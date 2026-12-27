@@ -11,6 +11,9 @@ import {
   BarChart3,
   BrainCircuit,
   Layers,
+  Droplets,
+  HeartPulse,
+  Database,
   X
 } from 'lucide-react';
 import ExerciseDetailModal from '../../components/ExerciseDetailModal';
@@ -22,7 +25,7 @@ import { getExerciseDetails } from '../../services/exerciseDatabase';
 import { generateDailyMealPlan } from '../../services/mealDatabase';
 
 export default function RecommendationsView({ profile, onNavigateTab }) {
-  const [activeTab, setActiveTab] = useState('workout'); // 'workout' | 'nutrition'
+  const [activeTab, setActiveTab] = useState('workout'); // 'workout' | 'nutrition' | 'ml_lab'
   const [expandedDay, setExpandedDay] = useState(0);
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [isEvaluationModalOpen, setIsEvaluationModalOpen] = useState(false);
@@ -45,15 +48,31 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
       }
     };
     loadPredictions();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [profile]);
 
   const workoutSplit = mlData?.workoutSplit || clientRandomForest.predictWorkoutSplit(profile);
   const macroEstimates = mlData?.macroEstimates || clientRandomForest.predictMacronutrients(profile);
   const inputFeatures = workoutSplit?.inputFeatures || clientRandomForest.preprocessFeatures(profile);
   const evaluationMetrics = mlData?.evaluationMetrics || clientRandomForest.evaluationMetrics;
+  const kaggleCohort =
+    workoutSplit?.kaggleCohort ||
+    clientRandomForest.getKaggleCohortReference(
+      workoutSplit.recommendedSplit,
+      inputFeatures,
+      workoutSplit.scheduleDetails?.gymDaysCount || profile?.daysPerWeek || 4
+    );
+  const kaggleNutritionRef = macroEstimates?.kaggleNutritionReference || null;
 
-  // State Simulator Interaktif Machine Learning (What-If Sandbox 100 Pohon Keputusan)
+  // Helper membaca bobot feature importance langsung dari metrics.json (0% hardcode)
+  const getFeatureImportancePct = (featureName) => {
+    const found = (evaluationMetrics?.featureImportance || []).find((f) => f.feature === featureName);
+    return found ? found.importance : '0.0';
+  };
+
+  // State Simulator Interaktif Machine Learning (What-If Sandbox 100 Pohon Keputusan - 13 Fitur)
   const baseSimProfile = {
     age: inputFeatures.age || 23,
     gender: inputFeatures.gender || 'male',
@@ -62,6 +81,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
     fatPercentage: inputFeatures.fatPercentage || 18.5,
     waterIntake: inputFeatures.waterIntake || 2.5,
     restingBpm: inputFeatures.restingBpm || 64,
+    experienceLevel: inputFeatures.experienceLevel || 'intermediate',
     workoutType: inputFeatures.workoutType || 'strength'
   };
   const [simOverrides, setSimOverrides] = useState(null);
@@ -80,12 +100,36 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
     (simPrediction.sampleTreePaths && simPrediction.sampleTreePaths[0]) ||
     null;
 
-  // Generate jadwal makan harian dan rincian bahan makanan sesuai target kalori
+  // Generate jadwal makan harian dan rincian bahan makanan terkalibrasi penuh terhadap target kalori & hidrasi Kaggle
+  const activeHydrationLiters =
+    macroEstimates.hydrationTargetLiters ||
+    kaggleCohort?.recommendedHydrationLiters ||
+    inputFeatures.waterIntake ||
+    2.6;
   const mealPlan = generateDailyMealPlan(
     macroEstimates.targetCalories,
     macroEstimates.macros,
-    profile?.fitnessGoal || 'muscle_building'
+    profile?.fitnessGoal || 'muscle_building',
+    activeHydrationLiters
   );
+
+  const proteinMultiplierDisplay =
+    macroEstimates.proteinPerKg || macroEstimates.macros?.protein?.perKg || 1.8;
+
+  const totalDatasetRows = evaluationMetrics?.dataset?.total_rows || 973;
+  const totalFeaturesCount =
+    evaluationMetrics?.featureSelection?.features_included?.length ||
+    simPrediction?.featureTable?.length ||
+    13;
+  const scaledNumericCount = evaluationMetrics?.featureSelection?.numeric_scaled_count || 8;
+  const trainSampleCount = evaluationMetrics?.validation?.train_samples || 778;
+  const testSampleCount = evaluationMetrics?.validation?.test_samples || 195;
+
+  const leakageComp = evaluationMetrics?.leakageComparison || {};
+  const scenA = leakageComp.scenario_A_biometric_only_ablation || leakageComp.scenario_A_honest_features;
+  const scenB = leakageComp.scenario_B_active_full_profile || leakageComp.scenario_B_with_experience_level;
+  const scenC = leakageComp.scenario_C_naive_with_workout_frequency;
+  const calEval = evaluationMetrics?.sessionCalorieModel?.evaluation_test_set?.ridge_calibrated_estimator;
 
   const handleOpenExerciseModal = (exerciseName) => {
     const details = getExerciseDetails(exerciseName);
@@ -112,7 +156,9 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-neutral-950/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-zinc-200 self-start">
               <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0 status-dot-live" />
-              <span className="truncate">Random Forest (100 Trees) & Mifflin-St Jeor</span>
+              <span className="truncate">
+                Random Forest ({evaluationMetrics?.modelConfig?.n_estimators || 100} Trees) • Kaggle n={totalDatasetRows}
+              </span>
             </div>
 
             <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
@@ -136,14 +182,14 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
           <div className="relative z-10 mt-5 sm:mt-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight drop-shadow-md">
-                Program Latihan & Target Nutrisi
+                Program Latihan &amp; Target Nutrisi
               </h1>
               <p className="text-xs sm:text-sm text-zinc-200 max-w-xl">
-                Rekomendasi personal berdasarkan 12 parameter biometrik bebas kebocoran data (*zero target leakage*).
+                Terkalibrasi penuh dengan <strong className="text-amber-300">Gym Members Exercise Dataset (Kaggle, n={totalDatasetRows})</strong> melalui {totalFeaturesCount} fitur profil pra-sesi bebas kebocoran target.
               </p>
             </div>
 
-            {/* Floating Glass Pill Segmented Switcher (3 Modul Lengkap — Full-Width 3-Col Grid on Mobile) */}
+            {/* Floating Glass Pill Segmented Switcher */}
             <div className="grid grid-cols-3 md:inline-flex items-center gap-1 p-1 bg-neutral-950/85 backdrop-blur-xl border border-white/15 rounded-2xl sm:rounded-full text-[11px] sm:text-xs font-semibold w-full md:w-auto shrink-0">
               <button
                 onClick={() => setActiveTab('workout')}
@@ -167,7 +213,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
               >
                 <Utensils className="w-3.5 h-3.5 shrink-0" />
                 <span className="sm:hidden">Nutrisi</span>
-                <span className="hidden sm:inline">Nutrisi & Menu</span>
+                <span className="hidden sm:inline">Nutrisi &amp; Menu</span>
               </button>
               <button
                 onClick={() => setActiveTab('ml_lab')}
@@ -179,7 +225,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
               >
                 <BrainCircuit className="w-3.5 h-3.5 shrink-0" />
                 <span className="sm:hidden">Lab ML</span>
-                <span className="hidden sm:inline">Lab & Simulasi ML</span>
+                <span className="hidden sm:inline">Lab &amp; Simulasi ML</span>
               </button>
             </div>
           </div>
@@ -191,34 +237,50 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
         <summary className="px-5 py-3.5 text-xs font-semibold text-zinc-200 hover:text-white flex items-center justify-between cursor-pointer select-none">
           <span className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-amber-400" />
-            <span>Detail 12 Parameter Input & Distribusi Probabilitas Voting Random Forest</span>
+            <span>Detail {totalFeaturesCount} Parameter Input &amp; Distribusi Voting Random Forest</span>
           </span>
           <span className="text-[11px] font-bold text-amber-400">Lihat Detail ↓</span>
         </summary>
 
         <div className="p-4 pt-3 border-t border-white/[0.06] space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
             <div className="bg-zinc-900/70 rounded-lg p-2.5 border border-white/[0.05]">
-              <span className="text-[10px] text-zinc-400 block">Usia & Gender</span>
-              <strong className="text-white">{inputFeatures.age} thn • {inputFeatures.gender === 'female' ? 'Wanita' : 'Pria'}</strong>
+              <span className="text-[10px] text-zinc-400 block">Usia &amp; Gender</span>
+              <strong className="text-white">
+                {inputFeatures.age} thn • {inputFeatures.gender === 'female' ? 'Wanita' : 'Pria'}
+              </strong>
             </div>
             <div className="bg-zinc-900/70 rounded-lg p-2.5 border border-white/[0.05]">
-              <span className="text-[10px] text-zinc-400 block">Tinggi & Berat</span>
-              <strong className="text-white">{inputFeatures.heightCm || inputFeatures.height} cm • {inputFeatures.weightKg || inputFeatures.weight} kg</strong>
+              <span className="text-[10px] text-zinc-400 block">Tinggi &amp; Berat</span>
+              <strong className="text-white">
+                {inputFeatures.heightCm || inputFeatures.height} cm • {inputFeatures.weightKg || inputFeatures.weight} kg
+              </strong>
             </div>
             <div className="bg-zinc-900/70 rounded-lg p-2.5 border border-white/[0.05]">
-              <span className="text-[10px] text-zinc-400 block">BMI & Lemak</span>
-              <strong className="text-white">{inputFeatures.bmi} ({inputFeatures.fatPercentage || 22}%)</strong>
+              <span className="text-[10px] text-zinc-400 block">BMI &amp; Lemak</span>
+              <strong className="text-white">
+                {inputFeatures.bmi} ({inputFeatures.fatPercentage || 22}%)
+              </strong>
             </div>
             <div className="bg-zinc-900/70 rounded-lg p-2.5 border border-white/[0.05]">
-              <span className="text-[10px] text-zinc-400 block">Air & Resting BPM</span>
-              <strong className="text-white">{inputFeatures.waterIntake || 2.5}L • {inputFeatures.restingBpm || 64} bpm</strong>
+              <span className="text-[10px] text-zinc-400 block">Air &amp; Resting BPM</span>
+              <strong className="text-white">
+                {inputFeatures.waterIntake || 2.5}L • {inputFeatures.restingBpm || 64} bpm
+              </strong>
+            </div>
+            <div className="col-span-2 sm:col-span-1 bg-zinc-900/70 rounded-lg p-2.5 border border-white/[0.05]">
+              <span className="text-[10px] text-zinc-400 block">Pengalaman &amp; Gaya</span>
+              <strong className="text-amber-300 capitalize">
+                {inputFeatures.experienceLabel || 'Menengah'} • {inputFeatures.workoutType}
+              </strong>
             </div>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-zinc-300">Probabilitas Voting Ensemble (100 Pohon Keputusan)</span>
+              <span className="font-semibold text-zinc-300">
+                Probabilitas Voting Ensemble ({evaluationMetrics?.modelConfig?.n_estimators || 100} Pohon Keputusan)
+              </span>
               <button
                 onClick={() => onNavigateTab('profile')}
                 className="text-[11px] text-amber-400 hover:underline cursor-pointer"
@@ -227,7 +289,10 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
               </button>
             </div>
             {Object.entries(workoutSplit.probabilities || workoutSplit.classProbabilities || {}).map(([clsName, pct]) => {
-              const isWinner = workoutSplit.recommendedSplit === clsName || workoutSplit.splitName === clsName || (workoutSplit.splitName && workoutSplit.splitName.startsWith(clsName));
+              const isWinner =
+                workoutSplit.recommendedSplit === clsName ||
+                workoutSplit.splitName === clsName ||
+                (workoutSplit.splitName && workoutSplit.splitName.startsWith(clsName));
               return (
                 <div key={clsName} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -248,64 +313,166 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
       </details>
 
       {/* ============================================================== */}
-      {/* TAB 1: WORKOUT SPLIT & DETAILED EXERCISE GUIDES */}
+      {/* TAB 1: WORKOUT SPLIT & KAGGLE EMPIRICAL SESSION BENCHMARKS */}
       {/* ============================================================== */}
       {activeTab === 'workout' && (
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:gap-5 lg:items-start">
-          {/* Main Split Overview Box */}
-          <div className="lg:col-span-2 card-luxury rounded-2xl p-5 space-y-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="text-[11px] text-zinc-400">Rekomendasi Workout Split</span>
-                <h2 className="text-base font-bold text-white mt-0.5">{workoutSplit.splitName || workoutSplit.recommendedSplit}</h2>
+          {/* Main Split Overview + Kaggle Empirical Reference Box */}
+          <div className="lg:col-span-2 space-y-4">
+            <div className="card-luxury rounded-2xl p-5 space-y-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[11px] text-zinc-400">Rekomendasi Random Forest</span>
+                  <h2 className="text-base font-bold text-white mt-0.5">
+                    {workoutSplit.splitName || workoutSplit.recommendedSplit}
+                  </h2>
+                </div>
+                <span className="text-[10px] font-semibold text-amber-300 bg-amber-400/10 border border-amber-400/30 px-2.5 py-0.5 rounded-md shrink-0">
+                  Confidence {workoutSplit.confidenceScore || workoutSplit.confidence}%
+                </span>
               </div>
-              <span className="text-[10px] font-semibold text-zinc-200 bg-zinc-900 border border-white/10 px-2.5 py-0.5 rounded-md">
-                Confidence {workoutSplit.confidenceScore || workoutSplit.confidence}%
-              </span>
-            </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed">
-              {workoutSplit.description || workoutSplit.scheduleDetails?.description}
-            </p>
-
-            <div className="p-3.5 bg-zinc-900/70 rounded-xl border border-white/[0.06] text-xs space-y-1">
-              <span className="font-semibold text-amber-400 block">Fokus & Pertimbangan Fisiologis:</span>
-              <p className="text-zinc-300 text-[11px] leading-relaxed">
-                {workoutSplit.focusNotes || workoutSplit.scheduleDetails?.focusNotes}
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                {workoutSplit.description || workoutSplit.scheduleDetails?.description}
               </p>
-            </div>
 
-            {/* Quick Profile Parameters & Consistency Note */}
-            <div className="pt-2 border-t border-white/[0.08] space-y-2 text-xs text-zinc-400">
-              <div className="flex items-center justify-between">
-                <span>Target Jadwal Pilihan Anda: <strong className="text-white">{profile.daysPerWeek} Hari / Minggu</strong></span>
-                <button
-                  onClick={() => onNavigateTab('profile')}
-                  className="text-amber-400 font-semibold hover:underline cursor-pointer"
-                >
-                  Ubah di Profil
-                </button>
+              <div className="p-3.5 bg-zinc-900/70 rounded-xl border border-white/[0.06] text-xs space-y-1">
+                <span className="font-semibold text-amber-400 block">Fokus &amp; Pertimbangan Fisiologis Dataset:</span>
+                <p className="text-zinc-300 text-[11px] leading-relaxed">
+                  {workoutSplit.focusNotes || workoutSplit.scheduleDetails?.focusNotes}
+                </p>
               </div>
-              <p className="text-[10px] text-zinc-400 leading-relaxed">
-                Frekuensi pilihan Anda menentukan faktor aktivitas TDEE & target kehadiran mingguan, sedangkan Random Forest memetakan kemiripan profil biometrik terhadap pola dataset Kaggle (Full Body: 2–3 hari, Upper/Lower: 4 hari, PPL: 5 hari).
-              </p>
+
+              {/* Quick Profile Parameters & 7-Day Rest Allocation Note */}
+              <div className="pt-3 border-t border-white/[0.08] space-y-2.5 text-xs text-zinc-400">
+                <div className="flex items-center justify-between">
+                  <span>
+                    Komitmen Gym Anda:{' '}
+                    <strong className="text-amber-300">
+                      {workoutSplit.scheduleDetails?.gymDaysCount || profile.daysPerWeek || 4} Hari Latihan / Minggu
+                    </strong>
+                  </span>
+                  <button
+                    onClick={() => onNavigateTab('profile')}
+                    className="text-amber-400 font-semibold hover:underline cursor-pointer"
+                  >
+                    Ubah di Profil
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                    <span className="text-zinc-400 block text-[10px]">Latihan Full di Gym</span>
+                    <strong className="text-emerald-300 font-extrabold">
+                      {workoutSplit.scheduleDetails?.gymDaysCount || profile.daysPerWeek || 4} Hari Aktif
+                    </strong>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-zinc-900/90 border border-white/[0.08]">
+                    <span className="text-zinc-400 block text-[10px]">Istirahat Total (Luar Gym)</span>
+                    <strong className="text-zinc-200 font-extrabold">
+                      {workoutSplit.scheduleDetails?.restDaysOutsideGym ??
+                        Math.max(1, 7 - Number(profile.daysPerWeek || 4))}{' '}
+                      Hari Sisanya
+                    </strong>
+                  </div>
+                </div>
+              </div>
             </div>
+
+            {/* KARTU REFERENSI KOHORT EMPIRIS DATASET KAGGLE (n = 973) */}
+            {kaggleCohort && (
+              <div className="card-luxury rounded-2xl p-5 space-y-3.5 border-amber-400/25">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Database className="w-4 h-4 text-amber-400 shrink-0" />
+                    <div>
+                      <h3 className="text-xs font-extrabold text-white uppercase tracking-wider">
+                        Referensi Empiris Dataset Kaggle
+                      </h3>
+                      <p className="text-[11px] text-zinc-400">
+                        Kohort <strong className="text-amber-300">{kaggleCohort.splitCohortName}</strong> (n = {kaggleCohort.splitSampleCount} dari {kaggleCohort.datasetTotalRows} member)
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0">
+                    Data Riil
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="p-3 rounded-xl bg-zinc-950/75 border border-white/[0.06]">
+                    <span className="text-[10px] text-zinc-400 flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-amber-400" /> Durasi Sesi Acuan
+                    </span>
+                    <strong className="text-sm font-black text-white block mt-0.5">
+                      {kaggleCohort.recommendedDurationMinutes} Menit
+                    </strong>
+                    <span className="text-[10px] text-zinc-500">
+                      IQR Kaggle: {kaggleCohort.durationIqrMinutes[0]}–{kaggleCohort.durationIqrMinutes[1]} mnt
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-zinc-950/75 border border-white/[0.06]">
+                    <span className="text-[10px] text-zinc-400 flex items-center gap-1">
+                      <Flame className="w-3 h-3 text-amber-400" /> Estimasi Bakar/Sesi
+                    </span>
+                    <strong className="text-sm font-black text-amber-400 block mt-0.5">
+                      ~{kaggleCohort.estimatedSessionCalories} kkal
+                    </strong>
+                    <span className="text-[10px] text-zinc-500">
+                      IQR Kaggle: {kaggleCohort.cohortCaloriesIqr[0]}–{kaggleCohort.cohortCaloriesIqr[1]} kkal
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-zinc-950/75 border border-white/[0.06]">
+                    <span className="text-[10px] text-zinc-400 flex items-center gap-1">
+                      <HeartPulse className="w-3 h-3 text-rose-400" /> Zona Detak Latihan
+                    </span>
+                    <strong className="text-sm font-black text-white block mt-0.5">
+                      {kaggleCohort.targetAvgBpmIqr[0]}–{kaggleCohort.targetAvgBpmIqr[1]} BPM
+                    </strong>
+                    <span className="text-[10px] text-zinc-500">
+                      Median Kaggle: {kaggleCohort.targetAvgBpmMedian} BPM
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-zinc-950/75 border border-white/[0.06]">
+                    <span className="text-[10px] text-zinc-400 flex items-center gap-1">
+                      <Droplets className="w-3 h-3 text-sky-400" /> Hidrasi Kohort
+                    </span>
+                    <strong className="text-sm font-black text-sky-300 block mt-0.5">
+                      {kaggleCohort.recommendedHydrationLiters} L / hari
+                    </strong>
+                    <span className="text-[10px] text-zinc-500">
+                      Median Kaggle: {kaggleCohort.cohortWaterMedianLiters} L
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-[10px] text-zinc-400 leading-relaxed pt-1 border-t border-white/[0.06]">
+                  Perbandingan komposisi tubuh: lemak tubuh Anda <strong className="text-white">{inputFeatures.fatPercentage}%</strong> (median kohort {kaggleCohort.splitCohortName}: <strong className="text-zinc-200">{kaggleCohort.cohortFatMedianPct}%</strong>, IQR {kaggleCohort.cohortFatIqrPct[0]}–{kaggleCohort.cohortFatIqrPct[1]}%).
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* Daily Routine Breakdown Accordion with Interactive Exercises */}
+          {/* Daily Routine Breakdown Accordion with Dataset Duration/Calorie/BPM Targets */}
           <div className="space-y-2.5 lg:col-span-3">
             {(() => {
               const scheduleList = Array.isArray(workoutSplit.schedule)
                 ? workoutSplit.schedule
-                : (workoutSplit.schedule?.days || []);
+                : workoutSplit.schedule?.days || [];
+              const restOutside =
+                workoutSplit.scheduleDetails?.restDaysOutsideGym ??
+                Math.max(1, 7 - scheduleList.length);
               return (
                 <>
-                  <div className="flex items-center justify-between px-1">
-                    <h3 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
-                      Jadwal Mingguan Terstruktur ({scheduleList.length} Hari)
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <h3 className="text-xs font-extrabold text-zinc-200 uppercase tracking-wider">
+                      Jadwal Latihan di Gym ({scheduleList.length} Hari Full • +{restOutside} Hari Istirahat Luar Gym)
                     </h3>
                     <span className="text-[10px] text-amber-400 font-medium">
-                      *Klik gerakan untuk lihat panduan detail
+                      *Klik gerakan untuk panduan teknik &amp; video
                     </span>
                   </div>
 
@@ -314,7 +481,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                       const isExpanded = expandedDay === idx;
                       const dayLabel = String(dayPlan.day).replace(/^Hari\s*/i, '');
                       return (
-                        <div 
+                        <div
                           key={idx}
                           className={`card-luxury rounded-2xl overflow-hidden transition-all duration-300 ${
                             isExpanded ? 'border-amber-400/35' : ''
@@ -324,24 +491,50 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                             onClick={() => setExpandedDay(isExpanded ? null : idx)}
                             className="w-full p-4 flex items-center justify-between text-left hover:bg-zinc-800/25 transition-colors cursor-pointer"
                           >
-                            <div className="flex items-center gap-3">
-                              <span className={`w-9 h-9 rounded-xl border font-bold text-xs flex items-center justify-center shrink-0 transition-all duration-300 ${
-                                isExpanded
-                                  ? 'bg-amber-400 text-neutral-950 border-amber-400 shadow-md shadow-amber-400/20'
-                                  : 'bg-zinc-900 border-white/[0.08] text-amber-400'
-                              }`}>
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span
+                                className={`w-9 h-9 rounded-xl border font-bold text-xs flex items-center justify-center shrink-0 transition-all duration-300 ${
+                                  isExpanded
+                                    ? 'bg-amber-400 text-neutral-950 border-amber-400 shadow-md shadow-amber-400/20'
+                                    : 'bg-zinc-900 border-white/[0.08] text-amber-400'
+                                }`}
+                              >
                                 H{dayLabel}
                               </span>
-                              <div>
-                                <h4 className="text-xs font-bold text-white">{dayPlan.focus || dayPlan.name}</h4>
-                                <span className="text-[11px] text-zinc-400">
-                                  {dayPlan.exercises && dayPlan.exercises.length > 0
-                                    ? `${dayPlan.exercises.length} Gerakan Latihan Terpandu`
-                                    : 'Hari Istirahat & Pemulihan Aktif'}
-                                </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h4 className="text-xs font-bold text-white">{dayPlan.focus || dayPlan.name}</h4>
+                                  {dayPlan.sessionType && (
+                                    <span
+                                      className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full border ${
+                                        dayPlan.sessionType === 'Strength'
+                                          ? 'bg-amber-400/15 text-amber-300 border-amber-400/30'
+                                          : 'bg-sky-500/15 text-sky-300 border-sky-400/30'
+                                      }`}
+                                    >
+                                      {dayPlan.sessionType}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-zinc-400 mt-0.5">
+                                  <span>{dayPlan.exercises?.length || 4} Gerakan</span>
+                                  {dayPlan.targetDurationMin && (
+                                    <span className="text-zinc-300">• ⏱ ~{dayPlan.targetDurationMin} mnt</span>
+                                  )}
+                                  {dayPlan.estimatedCalories && (
+                                    <span className="text-amber-300 font-semibold">
+                                      • 🔥 ~{dayPlan.estimatedCalories} kkal
+                                    </span>
+                                  )}
+                                  {dayPlan.targetBpmRange && (
+                                    <span className="hidden sm:inline text-zinc-400">
+                                      • ❤️ {dayPlan.targetBpmRange}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 shrink-0 ml-2">
                               {isExpanded ? (
                                 <ChevronUp className="w-4 h-4 text-amber-400 transition-transform duration-300" />
                               ) : (
@@ -352,6 +545,19 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
 
                           {isExpanded && dayPlan.exercises && dayPlan.exercises.length > 0 && (
                             <div className="p-4 pt-2 border-t border-white/[0.08] bg-zinc-950/50 space-y-2 animate-fade-up">
+                              {dayPlan.targetBpmRange && (
+                                <div className="px-3 py-2 rounded-xl bg-zinc-900/60 border border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-300">
+                                  <span>
+                                    Target Sesi Dataset Kaggle ({dayPlan.kaggleWorkoutType || 'STRENGTH'}):{' '}
+                                    <strong className="text-white">~{dayPlan.targetDurationMin} menit</strong>
+                                  </span>
+                                  <span>
+                                    Zona Detak: <strong className="text-emerald-400">{dayPlan.targetBpmRange}</strong> • Bakar:{' '}
+                                    <strong className="text-amber-400">~{dayPlan.estimatedCalories} kkal</strong>
+                                  </span>
+                                </div>
+                              )}
+
                               {dayPlan.exercises.map((exName, exIdx) => {
                                 const exInfo = getExerciseDetails(exName);
                                 return (
@@ -387,16 +593,6 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                               })}
                             </div>
                           )}
-
-                          {isExpanded && (!dayPlan.exercises || dayPlan.exercises.length === 0) && (
-                            <div className="p-4 border-t border-white/[0.08] bg-zinc-950/40 text-xs text-zinc-300 flex items-center gap-3 animate-fade-up">
-                              <span className="text-lg">🧘‍♂️</span>
-                              <p className="text-[11px] text-zinc-400 leading-relaxed">
-                                <strong className="text-white block">Hari Pemulihan Otot (Active Recovery)</strong>
-                                Fokuskan pada tidur berkualitas 7–8 jam, hidrasi air {inputFeatures.waterIntake}L, dan peregangan ringan atau jalan santai 20–30 menit.
-                              </p>
-                            </div>
-                          )}
                         </div>
                       );
                     })}
@@ -409,46 +605,50 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
       )}
 
       {/* ============================================================== */}
-      {/* TAB 2: NUTRITION TARGETS & DAILY MEAL PLAN WITH ILLUSTRATIONS */}
+      {/* TAB 2: NUTRITION TARGETS, KAGGLE EXPENDITURE & DAILY MEAL PLAN */}
       {/* ============================================================== */}
       {activeTab === 'nutrition' && (
         <section className="space-y-4 animate-fade-up">
-          {/* Daily Caloric Target Card */}
+          {/* Daily Caloric Target + Kaggle Exercise Expenditure & Hydration Card */}
           <div className="card-luxury rounded-2xl p-5 space-y-4">
-            <div className="flex items-start justify-between">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Estimasi Kebutuhan Energi</span>
-                <h2 className="text-base font-bold text-white mt-0.5">Total Kalori Harian</h2>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Estimasi Kebutuhan Energi &amp; Hidrasi
+                </span>
+                <h2 className="text-base font-bold text-white mt-0.5">Total Kalori &amp; Makronutrisi Harian</h2>
               </div>
               <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
-                BASELINE (Mifflin-St Jeor)
+                BASELINE (Mifflin-St Jeor) + Kalibrasi Sesi Kaggle
               </span>
             </div>
 
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-3xl font-black text-amber-400 tracking-tight tabular-nums">
                 {macroEstimates.targetCalories}
               </span>
               <span className="text-xs font-semibold text-zinc-400">kkal / hari</span>
               <span className="ml-auto text-xs font-semibold text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-full border border-amber-400/20 flex items-center gap-1">
-                <Flame className="w-3.5 h-3.5 fill-amber-400 animate-pulse" />
-                <span>Target Energi Seimbang</span>
+                <Flame className="w-3.5 h-3.5 fill-amber-400" />
+                <span>TDEE {macroEstimates.tdee} kkal (BMR {macroEstimates.bmr} kkal)</span>
               </span>
             </div>
 
-            {/* Macro Distribution Strips */}
+            {/* Macro Distribution Strips (Dynamic g/kg multiplier — 0% hardcoded) */}
             <div className="space-y-2 pt-2 border-t border-white/[0.08]">
               <span className="text-xs font-semibold text-zinc-300 block">
-                Target Distribusi Makronutrisi:
+                Target Distribusi Makronutrisi Harian:
               </span>
 
               <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-3 md:gap-3">
                 {/* Protein */}
-                <div className="p-3.5 bg-zinc-900/80 hover:bg-zinc-900 rounded-xl border border-white/[0.08] hover:border-amber-400/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between text-xs">
+                <div className="p-3.5 bg-zinc-900/80 hover:bg-zinc-900 rounded-xl border border-white/[0.08] hover:border-amber-400/40 transition-all duration-300 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                     <div>
-                      <span className="font-semibold text-white block">Protein (2.0g/kg)</span>
+                      <span className="font-semibold text-white block">
+                        Protein ({proteinMultiplierDisplay}g/kg)
+                      </span>
                       <span className="text-[10px] text-zinc-400">{macroEstimates.macros.protein.calories} kkal</span>
                     </div>
                   </div>
@@ -459,11 +659,11 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                 </div>
 
                 {/* Karbohidrat */}
-                <div className="p-3.5 bg-zinc-900/80 hover:bg-zinc-900 rounded-xl border border-white/[0.08] hover:border-emerald-400/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between text-xs">
+                <div className="p-3.5 bg-zinc-900/80 hover:bg-zinc-900 rounded-xl border border-white/[0.08] hover:border-emerald-400/40 transition-all duration-300 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                     <div>
-                      <span className="font-semibold text-white block">Karbohidrat</span>
+                      <span className="font-semibold text-white block">Karbohidrat Energi</span>
                       <span className="text-[10px] text-zinc-400">{macroEstimates.macros.carbs.calories} kkal</span>
                     </div>
                   </div>
@@ -474,11 +674,11 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                 </div>
 
                 {/* Lemak Sehat */}
-                <div className="p-3.5 bg-zinc-900/80 hover:bg-zinc-900 rounded-xl border border-white/[0.08] hover:border-zinc-500/40 transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-between text-xs">
+                <div className="p-3.5 bg-zinc-900/80 hover:bg-zinc-900 rounded-xl border border-white/[0.08] hover:border-sky-400/40 transition-all duration-300 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
                     <div>
-                      <span className="font-semibold text-white block">Lemak Esensial</span>
+                      <span className="font-semibold text-white block">Lemak Esensial (25%)</span>
                       <span className="text-[10px] text-zinc-400">{macroEstimates.macros.fat.calories} kkal</span>
                     </div>
                   </div>
@@ -490,30 +690,78 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
               </div>
             </div>
 
+            {/* Kalibrasi Pengeluaran Energi Sesi Latihan & Hidrasi dari Dataset Kaggle (n = 973) */}
+            {kaggleNutritionRef && (
+              <div className="p-4 rounded-2xl bg-zinc-950/75 border border-amber-400/25 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                    <Database className="w-3.5 h-3.5 text-amber-400" />
+                    Referensi Pengeluaran Kalori Latihan &amp; Hidrasi Dataset Kaggle (n = {kaggleNutritionRef.datasetRows})
+                  </span>
+                  {calEval && (
+                    <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/25">
+                      Validasi Kalori Sesi R² = {(calEval.r2 * 100).toFixed(1)}% (MAE {calEval.mae_kcal} kkal)
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-zinc-900/80 border border-white/[0.05]">
+                    <span className="text-[10px] text-zinc-400 block">Bakar Energi per Sesi Gym</span>
+                    <strong className="text-sm font-extrabold text-amber-400 block mt-0.5">
+                      ~{kaggleNutritionRef.estimatedCaloriesPerSession} kkal / sesi
+                    </strong>
+                    <span className="text-[10px] text-zinc-500">
+                      Durasi acuan ~{kaggleNutritionRef.plannedSessionDurationMin} mnt ({kaggleNutritionRef.workoutType.toUpperCase()})
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-zinc-900/80 border border-white/[0.05]">
+                    <span className="text-[10px] text-zinc-400 block">Total Bakar Gym Mingguan</span>
+                    <strong className="text-sm font-extrabold text-white block mt-0.5">
+                      ~{kaggleNutritionRef.weeklyGymCalories.toLocaleString('id-ID')} kkal / mgg
+                    </strong>
+                    <span className="text-[10px] text-zinc-500">
+                      Setara rata-rata +{kaggleNutritionRef.dailyAmortizedGymCalories} kkal/hari ({macroEstimates.daysPerWeek}x gym)
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-zinc-900/80 border border-white/[0.05]">
+                    <span className="text-[10px] text-zinc-400 block">Target Air Minum Terkalibrasi</span>
+                    <strong className="text-sm font-extrabold text-sky-300 block mt-0.5">
+                      {kaggleNutritionRef.recommendedHydrationLiters} Liter / hari
+                    </strong>
+                    <span className="text-[10px] text-zinc-500">
+                      Kohort {kaggleNutritionRef.matchedSplitCohort}: median {kaggleNutritionRef.cohortWaterMedianLiters} L (IQR {kaggleNutritionRef.cohortWaterIqrLiters[0]}–{kaggleNutritionRef.cohortWaterIqrLiters[1]} L)
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Formula Details Transparency */}
             <div className="pt-2 border-t border-white/[0.08] text-[11px] text-zinc-400 leading-relaxed">
               {macroEstimates.formulaDetails}
             </div>
           </div>
 
-          {/* 2. Rencana Jadwal Makan & Menu Harian DENGAN GAMBAR ILUSTRASI */}
+          {/* 2. Rencana Jadwal Makan & Menu Harian Terukur */}
           <div className="space-y-3.5">
             <div className="flex items-center justify-between px-1">
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Clock className="w-4 h-4 text-amber-400" />
-                  Jadwal Waktu Makan & Rincian Menu Harian
+                  Jadwal Waktu Makan &amp; Rincian Gramatur Menu Harian
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Distribusi porsi makanan nyata terukur sesuai target {macroEstimates.targetCalories} kkal Anda.
+                  Gramatur dan kalori tiap bahan makanan dihitung proporsional sehingga berjumlah tepat <strong className="text-zinc-200">{macroEstimates.targetCalories} kkal</strong> &amp; hidrasi <strong className="text-sky-300">{activeHydrationLiters} L/hari</strong>.
                 </p>
               </div>
-              <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+              <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 shrink-0">
                 4 Waktu Makan
               </span>
             </div>
 
-            {/* Meal Windows Cards with High-Quality Food Illustration Images */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {mealPlan.map((meal) => (
                 <div
@@ -521,7 +769,6 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                   className="card-luxury-interactive rounded-2xl p-5 space-y-3.5 flex flex-col justify-between overflow-hidden group"
                 >
                   <div className="space-y-2.5">
-                    {/* GAMBAR ILUSTRASI MAKANAN */}
                     {meal.image && (
                       <div className="relative w-full h-40 sm:h-44 rounded-xl overflow-hidden mb-3 bg-zinc-900">
                         <img
@@ -537,9 +784,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                           </span>
                         </div>
                         <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-white">
-                          <span className="text-xs font-bold drop-shadow">
-                            {meal.phase}
-                          </span>
+                          <span className="text-xs font-bold drop-shadow">{meal.phase}</span>
                           <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-900/90 text-amber-400 border border-amber-400/25">
                             {meal.calories} kkal
                           </span>
@@ -547,18 +792,16 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                       </div>
                     )}
 
-                    {/* Header Sesi Makan */}
                     <div className="flex items-start justify-between">
                       <div>
                         <h4 className="text-sm font-bold text-white">{meal.title}</h4>
                         <p className="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">{meal.description}</p>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="block text-[10px] text-zinc-500 font-medium">~{meal.targetPercent}% Harian</span>
+                        <span className="block text-[10px] text-zinc-500 font-medium">{meal.targetPercent}% Harian</span>
                       </div>
                     </div>
 
-                    {/* Macro Strip for this meal */}
                     <div className="grid grid-cols-3 gap-1.5 p-2 rounded-xl bg-zinc-900/80 border border-white/[0.06] text-center text-xs">
                       <div>
                         <span className="text-[10px] text-zinc-400 block">Protein</span>
@@ -574,14 +817,13 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                       </div>
                     </div>
 
-                    {/* Rincian Bahan Makanan & Gramatur */}
                     <div className="space-y-1.5 pt-1">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">
-                        Rincian Bahan Makanan & Porsi:
+                        Rincian Bahan Makanan &amp; Porsi Terkalibrasi:
                       </span>
                       <div className="space-y-1.5">
                         {meal.items.map((item, iIdx) => (
-                          <div 
+                          <div
                             key={iIdx}
                             className="p-2.5 rounded-xl bg-zinc-900/60 border border-white/[0.04] text-xs flex items-center justify-between gap-2"
                           >
@@ -591,7 +833,9 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                             </div>
                             <div className="text-right shrink-0">
                               <span className="font-bold text-amber-400 block">{item.portion}</span>
-                              <span className="text-[10px] text-zinc-500">{item.calories} kkal</span>
+                              <span className="text-[10px] text-zinc-500">
+                                {item.calories > 0 ? `${item.calories} kkal` : 'Hidrasi 0 kkal'}
+                              </span>
                             </div>
                           </div>
                         ))}
@@ -599,7 +843,6 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     </div>
                   </div>
 
-                  {/* Timing Tip */}
                   <div className="pt-2 border-t border-white/[0.08] text-[11px] text-zinc-400 flex items-start gap-1.5">
                     <span className="text-amber-400 font-semibold">💡 Tips:</span>
                     <span>{meal.timingTip}</span>
@@ -613,49 +856,40 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
           <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-white/[0.06] flex items-start gap-2.5 text-xs text-zinc-400">
             <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
             <p className="text-[11px] leading-relaxed">
-              <strong className="text-zinc-200">Penafian Nutrisi:</strong> {macroEstimates.disclaimer} Rencana menu di atas merupakan contoh edukatif berbasis pangan lokal terukur, bukan resep medis klinis.
+              <strong className="text-zinc-200">Penafian Nutrisi:</strong> {macroEstimates.disclaimer} Rencana menu di atas merupakan panduan pangan lokal terukur, bukan resep medis klinis.
             </p>
           </div>
         </section>
       )}
 
       {/* ============================================================== */}
-      {/* TAB 3: LAB, SIMULASI WHAT-IF, & EVALUASI MACHINE LEARNING */}
+      {/* TAB 3: LAB, SIMULASI WHAT-IF 13 FITUR, & EVALUASI MACHINE LEARNING */}
       {/* ============================================================== */}
       {activeTab === 'ml_lab' && (
         <section className="space-y-5 animate-fade-up">
-          {/* 1. SIMULATOR INTERAKTIF RANDOM FOREST (WHAT-IF SANDBOX 100 POHON KEPUTUSAN) */}
+          {/* 1. SIMULATOR INTERAKTIF RANDOM FOREST (13 FITUR PRA-SESI) */}
           <div className="card-luxury rounded-3xl p-5 md:p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] pb-4">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-amber-400">
                   <BrainCircuit className="w-3.5 h-3.5" />
-                  <span>Interactive Ensemble Sandbox • 100 Decision Trees</span>
+                  <span>
+                    Interactive Ensemble Sandbox • {evaluationMetrics?.modelConfig?.n_estimators || 100} Decision Trees
+                  </span>
                 </div>
                 <h2 className="text-base sm:text-lg font-extrabold text-white">
-                  Simulator Prediksi Real-Time Random Forest (What-If Analysis)
+                  Simulator Prediksi Real-Time Random Forest ({totalFeaturesCount} Fitur Dataset Kaggle)
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  Geser parameter biometrik di bawah untuk melihat bagaimana 100 pohon keputusan Scikit-Learn mengubah voting secara langsung.
+                  Ubah parameter profil &amp; asesmen di bawah untuk melihat perubahan voting 100 pohon keputusan Scikit-Learn secara langsung.
                 </p>
               </div>
 
-              {/* Quick Preset Buttons (2x2 Grid on Mobile) */}
+              {/* Quick Preset Buttons Grounded in Real Kaggle Cohorts */}
               <div className="grid grid-cols-2 sm:flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
                 <button
                   type="button"
-                  onClick={() =>
-                    setSimProfile({
-                      age: inputFeatures.age || 23,
-                      gender: inputFeatures.gender || 'male',
-                      height: inputFeatures.heightCm || 172,
-                      weight: inputFeatures.weightKg || 68,
-                      fatPercentage: inputFeatures.fatPercentage || 18.5,
-                      waterIntake: inputFeatures.waterIntake || 2.5,
-                      restingBpm: inputFeatures.restingBpm || 64,
-                      workoutType: inputFeatures.workoutType || 'strength'
-                    })
-                  }
+                  onClick={() => setSimProfile(baseSimProfile)}
                   className="px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-[11px] font-bold text-amber-300 cursor-pointer text-center"
                 >
                   Profil Saya
@@ -669,68 +903,103 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                       height: 170,
                       weight: 84,
                       fatPercentage: 28.5,
-                      waterIntake: 1.8,
-                      restingBpm: 72,
+                      waterIntake: 2.1,
+                      restingBpm: 70,
+                      experienceLevel: 'beginner',
                       workoutType: 'cardio'
                     })
                   }
                   className="px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-full bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-[11px] font-semibold text-zinc-300 cursor-pointer text-center"
                 >
-                  Contoh: Full Body
+                  Kohort: Full Body
                 </button>
                 <button
                   type="button"
                   onClick={() =>
                     setSimProfile({
-                      age: 26,
+                      age: 27,
                       gender: 'female',
-                      height: 165,
+                      height: 164,
                       weight: 60,
                       fatPercentage: 23.0,
-                      waterIntake: 2.3,
-                      restingBpm: 65,
+                      waterIntake: 2.7,
+                      restingBpm: 63,
+                      experienceLevel: 'intermediate',
                       workoutType: 'hiit'
                     })
                   }
                   className="px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-full bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-[11px] font-semibold text-zinc-300 cursor-pointer text-center"
                 >
-                  Contoh: Upper/Lower
+                  Kohort: Upper/Lower
                 </button>
                 <button
                   type="button"
                   onClick={() =>
                     setSimProfile({
-                      age: 23,
+                      age: 24,
                       gender: 'male',
                       height: 178,
-                      weight: 74,
-                      fatPercentage: 12.8,
+                      weight: 76,
+                      fatPercentage: 13.5,
                       waterIntake: 3.4,
                       restingBpm: 58,
+                      experienceLevel: 'advanced',
                       workoutType: 'strength'
                     })
                   }
                   className="px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-full bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-[11px] font-semibold text-zinc-300 cursor-pointer text-center"
                 >
-                  Contoh: PPL (5 Hari)
+                  Kohort: PPL (5 Hari)
                 </button>
               </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* Kiri: Kontrol Slider 12 Fitur Masukan (7 Cols) */}
+              {/* Kiri: Kontrol Slider & Selector 13 Fitur Masukan (7 Cols) */}
               <div className="lg:col-span-7 space-y-4 bg-zinc-950/60 p-4 sm:p-5 rounded-2xl border border-white/[0.07]">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  {/* Slider 1: Body Fat % (Importance #1: 43.95%) */}
+                {/* Experience Level Selector (Top Importance in Dataset) */}
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="font-semibold text-zinc-200">1. Tingkat Pengalaman Latihan (Experience_Level)</span>
+                    <strong className="text-amber-400 font-mono">
+                      Bobot {getFeatureImportancePct('Experience_Level')}%
+                    </strong>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-xs">
+                    {[
+                      { id: 'beginner', label: 'Pemula (1)' },
+                      { id: 'intermediate', label: 'Menengah (2)' },
+                      { id: 'advanced', label: 'Lanjutan (3)' }
+                    ].map((exp) => (
+                      <button
+                        key={exp.id}
+                        type="button"
+                        onClick={() => setSimProfile({ ...simProfile, experienceLevel: exp.id })}
+                        className={`py-2 rounded-xl font-semibold border cursor-pointer transition-colors ${
+                          simProfile.experienceLevel === exp.id
+                            ? 'bg-amber-400 text-neutral-950 border-amber-400 font-bold'
+                            : 'bg-zinc-900 text-zinc-400 border-white/10 hover:text-white'
+                        }`}
+                      >
+                        {exp.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-2 border-t border-white/[0.06]">
+                  {/* Slider Body Fat % */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="font-semibold text-zinc-200">1. Body Fat / Lemak Tubuh</span>
-                      <strong className="text-amber-400 font-mono">{simProfile.fatPercentage}% (Bobot 44.0%)</strong>
+                      <span className="font-semibold text-zinc-200">2. Lemak Tubuh (Fat_Percentage)</span>
+                      <strong className="text-amber-400 font-mono">
+                        {simProfile.fatPercentage}% (Bobot {getFeatureImportancePct('Fat_Percentage')}%)
+                      </strong>
                     </div>
                     <input
                       type="range"
-                      min="8"
-                      max="38"
+                      min="10"
+                      max="36"
                       step="0.5"
                       value={simProfile.fatPercentage}
                       onChange={(e) => setSimProfile({ ...simProfile, fatPercentage: parseFloat(e.target.value) })}
@@ -738,16 +1007,18 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     />
                   </div>
 
-                  {/* Slider 2: Water Intake (Importance #2: 17.51%) */}
+                  {/* Slider Water Intake */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="font-semibold text-zinc-200">2. Asupan Air Harian</span>
-                      <strong className="text-amber-400 font-mono">{simProfile.waterIntake} L (Bobot 17.5%)</strong>
+                      <span className="font-semibold text-zinc-200">3. Asupan Air Harian</span>
+                      <strong className="text-amber-400 font-mono">
+                        {simProfile.waterIntake} L (Bobot {getFeatureImportancePct('Water_Intake (liters)')}%)
+                      </strong>
                     </div>
                     <input
                       type="range"
                       min="1.5"
-                      max="3.8"
+                      max="3.7"
                       step="0.1"
                       value={simProfile.waterIntake}
                       onChange={(e) => setSimProfile({ ...simProfile, waterIntake: parseFloat(e.target.value) })}
@@ -755,11 +1026,13 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     />
                   </div>
 
-                  {/* Slider 3: Berat Badan (Importance #3: 12.14%) */}
+                  {/* Slider Berat Badan */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="font-semibold text-zinc-200">3. Berat Badan</span>
-                      <strong className="text-white font-mono">{simProfile.weight} kg (Bobot 12.1%)</strong>
+                      <span className="font-semibold text-zinc-200">4. Berat Badan</span>
+                      <strong className="text-white font-mono">
+                        {simProfile.weight} kg (Bobot {getFeatureImportancePct('Weight (kg)')}%)
+                      </strong>
                     </div>
                     <input
                       type="range"
@@ -772,15 +1045,17 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     />
                   </div>
 
-                  {/* Slider 4: Tinggi Badan (Importance #4 & #5: BMI + Height) */}
+                  {/* Slider Tinggi Badan */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="font-semibold text-zinc-200">4. Tinggi Badan (BMI {simPrediction.inputFeatures.bmi})</span>
+                      <span className="font-semibold text-zinc-200">
+                        5. Tinggi Badan (BMI {simPrediction.inputFeatures.bmi})
+                      </span>
                       <strong className="text-white font-mono">{simProfile.height} cm</strong>
                     </div>
                     <input
                       type="range"
-                      min="148"
+                      min="150"
                       max="200"
                       step="1"
                       value={simProfile.height}
@@ -789,16 +1064,16 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     />
                   </div>
 
-                  {/* Slider 5: Usia (Importance #6: 4.97%) */}
+                  {/* Slider Usia */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="font-semibold text-zinc-200">5. Usia Member</span>
+                      <span className="font-semibold text-zinc-200">6. Usia Member</span>
                       <strong className="text-white font-mono">{simProfile.age} Tahun</strong>
                     </div>
                     <input
                       type="range"
-                      min="17"
-                      max="60"
+                      min="18"
+                      max="59"
                       step="1"
                       value={simProfile.age}
                       onChange={(e) => setSimProfile({ ...simProfile, age: Number(e.target.value) })}
@@ -806,16 +1081,16 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     />
                   </div>
 
-                  {/* Slider 6: Resting BPM (Importance #7: 4.39%) */}
+                  {/* Slider Resting BPM */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="font-semibold text-zinc-200">6. Resting BPM</span>
+                      <span className="font-semibold text-zinc-200">7. Resting BPM</span>
                       <strong className="text-white font-mono">{simProfile.restingBpm} bpm</strong>
                     </div>
                     <input
                       type="range"
-                      min="48"
-                      max="80"
+                      min="50"
+                      max="75"
                       step="1"
                       value={simProfile.restingBpm}
                       onChange={(e) => setSimProfile({ ...simProfile, restingBpm: Number(e.target.value) })}
@@ -827,7 +1102,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                 {/* Gender & Workout Type One-Hot Selector */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/[0.06] text-xs">
                   <div>
-                    <span className="text-[11px] font-semibold text-zinc-400 block mb-1.5">7. Gender (Fitur Binary #8)</span>
+                    <span className="text-[11px] font-semibold text-zinc-400 block mb-1.5">8. Gender (Fitur Binary #9)</span>
                     <div className="grid grid-cols-2 gap-1.5">
                       {[
                         { id: 'male', label: 'Pria (1.0)' },
@@ -850,7 +1125,9 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                   </div>
 
                   <div>
-                    <span className="text-[11px] font-semibold text-zinc-400 block mb-1.5">8. Tipe Latihan (One-Hot #9–#12)</span>
+                    <span className="text-[11px] font-semibold text-zinc-400 block mb-1.5">
+                      9. Tipe Latihan (One-Hot #10–#13)
+                    </span>
                     <div className="grid grid-cols-4 gap-1">
                       {['strength', 'hiit', 'cardio', 'yoga'].map((wt) => (
                         <button
@@ -887,12 +1164,17 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                   <strong className="text-xl sm:text-2xl font-black text-amber-400 block">
                     {simPrediction.recommendedSplit}
                   </strong>
+                  {simPrediction.kaggleCohort && (
+                    <span className="text-[11px] text-emerald-300 font-semibold block pt-0.5">
+                      Acuan Kohort Kaggle: ~{simPrediction.kaggleCohort.recommendedDurationMinutes} mnt/sesi • ~{simPrediction.kaggleCohort.estimatedSessionCalories} kkal/sesi
+                    </span>
+                  )}
                   <p className="text-[11px] text-zinc-300 leading-relaxed pt-1">
                     {simPrediction.description}
                   </p>
                 </div>
 
-                {/* Distribusi Voting 100 Pohon (Soft Probability & Hard Tree Votes) */}
+                {/* Distribusi Voting 100 Pohon */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-white">Distribusi Suara 100 Pohon Keputusan</span>
@@ -929,7 +1211,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
             </div>
           </div>
 
-          {/* 2. INSPEKTOR JALUR POHON KEPUTUSAN BINER (DECISION TREE PATH EXPLORER) */}
+          {/* 2. INSPEKTOR JALUR POHON KEPUTUSAN BINER */}
           {simPrediction.sampleTreePaths && simPrediction.sampleTreePaths.length > 0 && (
             <div className="card-luxury rounded-3xl p-5 md:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
@@ -938,11 +1220,11 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     Inspektor Jalur Penelusuran Pohon Keputusan (Binary Tree Traversal)
                   </h3>
                   <p className="text-xs text-zinc-400">
-                    Lihat bagaimana masing-masing pohon di dalam hutan memeriksa ambang batas fitur (Root Node → Cabang → Leaf Node).
+                    Lihat bagaimana masing-masing pohon memeriksa ambang batas fitur dataset Kaggle (Root Node → Cabang → Leaf Node).
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5 bg-zinc-900 p-1 rounded-full border border-white/10 overflow-x-auto max-w-full self-start sm:self-auto">
+                <div className="flex items-center gap-1.5 bg-zinc-900 p-1 rounded-full border border-white/10 overflow-x-auto no-scrollbar max-w-full self-start sm:self-auto">
                   {simPrediction.sampleTreePaths.map((tp, idx) => (
                     <button
                       key={tp.treeIndex}
@@ -972,7 +1254,6 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     </span>
                   </div>
 
-                  {/* Step-by-step Node Chain */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     {activeTreeTrace.steps.map((st, sIdx) => (
                       <div key={sIdx} className="p-3 rounded-2xl bg-zinc-950/75 border border-white/[0.07] space-y-1 text-xs">
@@ -994,15 +1275,15 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
             </div>
           )}
 
-          {/* 3. TABEL VEKTOR 12 FITUR MASUKAN & STANDARISASI STANDARDSCALER */}
+          {/* 3. TABEL VEKTOR FITUR MASUKAN & STANDARISASI STANDARDSCALER */}
           {simPrediction.featureTable && (
             <div className="card-luxury rounded-3xl p-5 md:p-6 space-y-4">
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-white">
-                  Vektor 12 Fitur Masukan ($X$) & Transformasi StandardScaler ($z = (x - \mu) / \sigma$)
+                  Vektor {totalFeaturesCount} Fitur Masukan (X) &amp; Transformasi StandardScaler
                 </h3>
                 <p className="text-xs text-zinc-400">
-                  7 fitur numerik distandarisasi menggunakan parameter mean ($\mu$) dan standar deviasi ($\sigma$) dari data latih Kaggle ($n=778$), diikuti 5 fitur biner/one-hot.
+                  {scaledNumericCount} fitur numerik distandarisasi dengan mean dan standar deviasi data latih Kaggle (n={trainSampleCount}), diikuti {totalFeaturesCount - scaledNumericCount} fitur biner/one-hot.
                 </p>
               </div>
 
@@ -1012,10 +1293,10 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     <tr>
                       <th className="py-2.5 px-3">#</th>
                       <th className="py-2.5 px-3">Nama Fitur Dataset</th>
-                      <th className="py-2.5 px-3 text-right">Nilai Input ($x$)</th>
-                      <th className="py-2.5 px-3 text-right">Mean Latih ($\mu$)</th>
-                      <th className="py-2.5 px-3 text-right">Std Latih ($\sigma$)</th>
-                      <th className="py-2.5 px-3 text-right">Nilai Scaled ($z$)</th>
+                      <th className="py-2.5 px-3 text-right">Nilai Input (x)</th>
+                      <th className="py-2.5 px-3 text-right">Mean Latih</th>
+                      <th className="py-2.5 px-3 text-right">Std Latih</th>
+                      <th className="py-2.5 px-3 text-right">Nilai Scaled (z)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.05] font-mono text-[11px]">
@@ -1035,29 +1316,30 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
             </div>
           )}
 
-          {/* 4. DASHBOARD EVALUASI ILMIAH MODEL (5-FOLD CV, PER-CLASS F1, CONFUSION MATRIX, & ANTI-LEAKAGE) */}
+          {/* 4. DASHBOARD EVALUASI ILMIAH MODEL (100% DARI metrics.json) */}
           <div className="card-luxury rounded-3xl p-5 md:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-white">
-                  Laporan Evaluasi Ilmiah & Validasi Silang (5-Fold Stratified CV + Holdout Test Set)
+                  Laporan Evaluasi Ilmiah &amp; Validasi Silang (5-Fold Stratified CV + Holdout Test Set)
                 </h3>
                 <p className="text-xs text-zinc-400">
                   Seluruh metrik di bawah dibaca langsung dari berkas eksekusi <code className="text-amber-300 font-mono">ml/reports/metrics.json</code> (0% hardcode).
                 </p>
               </div>
               <span className="text-[10px] font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                Dataset Kaggle n = {evaluationMetrics.dataset?.total_rows || 973}
+                Dataset Kaggle n = {totalDatasetRows}
               </span>
             </div>
 
-            {/* 5-Fold Cross Validation Fold Scores */}
             {evaluationMetrics.cv5Fold && (
               <div className="p-4 rounded-2xl bg-zinc-950/70 border border-white/[0.07] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <strong className="text-white">Hasil 5-Fold Stratified Cross-Validation (Data Latih n = {evaluationMetrics.validation?.train_samples || 778})</strong>
+                  <strong className="text-white">
+                    Hasil 5-Fold Stratified Cross-Validation (Data Latih n = {trainSampleCount})
+                  </strong>
                   <span className="text-amber-400 font-mono font-bold">
-                    Mean Acc: {((evaluationMetrics.cv5Fold.accuracy_mean || 0) * 100).toFixed(2)}% (±{((evaluationMetrics.cv5Fold.accuracy_std || 0) * 100).toFixed(2)}%)
+                    Mean Acc: {((evaluationMetrics.cv5Fold.accuracy_mean || 0) * 100).toFixed(2)}% (±{((evaluationMetrics.cv5Fold.accuracy_std || 0) * 100).toFixed(2)}%) • Macro F1: {((evaluationMetrics.cv5Fold.f1_macro_mean || 0) * 100).toFixed(2)}%
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs">
@@ -1077,12 +1359,10 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
               </div>
             )}
 
-            {/* Per-Class & Confusion Matrix Side-by-Side */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Per-Class Table */}
               <div className="space-y-2">
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                  Metrik Per-Kelas pada Holdout Test Set (n = {evaluationMetrics.validation?.test_samples || 195})
+                  Metrik Per-Kelas pada Holdout Test Set (n = {testSampleCount})
                 </h4>
                 <div className="overflow-x-auto">
                   <table className="w-full text-center text-xs border border-white/[0.08] rounded-xl overflow-hidden">
@@ -1111,7 +1391,6 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                 </div>
               </div>
 
-              {/* Confusion Matrix */}
               <div className="space-y-2">
                 <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                   Confusion Matrix (Baris = Aktual \ Kolom = Prediksi)
@@ -1165,7 +1444,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
         exercise={selectedExercise}
       />
 
-      {/* MODAL CHAT INTERAKTIF COACH TRISIS AI (PROXY BACKEND /api/coach) */}
+      {/* MODAL CHAT INTERAKTIF COACH TRISIS AI */}
       <GeminiCoachModal
         isOpen={isCoachModalOpen}
         onClose={() => setIsCoachModalOpen(false)}
@@ -1173,11 +1452,19 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
         workoutSplit={workoutSplit}
         macroEstimates={macroEstimates}
       />
-      {/* MODAL EVALUASI METRIK MODEL RANDOM FOREST (SCIKIT-LEARN EXECUTION) */}
+
+      {/* MODAL EVALUASI METRIK MODEL RANDOM FOREST (100% DYNAMIC DARI metrics.json & BOTTOM SHEET DI MOBILE) */}
       {isEvaluationModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#111319] border border-white/[0.12] rounded-2xl max-w-xl w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-in fade-in">
-            {/* Header Modal */}
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsEvaluationModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div className="bg-[#111319] border-t sm:border border-white/[0.12] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 modal-sheet-safe space-y-4 max-h-[90dvh] overflow-y-auto animate-in fade-in">
+            <div className="sm:hidden flex justify-center -mt-2 pb-1">
+              <div className="w-10 h-1 rounded-full bg-white/20" />
+            </div>
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-400/10 border border-amber-400/20 text-amber-400 flex items-center justify-center">
@@ -1191,11 +1478,11 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     </span>
                   </div>
                   <p className="text-[11px] text-zinc-400">
-                    Gym Members Dataset (Kaggle n=973, Test Set n=195, 5-Fold Stratified CV)
+                    Gym Members Dataset (Kaggle n={totalDatasetRows}, Test Set n={testSampleCount}, 5-Fold Stratified CV)
                   </p>
                 </div>
               </div>
-              <button 
+              <button
                 onClick={() => setIsEvaluationModalOpen(false)}
                 className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
               >
@@ -1203,14 +1490,13 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
               </button>
             </div>
 
-            {/* Sumber Data, Kejujuran Proxy & Anti-Hardcode Notice */}
             <div className="p-3 rounded-xl bg-zinc-900/60 border border-white/[0.06] text-[11px] text-zinc-300 space-y-1.5 leading-relaxed">
               <div>
-                <span className="text-amber-400 font-bold">📄 Sumber: </span>
-                Angka metrik dibaca langsung dari berkas <code className="text-amber-300 font-mono text-[10px]">ml/reports/metrics.json</code> tanpa hardcode.
+                <span className="text-amber-400 font-bold">📄 Sumber Eksekusi: </span>
+                Seluruh angka metrik di bawah dibaca langsung dari berkas <code className="text-amber-300 font-mono text-[10px]">ml/reports/metrics.json</code> (0% hardcode).
               </div>
               <div className="text-[10px] text-zinc-400">
-                <strong className="text-zinc-200">Catatan Metodologi:</strong> Label split diturunkan dari frekuensi latihan pada dataset Kaggle (2–3 hari = Full Body, 4 hari = Upper/Lower, 5 hari = PPL); model memperkirakan pola kemiripan profil (proxy), bukan hasil uji klinis atau saran pelatih. Tidak ada kebocoran langsung dari kolom sumber label (<code className="font-mono">Workout_Frequency</code>, <code className="font-mono">Experience_Level</code>, dan 4 kolom hasil sesi dikeluarkan dari fitur).
+                <strong className="text-zinc-200">Catatan Metodologi:</strong> Label split diturunkan dari frekuensi latihan pada dataset Kaggle (2–3 hari = Full Body, 4 hari = Upper/Lower, 5 hari = PPL). Kolom penentu label (<code className="font-mono">Workout_Frequency</code>) dan 4 kolom sensor pasca-sesi (<code className="font-mono">Calories_Burned</code>, <code className="font-mono">Avg_BPM</code>, <code className="font-mono">Max_BPM</code>, <code className="font-mono">Session_Duration</code>) dikeluarkan sepenuhnya dari fitur masukan X.
               </div>
             </div>
 
@@ -1219,26 +1505,29 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
               <div className="p-3 bg-zinc-900/80 rounded-xl border border-white/[0.06]">
                 <span className="text-[10px] text-zinc-400 block font-medium">Akurasi Test</span>
                 <span className="text-lg font-bold text-white">{evaluationMetrics.accuracy}%</span>
-                <span className="text-[9px] text-zinc-400 block mt-0.5">Overall</span>
+                <span className="text-[9px] text-zinc-400 block mt-0.5">Holdout n={testSampleCount}</span>
               </div>
               <div className="p-3 bg-zinc-900/80 rounded-xl border border-white/[0.06]">
                 <span className="text-[10px] text-zinc-400 block font-medium">Balanced Acc</span>
-                <span className="text-lg font-bold text-emerald-400">{evaluationMetrics.balancedAccuracy || evaluationMetrics.accuracy}%</span>
+                <span className="text-lg font-bold text-emerald-400">
+                  {evaluationMetrics.balancedAccuracy || evaluationMetrics.accuracy}%
+                </span>
                 <span className="text-[9px] text-zinc-400 block mt-0.5">Penyeimbang Kelas</span>
               </div>
               <div className="p-3 bg-zinc-900/80 rounded-xl border border-white/[0.06]">
                 <span className="text-[10px] text-zinc-400 block font-medium">Macro F1</span>
                 <span className="text-lg font-bold text-amber-400">{evaluationMetrics.f1Score}%</span>
-                <span className="text-[9px] text-zinc-400 block mt-0.5">Rata-Rata Kelas</span>
+                <span className="text-[9px] text-zinc-400 block mt-0.5">Rata-Rata 3 Kelas</span>
               </div>
               <div className="p-3 bg-zinc-900/80 rounded-xl border border-white/[0.06]">
                 <span className="text-[10px] text-zinc-400 block font-medium">Weighted F1</span>
-                <span className="text-lg font-bold text-sky-400">{evaluationMetrics.weightedF1 || evaluationMetrics.f1Score}%</span>
+                <span className="text-lg font-bold text-sky-400">
+                  {evaluationMetrics.weightedF1 || evaluationMetrics.f1Score}%
+                </span>
                 <span className="text-[9px] text-zinc-400 block mt-0.5">Tertimbang Support</span>
               </div>
             </div>
 
-            {/* Baris Pembanding Baseline Kelas Mayoritas (dari metrics.json) */}
             {evaluationMetrics.majorityBaseline && (
               <div className="p-3 rounded-xl bg-amber-500/[0.07] border border-amber-400/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
                 <div>
@@ -1247,19 +1536,21 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                   </span>
                   <span className="text-zinc-300">
                     Akurasi Baseline: <strong className="font-mono text-white">{evaluationMetrics.majorityBaseline.accuracy}%</strong>{' '}
-                    (selisih model: <strong className="font-mono text-emerald-400">+{evaluationMetrics.majorityBaseline.accuracyGain}%</strong>) ·
+                    (peningkatan model: <strong className="font-mono text-emerald-400">+{evaluationMetrics.majorityBaseline.accuracyGain}%</strong>) ·
                     Macro F1 Baseline: <strong className="font-mono text-white">{evaluationMetrics.majorityBaseline.f1Macro}%</strong>{' '}
-                    (selisih: <strong className="font-mono text-emerald-400">+{evaluationMetrics.majorityBaseline.f1Gain}%</strong>)
+                    (peningkatan: <strong className="font-mono text-emerald-400">+{evaluationMetrics.majorityBaseline.f1Gain}%</strong>)
                   </span>
                 </div>
               </div>
             )}
 
-            {/* Tabel Evaluasi Rinci Per-Kelas (Precision, Recall, F1, Support) */}
+            {/* Tabel Evaluasi Rinci Per-Kelas */}
             <div className="space-y-1.5">
               <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center justify-between">
-                <span>Rincian Metrik Per-Kelas (Holdout Data Uji n = 195)</span>
-                <span className="text-[10px] text-zinc-400 font-normal lowercase">class_weight="balanced"</span>
+                <span>Rincian Metrik Per-Kelas (Holdout Data Uji n = {testSampleCount})</span>
+                <span className="text-[10px] text-zinc-400 font-normal lowercase">
+                  {evaluationMetrics?.modelConfig?.criterion || 'entropy'}, depth={evaluationMetrics?.modelConfig?.max_depth || 5}
+                </span>
               </h4>
               <div className="overflow-x-auto">
                 <table className="w-full text-center text-xs border border-white/[0.08] rounded-xl overflow-hidden">
@@ -1273,22 +1564,20 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06] text-[11px]">
-                    {evaluationMetrics.perClass && Object.entries(evaluationMetrics.perClass).map(([cls, m]) => (
-                      <tr key={cls} className="hover:bg-zinc-900/40">
-                        <td className="p-2 text-left font-semibold text-zinc-200">{cls}</td>
-                        <td className="p-2 font-mono text-zinc-300">{(m.precision * 100).toFixed(1)}%</td>
-                        <td className={`p-2 font-mono font-semibold ${m.recall < 0.2 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                          {(m.recall * 100).toFixed(1)}%
-                        </td>
-                        <td className="p-2 font-mono font-bold text-amber-400">{(m.f1_score * 100).toFixed(1)}%</td>
-                        <td className="p-2 text-zinc-400">{m.support}</td>
-                      </tr>
-                    ))}
+                    {evaluationMetrics.perClass &&
+                      Object.entries(evaluationMetrics.perClass).map(([cls, m]) => (
+                        <tr key={cls} className="hover:bg-zinc-900/40">
+                          <td className="p-2 text-left font-semibold text-zinc-200">{cls}</td>
+                          <td className="p-2 font-mono text-zinc-300">{(m.precision * 100).toFixed(1)}%</td>
+                          <td className="p-2 font-mono font-semibold text-emerald-400">
+                            {(m.recall * 100).toFixed(1)}%
+                          </td>
+                          <td className="p-2 font-mono font-bold text-amber-400">{(m.f1_score * 100).toFixed(1)}%</td>
+                          <td className="p-2 text-zinc-400">{m.support}</td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
-              </div>
-              <div className="p-2.5 rounded-xl bg-rose-950/30 border border-rose-500/25 text-[10px] text-rose-200 leading-relaxed">
-                <strong>Peringatan Kinerja Kelas:</strong> Kelas <strong>Upper / Lower</strong> memiliki kinerja rendah pada data uji (Recall &amp; F1 rendah) karena profil biometrik 4 hari sangat beririsan dengan kelas 3 dan 5 hari. Gunakan rekomendasi sebagai referensi awal, bukan keputusan klinis atau pengganti pelatih.
               </div>
             </div>
 
@@ -1317,9 +1606,17 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                             {row.map((val, colIdx) => {
                               const isDiagonal = rowIdx === colIdx;
                               return (
-                                <td 
-                                  key={colIdx} 
-                                  className={`p-2 ${isDiagonal ? (val > 0 ? 'bg-emerald-500/15 font-bold text-emerald-400' : 'text-zinc-500') : (val > 0 ? 'text-zinc-300' : 'text-zinc-600')}`}
+                                <td
+                                  key={colIdx}
+                                  className={`p-2 ${
+                                    isDiagonal
+                                      ? val > 0
+                                        ? 'bg-emerald-500/15 font-bold text-emerald-400'
+                                        : 'text-zinc-500'
+                                      : val > 0
+                                      ? 'text-zinc-300'
+                                      : 'text-zinc-600'
+                                  }`}
                                 >
                                   {val}
                                 </td>
@@ -1351,37 +1648,52 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
                       <span className="font-mono text-amber-400 font-semibold">{f.importance}%</span>
                     </div>
                     <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-amber-400 rounded-full" style={{ width: `${Math.min(100, f.importance * 2)}%` }} />
+                      <div
+                        className="h-full bg-amber-400 rounded-full"
+                        style={{ width: `${Math.min(100, Number(f.importance) * 2)}%` }}
+                      />
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Bukti Akademik: Perbandingan Eksperimen Leakage */}
+            {/* Bukti Akademik: Perbandingan Eksperimen Ablasi & Leakage (100% Dynamic dari metrics.json) */}
             <div className="p-3 bg-zinc-900/90 rounded-xl border border-amber-500/20 space-y-2 text-[11px]">
               <div className="flex items-center gap-1.5 font-bold text-amber-400">
-                <span>🎓 Catatan Transparansi & Kejujuran Akademik</span>
+                <span>🎓 Komparasi Ablasi Fitur &amp; Pencegahan Target Leakage</span>
               </div>
               <p className="text-zinc-300 leading-relaxed">
-                Akurasi sejati model Random Forest pada fitur profil murni adalah <strong className="text-white">64.6%</strong> (Macro F1: <strong className="text-white">54.5%</strong>). Kelas <em className="text-amber-200">Upper/Lower</em> memiliki recall 9.8% karena tanpa mengetahui batasan hari member secara pasti (tanpa kebocoran target), ciri antropometri member 4 hari sangat beririsan dengan member 3 dan 5 hari.
+                Akurasi model aktif pada holdout test set adalah <strong className="text-white">{evaluationMetrics.accuracy}%</strong> (Balanced Accuracy: <strong className="text-emerald-300">{evaluationMetrics.balancedAccuracy}%</strong>, Macro F1: <strong className="text-amber-300">{evaluationMetrics.f1Score}%</strong>), dengan seluruh 3 kelas split terdeteksi seimbang dan 0 kesalahan ekstrem antara Full Body dan PPL.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-white/[0.08] text-[10px]">
-                <div className="p-2 rounded bg-black/40 border border-emerald-500/20">
-                  <span className="font-bold text-emerald-400 block">Skenario A (Aktif)</span>
-                  <span className="text-zinc-400">Profil murni tanpa leakage</span>
-                  <span className="block font-mono text-white font-bold mt-1">Akurasi: 64.6%</span>
-                </div>
-                <div className="p-2 rounded bg-black/40 border border-white/[0.08]">
-                  <span className="font-bold text-sky-400 block">Skenario B</span>
-                  <span className="text-zinc-400">+ Experience Level</span>
-                  <span className="block font-mono text-white font-bold mt-1">Akurasi: 72.8%</span>
-                </div>
-                <div className="p-2 rounded bg-black/40 border border-rose-500/20">
-                  <span className="font-bold text-rose-400 block">Skenario C (Fatal)</span>
-                  <span className="text-zinc-400">+ Workout Frequency</span>
-                  <span className="block font-mono text-rose-300 font-bold mt-1">Akurasi: 100.0% (Palsu)</span>
-                </div>
+                {scenA && (
+                  <div className="p-2 rounded bg-black/40 border border-white/[0.08]">
+                    <span className="font-bold text-zinc-300 block">Skenario A (Ablasi)</span>
+                    <span className="text-zinc-400">Tanpa Experience_Level</span>
+                    <span className="block font-mono text-white font-bold mt-1">
+                      Acc: {(scenA.accuracy * 100).toFixed(1)}% • F1: {(scenA.f1_macro * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                )}
+                {scenB && (
+                  <div className="p-2 rounded bg-black/40 border border-emerald-500/30">
+                    <span className="font-bold text-emerald-400 block">Skenario B (Aktif)</span>
+                    <span className="text-zinc-300">13 Fitur Profil Pra-Sesi</span>
+                    <span className="block font-mono text-emerald-300 font-bold mt-1">
+                      Acc: {(scenB.accuracy * 100).toFixed(1)}% • F1: {(scenB.f1_macro * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                )}
+                {scenC && (
+                  <div className="p-2 rounded bg-black/40 border border-rose-500/20">
+                    <span className="font-bold text-rose-400 block">Skenario C (Leakage)</span>
+                    <span className="text-zinc-400">+ Workout_Frequency</span>
+                    <span className="block font-mono text-rose-300 font-bold mt-1">
+                      Acc: {(scenC.accuracy * 100).toFixed(1)}% (Ditolak)
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 

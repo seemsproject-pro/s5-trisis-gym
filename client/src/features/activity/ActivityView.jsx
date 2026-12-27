@@ -55,7 +55,7 @@ export default function ActivityView({ activities, onOpenCheckIn }) {
       {/* FULL-BLEED CINEMATIC HERO BANNER — RIWAYAT AKTIVITAS & PRESENSI */}
       {/* ============================================================== */}
       <ScrollReveal animation="animate__fadeInUp">
-        <section className="relative overflow-hidden rounded-3xl min-h-[205px] p-6 md:p-8 flex flex-col justify-between border border-white/12 shadow-2xl">
+        <section className="relative overflow-hidden rounded-3xl min-h-[205px] p-5 sm:p-6 md:p-8 flex flex-col justify-between border border-white/12 shadow-2xl">
           <div className="absolute inset-0 z-0 pointer-events-none select-none">
             <img
               src="/facilities/dumbbell-rack.jpg"
@@ -74,10 +74,10 @@ export default function ActivityView({ activities, onOpenCheckIn }) {
 
             <button
               onClick={onOpenCheckIn}
-              className="w-full sm:w-auto text-xs font-bold px-4 py-2.5 sm:py-2 rounded-full btn-gold-luxury flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[42px] sm:min-h-0 text-xs font-bold px-4 py-2.5 sm:py-2 rounded-full btn-gold-luxury flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <QrCode className="w-3.5 h-3.5 shrink-0" />
-              <span>Presensi QR Sekarang</span>
+              <span>Tampilkan QR Masuk Gym</span>
             </button>
           </div>
 
@@ -101,7 +101,7 @@ export default function ActivityView({ activities, onOpenCheckIn }) {
                 <button
                   key={f.id}
                   onClick={() => setActiveFilter(f.id)}
-                  className={`px-2 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-full whitespace-nowrap transition-all cursor-pointer text-center ${
+                  className={`min-h-[38px] sm:min-h-0 px-2 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-full whitespace-nowrap transition-all cursor-pointer text-center ${
                     activeFilter === f.id
                       ? 'bg-amber-400 text-neutral-950 font-bold shadow-sm'
                       : 'text-zinc-300 hover:text-white'
@@ -126,7 +126,7 @@ export default function ActivityView({ activities, onOpenCheckIn }) {
             <div>
               <h3 className="text-sm font-bold text-white">Belum Ada Aktivitas pada Kategori Ini</h3>
               <p className="text-xs text-zinc-400 mt-1">
-                Lakukan scan QR presensi saat tiba di Trisis Gym untuk mencatat kehadiran.
+                Tunjukkan QR member Anda ke kamera kasir saat tiba di Trisis Gym untuk mencatat kehadiran.
               </p>
             </div>
             <button
@@ -134,7 +134,7 @@ export default function ActivityView({ activities, onOpenCheckIn }) {
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full btn-gold-luxury font-bold text-xs cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>Check-In Sekarang</span>
+              <span>Tampilkan QR Masuk Gym</span>
             </button>
           </div>
         </ScrollReveal>

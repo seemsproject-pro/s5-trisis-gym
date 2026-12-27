@@ -239,6 +239,32 @@ export async function resetTodayCheckIn(req, res) {
   }
 }
 
+export async function adminDeleteCheckIn(req, res) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'ID presensi wajib disertakan.' });
+    }
+
+    if (isDbConnected) {
+      const [result] = await pool.query('DELETE FROM checkins WHERE id = ?', [id]);
+      if (!result || result.affectedRows === 0) {
+        return res.status(404).json({ success: false, message: 'Data log presensi tidak ditemukan.' });
+      }
+    } else {
+      const deleted = localStore.deleteCheckInById(id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Data log presensi tidak ditemukan.' });
+      }
+    }
+
+    return res.json({ success: true, message: 'Rekaman log presensi berhasil dihapus dari database.' });
+  } catch (error) {
+    console.error('adminDeleteCheckIn error:', error);
+    return res.status(500).json({ success: false, message: 'Gagal menghapus log presensi.' });
+  }
+}
+
 export async function adminPerformCheckIn(req, res) {
   try {
     const { userId, notes, method = 'QR_SCAN_KASIR' } = req.body;

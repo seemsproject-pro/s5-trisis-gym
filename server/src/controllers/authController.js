@@ -205,6 +205,23 @@ export async function login(req, res) {
       });
     }
 
+    // Pisahkan ketat portal Member vs Admin bila header X-Portal-Context disertakan
+    const portalContext = String(req.headers?.['x-portal-context'] || '').trim().toLowerCase();
+    if (portalContext === 'member' && user.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_MUST_USE_ADMIN_PORTAL',
+        message: 'Akun Administrator tidak dapat masuk melalui halaman Member. Silakan masuk di Portal Admin (/admin).'
+      });
+    }
+    if (portalContext === 'admin' && user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'MEMBER_CANNOT_USE_ADMIN_PORTAL',
+        message: 'Akun Member tidak memiliki hak akses Portal Admin. Silakan masuk di halaman Login Member (/login).'
+      });
+    }
+
     clearFailedAttempts(rateKey);
     const token = signSecureToken(user);
     const userPayload = buildUserPayload(user, membership, profile);
@@ -416,7 +433,7 @@ export async function logout(req, res) {
     const token = extractRequestToken(req);
     if (token) {
       const decoded = jwt.decode(token);
-      revokeJwtToken(token, decoded?.jti);
+      await revokeJwtToken(token, decoded?.jti);
     }
     clearSessionCookie(res, scope);
     return res.json({
@@ -468,7 +485,8 @@ async function verifyGoogleIdToken(idToken) {
 
 export async function googleLogin(req, res) {
   try {
-    const { credential } = req.body || {};
+    const { credential, intent } = req.body || {};
+    const authIntent = String(intent || 'login').trim().toLowerCase() === 'register' ? 'register' : 'login';
 
     if (!credential || typeof credential !== 'string') {
       return res.status(400).json({
@@ -526,6 +544,17 @@ export async function googleLogin(req, res) {
             message: 'Akun Administrator tidak dapat masuk melalui jalur Google. Gunakan portal /admin dengan kata sandi.'
           });
         }
+        if (authIntent === 'register') {
+          return res.status(409).json({
+            success: false,
+            code: 'ACCOUNT_ALREADY_EXISTS',
+            message: 'Akun Google ini sudah terdaftar sebagai member Trisis Gym. Silakan masuk melalui menu Login.'
+          });
+        }
+        if (!user.avatar_url && verifiedPicture) {
+          await pool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [verifiedPicture, user.id]).catch(() => {});
+          user.avatar_url = verifiedPicture;
+        }
         const [mRows] = await pool.query(
           'SELECT plan_id, plan_name, status, start_date, end_date FROM memberships WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
           [user.id]
@@ -538,6 +567,15 @@ export async function googleLogin(req, res) {
         );
         profile = pRows[0] || null;
       } else {
+        // Jika user memilih LOGIN tetapi email Google belum ada di database -> WAJIB DITOLAK (harus daftar dulu)
+        if (authIntent !== 'register') {
+          return res.status(404).json({
+            success: false,
+            code: 'ACCOUNT_NOT_REGISTERED',
+            message: 'Akun Google ini belum terdaftar di database Trisis Gym. Silakan daftar akun baru terlebih dahulu.'
+          });
+        }
+
         isNewUser = true;
         const userId = `usr_${crypto.randomUUID()}`;
         const randomNum = Math.floor(100 + Math.random() * 900);
@@ -583,9 +621,24 @@ export async function googleLogin(req, res) {
             message: 'Akun Administrator tidak dapat masuk melalui jalur Google. Gunakan portal /admin dengan kata sandi.'
           });
         }
+        if (authIntent === 'register') {
+          return res.status(409).json({
+            success: false,
+            code: 'ACCOUNT_ALREADY_EXISTS',
+            message: 'Akun Google ini sudah terdaftar sebagai member Trisis Gym. Silakan masuk melalui menu Login.'
+          });
+        }
         membership = localStore.getMembershipByUserId(user.id);
         profile = localStore.getProfileByUserId(user.id);
       } else {
+        if (authIntent !== 'register') {
+          return res.status(404).json({
+            success: false,
+            code: 'ACCOUNT_NOT_REGISTERED',
+            message: 'Akun Google ini belum terdaftar di database Trisis Gym. Silakan daftar akun baru terlebih dahulu.'
+          });
+        }
+
         isNewUser = true;
         const userId = `usr_${crypto.randomUUID()}`;
         const randomNum = Math.floor(100 + Math.random() * 900);
@@ -623,7 +676,7 @@ export async function googleLogin(req, res) {
     const userPayload = buildUserPayload(user, membership, profile);
     setSessionCookie(res, token, user.role === 'admin' ? 'admin' : 'member');
 
-    return res.json({
+    return res.status(isNewUser ? 201 : 200).json({
       success: true,
       message: isNewUser
         ? 'Akun Google berhasil didaftarkan! Silakan lengkapi profil Anda terlebih dahulu.'

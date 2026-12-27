@@ -123,7 +123,7 @@ export default function AdminScanResultCard({ scanResult, onReset }) {
         iconBox: 'bg-emerald-500/20 border-emerald-500/35 text-emerald-400',
         badge: 'bg-emerald-500/20 border-emerald-500/35 text-emerald-300',
         timeText: 'text-emerald-300',
-        badgeLabel: 'AKSES DIIZINKAN • PRESENSI TERCATAT',
+        badgeLabel: 'BOLEH MASUK GYM • MEMBER MASIH AKTIF',
         headline: 'SILAKAN MASUK! MEMBER AKTIF',
         Icon: CheckCircle2
       }
@@ -134,19 +134,19 @@ export default function AdminScanResultCard({ scanResult, onReset }) {
         iconBox: 'bg-sky-500/20 border-sky-500/35 text-sky-400',
         badge: 'bg-sky-500/20 border-sky-500/35 text-sky-300',
         timeText: 'text-sky-300',
-        badgeLabel: 'MEMBER AKTIF • SUDAH CHECK-IN HARI INI',
-        headline: 'SUDAH TERCATAT MASUK HARI INI',
+        badgeLabel: 'BOLEH MASUK GYM • SUDAH ABSEN HARI INI',
+        headline: 'MEMBER AKTIF — SUDAH SCAN HARI INI',
         Icon: UserCheck
       }
     : isExpired
     ? {
-        card: 'bg-amber-950/35 border-amber-500/55',
-        divider: 'border-amber-500/20',
-        iconBox: 'bg-amber-500/20 border-amber-500/35 text-amber-400',
-        badge: 'bg-rose-500/20 border-rose-500/35 text-rose-300',
-        timeText: 'text-amber-300',
-        badgeLabel: 'AKSES DITOLAK • MASA MEMBER HABIS',
-        headline: 'MEMBER SUDAH KADALUARSA',
+        card: 'bg-rose-950/40 border-rose-500/60',
+        divider: 'border-rose-500/25',
+        iconBox: 'bg-rose-500/20 border-rose-500/40 text-rose-400',
+        badge: 'bg-rose-500/25 border-rose-500/40 text-rose-200',
+        timeText: 'text-rose-300',
+        badgeLabel: 'TIDAK BISA MASUK GYM • MASA AKTIF HABIS',
+        headline: 'MEMBER SUDAH KADALUARSA — HARUS DIPERPANJANG!',
         Icon: AlertTriangle
       }
     : {
@@ -155,8 +155,8 @@ export default function AdminScanResultCard({ scanResult, onReset }) {
         iconBox: 'bg-rose-500/20 border-rose-500/35 text-rose-400',
         badge: 'bg-rose-500/20 border-rose-500/35 text-rose-300',
         timeText: 'text-rose-300',
-        badgeLabel: 'AKSES DITOLAK • BELUM PUNYA PAKET',
-        headline: 'MEMBER BELUM AKTIF / BELUM BAYAR',
+        badgeLabel: 'TIDAK BISA MASUK GYM • BELUM BAYAR PAKET',
+        headline: 'MEMBER BELUM AKTIF — WAJIB PILIH PAKET DULU',
         Icon: XCircle
       };
 
@@ -346,18 +346,18 @@ export default function AdminScanResultCard({ scanResult, onReset }) {
         </div>
       )}
 
-      {/* Footer Status Palang + Tombol Reset */}
+      {/* Footer Status Akses Masuk Gym + Tombol Reset */}
       <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-        <span className={`flex items-center gap-1.5 font-semibold ${isSuccess || isDuplicate ? 'text-emerald-300' : 'text-rose-300'}`}>
+        <span className={`flex items-center gap-1.5 font-bold ${isSuccess || isDuplicate ? 'text-emerald-300' : 'text-rose-300'}`}>
           {isSuccess || isDuplicate ? (
             <>
               <Unlock className="w-4 h-4 text-emerald-400" />
-              <span>{isSuccess ? 'Akses terbuka untuk 1 member' : 'Keanggotaan aktif (sudah absen hari ini)'}</span>
+              <span>{isSuccess ? 'DIIZINKAN MASUK GYM (Presensi tercatat)' : 'DIIZINKAN MASUK GYM (Sudah absen hari ini)'}</span>
             </>
           ) : (
             <>
               <Lock className="w-4 h-4 text-rose-400" />
-              <span>Palang akses tetap terkunci</span>
+              <span>{isExpired ? 'TIDAK BISA MASUK GYM — Wajib Perpanjang Paket' : 'TIDAK BISA MASUK GYM — Belum Bayar Paket'}</span>
             </>
           )}
         </span>

@@ -5,6 +5,7 @@
  */
 
 import { mockDataService } from './mockData.js';
+import { disableGoogleAutoSelect } from '../utils/googleAuth.js';
 
 async function loadClientRandomForest() {
   const mod = await import('./randomForestClient.js');
@@ -76,12 +77,21 @@ function saveSessionUser(user) {
 
 function clearSessionStorage(portalOverride) {
   const portal = portalOverride || getPortalContext();
-  localStorage.removeItem(LEGACY_TOKEN_KEY);
-  localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
-  localStorage.removeItem(getAuthStorageKey(portal));
-  if (portal === 'member') {
-    localStorage.removeItem('trisis_gym_profile');
-    mockDataService.logout();
+  try {
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+    localStorage.removeItem(getAuthStorageKey(portal));
+    if (portal === 'member') {
+      localStorage.removeItem('trisis_gym_profile');
+      disableGoogleAutoSelect();
+      mockDataService.logout();
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(getAuthStorageKey(portal));
+      sessionStorage.removeItem(LEGACY_TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage errors
   }
 }
 
@@ -133,20 +143,21 @@ export const apiService = {
   },
 
   async googleLogin(googleData) {
-    try {
-      const data = await request('/auth/google', {
-        method: 'POST',
-        body: JSON.stringify(googleData)
-      });
-      saveSessionUser(data.user);
-      return { success: true, user: data.user, authMethod: data.authMethod };
-    } catch (err) {
-      if (!isNetworkFailure(err)) {
-        throw err;
-      }
-      console.warn('[API Fallback] Backend offline saat Google login:', err.message);
-      return mockDataService.googleLogin(googleData);
-    }
+    const payload = {
+      credential: googleData?.credential,
+      intent: googleData?.intent === 'register' ? 'register' : 'login'
+    };
+    const data = await request('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    saveSessionUser(data.user);
+    return {
+      success: true,
+      user: data.user,
+      authMethod: data.authMethod,
+      isNewUser: Boolean(data.isNewUser)
+    };
   },
 
   async register(registerData) {
@@ -222,6 +233,44 @@ export const apiService = {
       }
       return mockDataService.activateMembership(planId);
     }
+  },
+
+  // Payment Gateway Resmi — Midtrans Snap Sandbox / Production
+  async getMidtransConfig() {
+    const res = await request('/payments/midtrans/config');
+    return res.data;
+  },
+
+  async createMidtransTransaction(planId) {
+    const res = await request('/payments/midtrans/create-transaction', {
+      method: 'POST',
+      body: JSON.stringify({ planId })
+    });
+    return res.data;
+  },
+
+  async verifyMidtransTransaction(orderId) {
+    const res = await request('/payments/midtrans/verify', {
+      method: 'POST',
+      body: JSON.stringify({ orderId })
+    });
+    let updatedUser = null;
+    if (res.paid) {
+      const me = await request('/auth/me').catch(() => null);
+      if (me?.user) {
+        saveSessionUser(me.user);
+        updatedUser = me.user;
+      }
+    }
+    return {
+      ...res,
+      user: updatedUser
+    };
+  },
+
+  async getMyPaymentTransactions() {
+    const res = await request('/payments/my-transactions');
+    return res.data || [];
   },
 
   async logout() {
@@ -411,6 +460,12 @@ export const apiService = {
     }
   },
 
+  async adminDeleteCheckIn(checkInId) {
+    return request(`/checkins/admin/${encodeURIComponent(checkInId)}`, {
+      method: 'DELETE'
+    });
+  },
+
   async fetchMyCheckIns() {
     try {
       const res = await request('/checkins/my');
@@ -431,13 +486,18 @@ export const apiService = {
 
   async fetchDashboardState() {
     try {
-      const [settingsRes, checkInsRes] = await Promise.all([
+      const [settingsRes, checkInsRes, meRes] = await Promise.all([
         request('/gym-settings').catch(() => ({ data: mockDataService.getGymSettings() })),
-        request('/checkins/my').catch(() => ({ data: [] }))
+        request('/checkins/my').catch(() => ({ data: [] })),
+        request('/auth/me').catch(() => null)
       ]);
 
       const gymSettings = settingsRes?.data || mockDataService.getGymSettings();
       const myCheckIns = checkInsRes?.data || [];
+      const freshUser = meRes?.user || null;
+      if (freshUser) {
+        saveSessionUser(freshUser);
+      }
 
       const activities = myCheckIns.map((chk) => ({
         id: `act_${chk.id}`,
@@ -457,12 +517,13 @@ export const apiService = {
       };
 
       mockDataService.updateGymSettings(gymSettings);
-      return { activities, stats, gymSettings };
+      return { activities, stats, gymSettings, user: freshUser };
     } catch {
       return {
         activities: mockDataService.getActivities(),
         stats: mockDataService.getStats(),
-        gymSettings: mockDataService.getGymSettings()
+        gymSettings: mockDataService.getGymSettings(),
+        user: null
       };
     }
   },

@@ -115,6 +115,8 @@ export function calculateMacroEstimates(profile = {}) {
     (goal.includes('loss') || goal.includes('weight') || goal.includes('cut')) &&
     Math.round(tdee - 400) < safetyFloor;
 
+  const hydrationBaselineLiters = Math.max(1.5, Math.min(4.5, Number((weight * 0.035).toFixed(1))));
+
   return {
     method: 'BASELINE (Mifflin-St Jeor)',
     bmr,
@@ -125,10 +127,13 @@ export function calculateMacroEstimates(profile = {}) {
     safetyFloor,
     safetyFloorApplied,
     calorieAdjustmentLabel,
+    proteinPerKg,
+    hydrationBaselineLiters,
     targetCalories,
     macros: {
       protein: {
         grams: proteinGrams,
+        perKg: proteinPerKg,
         calories: proteinCalories,
         percentage: Math.round((proteinCalories / totalMacroCalories) * 100)
       },

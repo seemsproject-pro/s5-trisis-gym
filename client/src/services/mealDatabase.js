@@ -1,233 +1,311 @@
 /**
  * Meal & Nutrition Database — Trisis Gym Member App
  * Menyusun jadwal makan harian terstruktur, alokasi kalori dan makronutrisi per waktu makan,
- * serta rincian porsi bahan makanan nyata (khas Indonesia & ramah kantong mahasiswa/member).
+ * serta rincian porsi bahan makanan nyata khas Indonesia yang terkalibrasi secara proporsional
+ * sehingga jumlah kalori tiap bahan selaras tepat dengan target kalori sesi makan & harian.
  */
+
+function allocateItemMacros(mealCalories, mealProtein, mealCarbs, mealFat, templates) {
+  const weightSum = templates.reduce((acc, t) => acc + t.calShare, 0) || 1;
+  let runningCal = 0;
+
+  return templates.map((tpl, idx) => {
+    const isLast = idx === templates.length - 1;
+    const share = tpl.calShare / weightSum;
+    const itemCal = tpl.zeroCal
+      ? 0
+      : isLast
+      ? Math.max(0, mealCalories - runningCal)
+      : Math.round(mealCalories * share);
+    if (!tpl.zeroCal) runningCal += itemCal;
+
+    // Skala gramatur bahan makanan berdasarkan kepadatan kalori riil per 100g (TKPI/USDA)
+    const rawGrams = tpl.kcalPer100g > 0 ? Math.max(tpl.minGrams || 25, Math.round((itemCal / tpl.kcalPer100g) * 100)) : 0;
+    const portionText = tpl.formatPortion ? tpl.formatPortion(rawGrams, itemCal) : `${rawGrams} gram`;
+
+    return {
+      name: tpl.name,
+      portion: portionText,
+      protein: tpl.zeroCal ? 0 : Math.round(mealProtein * (tpl.pShare ?? share)),
+      carbs: tpl.zeroCal ? 0 : Math.round(mealCarbs * (tpl.cShare ?? share)),
+      fat: tpl.zeroCal ? 0 : Math.round(mealFat * (tpl.fShare ?? share)),
+      calories: itemCal,
+      note: tpl.note
+    };
+  });
+}
 
 /**
  * Menghitung dan menyusun rencana jadwal makan harian berdasarkan target kalori dan makro
- * @param {number} targetCalories - Total target kalori harian
+ * @param {number} targetCalories - Total target kalori harian (Mifflin-St Jeor)
  * @param {Object} macros - Rincian makro harian { protein: { grams }, carbs: { grams }, fat: { grams } }
  * @param {string} fitnessGoal - Tujuan ('fat_loss', 'muscle_building', 'general_fitness')
+ * @param {number} hydrationLiters - Target hidrasi harian terkalibrasi dataset Kaggle (liter)
  * @returns {Array} Daftar 4 sesi makan dengan jam, alokasi kalori, makro, dan rincian bahan makanan
  */
-export function generateDailyMealPlan(targetCalories = 2200, macros = null, _fitnessGoal = 'general_fitness') {
-  // Alokasi persentase per sesi makan
-  // 1. Sarapan: 25%
-  // 2. Makan Siang: 35%
-  // 3. Snack Pre-Workout: 15%
-  // 4. Makan Malam: 25%
+export function generateDailyMealPlan(
+  targetCalories = 2200,
+  macros = null,
+  fitnessGoal = 'general_fitness',
+  hydrationLiters = 2.6
+) {
+  const safeCal = Math.max(1200, Number(targetCalories) || 2200);
+  const totalProtein = macros?.protein?.grams || Math.round((safeCal * 0.25) / 4);
+  const totalCarbs = macros?.carbs?.grams || Math.round((safeCal * 0.50) / 4);
+  const totalFat = macros?.fat?.grams || Math.round((safeCal * 0.25) / 9);
+  const isFatLoss = String(fitnessGoal || '').toLowerCase().includes('loss');
 
-  const totalProtein = macros?.protein?.grams || Math.round((targetCalories * 0.25) / 4);
-  const totalCarbs = macros?.carbs?.grams || Math.round((targetCalories * 0.50) / 4);
-  const totalFat = macros?.fat?.grams || Math.round((targetCalories * 0.25) / 9);
+  const bCal = Math.round(safeCal * 0.25);
+  const lCal = Math.round(safeCal * 0.35);
+  const sCal = Math.round(safeCal * 0.15);
+  const dCal = Math.max(250, safeCal - bCal - lCal - sCal);
 
-  // Hitung gramatur ayam / nasi yang disesuaikan proporsional
-  const scale = targetCalories / 2000;
-  const chickenWeight = Math.round(150 * scale);
-  const riceWeight = Math.round(150 * scale);
-  const oatWeight = Math.round(50 * scale);
+  const perMealWaterMl = Math.round(((Number(hydrationLiters) || 2.6) * 1000) / 5 / 50) * 50;
 
-  const mealWindows = [
+  return [
     {
       id: 'sarapan',
       timeWindow: '07.00 - 08.00 WIB',
       title: 'Sarapan Pagi (Breakfast)',
       phase: 'Energi Awal & Anti-Katabolik',
       targetPercent: 25,
-      calories: Math.round(targetCalories * 0.25),
+      calories: bCal,
       protein: Math.round(totalProtein * 0.25),
       carbs: Math.round(totalCarbs * 0.25),
       fat: Math.round(totalFat * 0.25),
       iconColor: 'bg-amber-100 text-amber-700',
       image: '/images/meals/breakfast.jpg',
       imageAlt: 'Ilustrasi sarapan sehat: mangkuk oatmeal, potongan pisang segar, telur rebus, dan air putih',
-      description: 'Asupan bernutrisi untuk memecah puasa tidur malam dan menyediakan energi berkelanjutan.',
-      items: [
-        {
-          name: 'Telur Ayam (2 Butir Rebus / Orak-Arik)',
-          portion: '2 butir (~100 gram)',
-          protein: 13,
-          carbs: 1,
-          fat: 10,
-          calories: 145,
-          note: 'Gunakan sedikit minyak zaitun jika digoreng'
-        },
-        {
-          name: `Oatmeal Instan / Roti Gandum Utuh`,
-          portion: `${oatWeight} gram (atau 2 lembar roti)`,
-          protein: 6,
-          carbs: 34,
-          fat: 3,
-          calories: 190,
-          note: 'Sumber karbohidrat kompleks rendah GI'
-        },
-        {
-          name: 'Pisang Cavendish / Ambon',
-          portion: '1 buah ukuran sedang (~100 gram)',
-          protein: 1,
-          carbs: 23,
-          fat: 0,
-          calories: 95,
-          note: 'Kaya kalium & elektrolit pencegah kram'
-        },
-        {
-          name: 'Air Putih Hangat',
-          portion: '1 - 2 Gelas (400 - 500 ml)',
-          protein: 0,
-          carbs: 0,
-          fat: 0,
-          calories: 0,
-          note: 'Hidrasi metabolisme awal hari'
-        }
-      ],
-      timingTip: 'Konsumsi maksimal 1 jam setelah bangun tidur untuk menyalakan metabolisme tubuh.'
+      description: 'Asupan bernutrisi untuk memecah puasa tidur malam dan menjaga sintesis protein pagi hari.',
+      items: allocateItemMacros(
+        bCal,
+        Math.round(totalProtein * 0.25),
+        Math.round(totalCarbs * 0.25),
+        Math.round(totalFat * 0.25),
+        [
+          {
+            name: isFatLoss ? 'Putih Telur + Telur Ayam Rebus' : 'Telur Ayam Utuh (Rebus / Orak-Arik)',
+            calShare: 0.36,
+            pShare: 0.62,
+            cShare: 0.04,
+            fShare: 0.68,
+            kcalPer100g: 155,
+            minGrams: 100,
+            formatPortion: (g) => `${Math.max(2, Math.round(g / 55))} butir (~${g} g)`,
+            note: 'Protein hewani bioavailabilitas tinggi (leusin alami)'
+          },
+          {
+            name: 'Oatmeal Utuh / Roti Gandum',
+            calShare: 0.42,
+            pShare: 0.28,
+            cShare: 0.60,
+            fShare: 0.26,
+            kcalPer100g: 375,
+            minGrams: 35,
+            formatPortion: (g) => `${g} gram kering`,
+            note: 'Karbohidrat kompleks indeks glikemik rendah'
+          },
+          {
+            name: 'Pisang Ambon / Cavendish Segar',
+            calShare: 0.22,
+            pShare: 0.10,
+            cShare: 0.36,
+            fShare: 0.06,
+            kcalPer100g: 89,
+            minGrams: 80,
+            formatPortion: (g) => `${Math.max(1, Math.round(g / 105))} buah (~${g} g)`,
+            note: 'Sumber kalium & elektrolit alami otot'
+          },
+          {
+            name: 'Air Putih Hangat Pagi',
+            calShare: 0,
+            zeroCal: true,
+            kcalPer100g: 0,
+            formatPortion: () => `${perMealWaterMl} ml (~2 gelas)`,
+            note: `Mendukung target hidrasi harian ${hydrationLiters} L`
+          }
+        ]
+      ),
+      timingTip: 'Konsumsi 30–60 menit setelah bangun tidur untuk mengaktifkan metabolisme harian.'
     },
     {
       id: 'siang',
       timeWindow: '12.00 - 13.00 WIB',
-      title: 'Makan Siang (Lunch Feast)',
+      title: 'Makan Siang Utama (Lunch)',
       phase: 'Puncak Volume Nutrisi & Sintesis Otot',
       targetPercent: 35,
-      calories: Math.round(targetCalories * 0.35),
+      calories: lCal,
       protein: Math.round(totalProtein * 0.35),
       carbs: Math.round(totalCarbs * 0.35),
       fat: Math.round(totalFat * 0.35),
       iconColor: 'bg-emerald-100 text-emerald-700',
       image: '/images/meals/lunch.jpg',
-      imageAlt: 'Ilustrasi menu makan siang: mangkuk dada ayam panggang, nasi merah, brokoli kukus, dan tempe',
-      description: 'Porsi makan utama terbesar untuk memasok asam amino esensial dan energi latihan harian.',
-      items: [
-        {
-          name: 'Dada Ayam Fillet (Panggang / Kukus / Tumis)',
-          portion: `${chickenWeight} gram (mentah seimbang)`,
-          protein: 36,
-          carbs: 0,
-          fat: 4,
-          calories: 185,
-          note: 'Bisa diganti Ikan Gurame / Nila fillet segar'
-        },
-        {
-          name: 'Nasi Merah / Nasi Putih Pulen',
-          portion: `${riceWeight} gram (1 centong padat)`,
-          protein: 4,
-          carbs: 45,
-          fat: 1,
-          calories: 200,
-          note: 'Pilihan bahan bakar glikogen otot'
-        },
-        {
-          name: 'Tempe / Tahu Bacem atau Goreng Airfryer',
-          portion: '2 potong sedang (~60 gram)',
-          protein: 10,
-          carbs: 5,
-          fat: 5,
-          calories: 105,
-          note: 'Sumber isoflavon & protein nabati murah'
-        },
-        {
-          name: 'Sayur Tumis Brokoli, Wortel & Buncis',
-          portion: '1 mangkuk sedang (~100 gram)',
-          protein: 3,
-          carbs: 8,
-          fat: 2,
-          calories: 60,
-          note: 'Kaya serat mikro, vitamin C & magnesium'
-        }
-      ],
-      timingTip: 'Makan siang teratur membantu mencegah rasa lemas di sore hari.'
+      imageAlt: 'Ilustrasi menu makan siang: dada ayam panggang, nasi merah/putih terukur, brokoli kukus, dan tempe',
+      description: 'Porsi makan utama terbesar untuk memasok asam amino esensial dan cadangan glikogen latihan.',
+      items: allocateItemMacros(
+        lCal,
+        Math.round(totalProtein * 0.35),
+        Math.round(totalCarbs * 0.35),
+        Math.round(totalFat * 0.35),
+        [
+          {
+            name: 'Dada Ayam Fillet Tanpa Kulit (Panggang / Tumis Ringan)',
+            calShare: 0.36,
+            pShare: 0.65,
+            cShare: 0.0,
+            fShare: 0.35,
+            kcalPer100g: 165,
+            minGrams: 110,
+            formatPortion: (g) => `${g} gram matang`,
+            note: 'Sumber protein rendah lemak utama (±31g protein/100g)'
+          },
+          {
+            name: isFatLoss ? 'Nasi Merah Kukus Terukur' : 'Nasi Putih / Nasi Merah Pulen',
+            calShare: 0.38,
+            pShare: 0.10,
+            cShare: 0.78,
+            fShare: 0.08,
+            kcalPer100g: 130,
+            minGrams: 100,
+            formatPortion: (g) => `${g} gram matang`,
+            note: 'Bahan bakar glikogen utama untuk performa sesi gym'
+          },
+          {
+            name: 'Tempe / Tahu Panggang Airfryer',
+            calShare: 0.17,
+            pShare: 0.19,
+            cShare: 0.10,
+            fShare: 0.45,
+            kcalPer100g: 192,
+            minGrams: 50,
+            formatPortion: (g) => `${Math.max(2, Math.round(g / 35))} potong (~${g} g)`,
+            note: 'Kombinasi protein nabati lengkap & isoflavon'
+          },
+          {
+            name: 'Sayur Brokoli, Wortel & Buncis Kukus',
+            calShare: 0.09,
+            pShare: 0.06,
+            cShare: 0.12,
+            fShare: 0.12,
+            kcalPer100g: 45,
+            minGrams: 100,
+            formatPortion: (g) => `1 mangkuk (~${g} g)`,
+            note: 'Serat pangan, vitamin C & magnesium pemulihan saraf'
+          }
+        ]
+      ),
+      timingTip: `Sertai air putih ${perMealWaterMl} ml di sela makan siang agar pencernaan dan hidrasi optimal.`
     },
     {
       id: 'snack',
-      timeWindow: '16.30 - 17.00 WIB',
-      title: 'Snack Pre-Workout (Booster Latihan)',
-      phase: 'Bahan Bakar Sesi Latihan Gym',
+      timeWindow: '16.00 - 16.45 WIB',
+      title: 'Snack Pre-Workout (Booster Gym)',
+      phase: 'Bahan Bakar Pra-Latihan Gym',
       targetPercent: 15,
-      calories: Math.round(targetCalories * 0.15),
+      calories: sCal,
       protein: Math.round(totalProtein * 0.15),
       carbs: Math.round(totalCarbs * 0.15),
       fat: Math.round(totalFat * 0.15),
       iconColor: 'bg-purple-100 text-[#6D28D9]',
       image: '/images/meals/snack.jpg',
-      imageAlt: 'Ilustrasi pre-workout snack: roti gandum panggang dengan selai kacang, irisan pisang, dan susu kedelai',
-      description: 'Camilan ringan tinggi karbohidrat cepat serap dan protein untuk tenaga saat angkat beban.',
-      items: [
-        {
-          name: 'Roti Gandum Panggang + Selai Kacang',
-          portion: '1 lembar roti + 1 sendok makan selai',
-          protein: 7,
-          carbs: 18,
-          fat: 8,
-          calories: 170,
-          note: 'Energi pelepasan bertahap selama sesi gym'
-        },
-        {
-          name: 'Susu Kedelai Murni / Susu UHT Low-Fat',
-          portion: '1 gelas (200 ml)',
-          protein: 7,
-          carbs: 10,
-          fat: 3,
-          calories: 95,
-          note: 'Alternatif whey protein ekonomis'
-        },
-        {
-          name: 'Kopi Hitam Polos (Opsional Pre-Workout)',
-          portion: '1 cangkir (tanpa gula)',
-          protein: 0,
-          carbs: 0,
-          fat: 0,
-          calories: 5,
-          note: 'Kafein alami untuk fokus latihan di Trisis Gym'
-        }
-      ],
-      timingTip: 'Konsumsi 45-60 menit sebelum sesi latihan di gym agar lambung tidak terasa begah.'
+      imageAlt: 'Ilustrasi pre-workout snack: roti gandum panggang selai kacang dan susu rendah lemak',
+      description: 'Camilan terukur sebelum berangkat ke Trisis Gym agar tenaga angkat beban & kardio stabil.',
+      items: allocateItemMacros(
+        sCal,
+        Math.round(totalProtein * 0.15),
+        Math.round(totalCarbs * 0.15),
+        Math.round(totalFat * 0.15),
+        [
+          {
+            name: 'Roti Gandum Panggang + Selai Kacang Murni',
+            calShare: 0.62,
+            pShare: 0.48,
+            cShare: 0.66,
+            fShare: 0.72,
+            kcalPer100g: 295,
+            minGrams: 45,
+            formatPortion: (g) => `${Math.max(1, Math.round(g / 45))} tangkup (~${g} g)`,
+            note: 'Energi pelepasan bertahap sepanjang durasi latihan'
+          },
+          {
+            name: 'Susu UHT Low-Fat / Susu Kedelai Tinggi Protein',
+            calShare: 0.38,
+            pShare: 0.52,
+            cShare: 0.34,
+            fShare: 0.28,
+            kcalPer100g: 48,
+            minGrams: 180,
+            formatPortion: (g) => `${Math.round(g / 10) * 10} ml`,
+            note: 'Asam amino cepat serap & hidrasi pra-latihan'
+          },
+          {
+            name: 'Kopi Hitam Tanpa Gula + Air Pra-Latihan',
+            calShare: 0,
+            zeroCal: true,
+            kcalPer100g: 0,
+            formatPortion: () => `1 cangkir + ${perMealWaterMl} ml air`,
+            note: 'Opsional: fokus sistem saraf pusat saat sesi latihan'
+          }
+        ]
+      ),
+      timingTip: 'Konsumsi 45–60 menit sebelum sesi latihan di Trisis Gym agar lambung nyaman.'
     },
     {
       id: 'malam',
       timeWindow: '19.30 - 20.30 WIB',
       title: 'Makan Malam Post-Workout (Recovery)',
-      phase: 'Regenerasi Jaringan & Pemulihan Tidur',
+      phase: 'Regenerasi Otot & Pemulihan Tidur',
       targetPercent: 25,
-      calories: Math.round(targetCalories * 0.25),
-      protein: Math.round(totalProtein * 0.25),
-      carbs: Math.round(totalCarbs * 0.25),
-      fat: Math.round(totalFat * 0.25),
+      calories: dCal,
+      protein: Math.max(15, totalProtein - Math.round(totalProtein * 0.25) - Math.round(totalProtein * 0.35) - Math.round(totalProtein * 0.15)),
+      carbs: Math.max(15, totalCarbs - Math.round(totalCarbs * 0.25) - Math.round(totalCarbs * 0.35) - Math.round(totalCarbs * 0.15)),
+      fat: Math.max(8, totalFat - Math.round(totalFat * 0.25) - Math.round(totalFat * 0.35) - Math.round(totalFat * 0.15)),
       iconColor: 'bg-blue-100 text-blue-700',
       image: '/images/meals/dinner.jpg',
-      imageAlt: 'Ilustrasi recovery dinner: ikan bakar fillet, potongan ubi jalar kukus, dan sayuran bening bayam',
-      description: 'Makanan pemulihan pasca-latihan untuk memperbaiki serat otot yang rusak selama tidur malam.',
-      items: [
-        {
-          name: 'Ikan Tongkol / Nila Bakar / Daging Sapi Cincang',
-          portion: `${Math.round(chickenWeight * 0.9)} gram`,
-          protein: 30,
-          carbs: 0,
-          fat: 6,
-          calories: 175,
-          note: 'Kaya asam lemak omega-3 anti-inflamasi'
-        },
-        {
-          name: 'Ubi Jalar Rebus / Kentang Kukus / Nasi Merah',
-          portion: '1 buah ubi sedang (~150 gram)',
-          protein: 2,
-          carbs: 35,
-          fat: 0,
-          calories: 150,
-          note: 'Mengisi kembali cadangan glikogen pasca-latihan'
-        },
-        {
-          name: 'Sayur Bening Bayam & Jagung Manis',
-          portion: '1 mangkuk sedang',
-          protein: 3,
-          carbs: 12,
-          fat: 1,
-          calories: 70,
-          note: 'Mudah dicerna & menenangkan sistem cerna'
-        }
-      ],
-      timingTip: 'Usahakan selesai makan malam minimal 2 jam sebelum tidur agar kualitas istirahat maksimal.'
+      imageAlt: 'Ilustrasi recovery dinner: ikan bakar fillet, ubi jalar/kentang kukus, dan sayur bening bayam',
+      description: 'Nutrisi pemulihan pasca-latihan untuk memperbaiki jaringan otot dan mengisi ulang glikogen.',
+      items: allocateItemMacros(
+        dCal,
+        Math.max(15, totalProtein - Math.round(totalProtein * 0.75)),
+        Math.max(15, totalCarbs - Math.round(totalCarbs * 0.75)),
+        Math.max(8, totalFat - Math.round(totalFat * 0.75)),
+        [
+          {
+            name: 'Ikan Nila / Tongkol Bakar atau Daging Sapi Tanpa Lemak',
+            calShare: 0.45,
+            pShare: 0.78,
+            cShare: 0.0,
+            fShare: 0.78,
+            kcalPer100g: 145,
+            minGrams: 110,
+            formatPortion: (g) => `${g} gram matang`,
+            note: 'Protein pemulihan malam & omega-3 anti-inflamasi'
+          },
+          {
+            name: 'Ubi Jalar / Kentang Kukus atau Nasi Merah',
+            calShare: 0.41,
+            pShare: 0.12,
+            cShare: 0.80,
+            fShare: 0.08,
+            kcalPer100g: 90,
+            minGrams: 110,
+            formatPortion: (g) => `${g} gram kukus`,
+            note: 'Pemulihan glikogen otot pasca-latihan tanpa lonjakan gula'
+          },
+          {
+            name: 'Sayur Bening Bayam, Jagung & Tomat',
+            calShare: 0.14,
+            pShare: 0.10,
+            cShare: 0.20,
+            fShare: 0.14,
+            kcalPer100g: 38,
+            minGrams: 120,
+            formatPortion: (g) => `1 mangkuk (~${g} g)`,
+            note: 'Zat besi, antioksidan & cairan elektrolit pemulihan'
+          }
+        ]
+      ),
+      timingTip: 'Selesaikan makan malam minimal 2 jam sebelum tidur untuk kualitas pemulihan hormon optimal.'
     }
   ];
-
-  return mealWindows;
 }

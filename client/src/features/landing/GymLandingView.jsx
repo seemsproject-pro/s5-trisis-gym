@@ -46,6 +46,13 @@ export default function GymLandingView({
   const priceMonthly = Number(gymSettings?.priceMonthly ?? 100000);
   const priceAnnual = Number(gymSettings?.priceAnnual ?? 1200000);
 
+  const normalizedWaDigits = String(whatsappNumber)
+    .replace(/\D/g, '')
+    .replace(/^0+/, '62');
+  const whatsappUrlBase = `https://wa.me/${normalizedWaDigits || '6282130133208'}`;
+  const instagramSlug = String(instagramHandle).trim().replace(/^@+/, '') || 'trisis_gym';
+  const instagramUrl = `https://www.instagram.com/${encodeURIComponent(instagramSlug)}/`;
+
   // Modal Buat Akun Member (user wajib buat akun dulu sebelum pilih paket & bayar di dalam Dashboard)
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
 
@@ -58,8 +65,14 @@ export default function GymLandingView({
     setIsRegisterModalOpen(true);
   };
 
-  // Interactive Crowd Meter Tab: 'pagi' | 'siang' | 'sore' | 'malam'
-  const [crowdTime, setCrowdTime] = useState(gymSettings?.currentCrowdStatus || 'sore');
+  // Interactive Crowd Meter Tab: 'pagi' | 'siang' | 'sore' | 'malam' (otomatis mengikuti default Admin sampai diklik pengunjung)
+  const adminDefaultCrowd = gymSettings?.currentCrowdStatus || 'sore';
+  const [crowdOverride, setCrowdOverride] = useState({ base: adminDefaultCrowd, picked: null });
+  const crowdTime =
+    crowdOverride.base === adminDefaultCrowd && crowdOverride.picked
+      ? crowdOverride.picked
+      : adminDefaultCrowd;
+  const setCrowdTime = (nextId) => setCrowdOverride({ base: adminDefaultCrowd, picked: nextId });
 
   // Interactive Pricing Calculator State
   const [workoutDaysPerWeek, setWorkoutDaysPerWeek] = useState(4);
@@ -278,13 +291,13 @@ export default function GymLandingView({
             <a href="#lokasi" className="px-4 py-1.5 rounded-full hover:text-white hover:bg-white/10 transition-all">Lokasi & FAQ</a>
           </nav>
 
-          {/* Action Buttons — Single Line on Mobile & Desktop */}
+          {/* Action Buttons — Single Line on Mobile & Desktop (>=38px Touch Target) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {auth?.isAuthenticated ? (
               <>
                 <button
                   onClick={onGoToDashboard}
-                  className="text-[11px] sm:text-xs font-bold px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full btn-gold-luxury cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                  className="min-h-[38px] text-[11px] sm:text-xs font-bold px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full btn-gold-luxury cursor-pointer flex items-center gap-1 whitespace-nowrap"
                 >
                   <span>Dashboard</span>
                   <span className="hidden sm:inline">({auth.user?.name?.split(' ')[0]})</span>
@@ -295,9 +308,10 @@ export default function GymLandingView({
                   <button
                     onClick={onLogout}
                     title="Keluar dari Akun"
-                    className="text-xs font-semibold p-2 sm:px-3.5 sm:py-2 rounded-full bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 border border-white/10 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+                    aria-label="Keluar dari Akun"
+                    className="min-h-[38px] min-w-[38px] text-xs font-semibold p-2 sm:px-3.5 sm:py-2 rounded-full bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 border border-white/10 transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0 active:scale-95"
                   >
-                    <LogOut className="w-3.5 h-3.5 text-rose-400" />
+                    <LogOut className="w-4 h-4 text-rose-400" />
                     <span className="hidden sm:inline">Keluar</span>
                   </button>
                 )}
@@ -305,20 +319,20 @@ export default function GymLandingView({
             ) : (
               <>
                 <button
-                  onClick={onOpenLogin}
-                  className="text-[11px] sm:text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-zinc-200 hover:text-white bg-white/[0.07] hover:bg-white/12 border border-white/12 transition-all cursor-pointer whitespace-nowrap"
+                  onClick={() => onOpenLogin?.('login')}
+                  className="min-h-[38px] text-[11px] sm:text-xs font-semibold px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-zinc-200 hover:text-white bg-white/[0.07] hover:bg-white/12 border border-white/12 transition-all cursor-pointer whitespace-nowrap active:scale-95"
                 >
-                  <span className="sm:hidden">Masuk</span>
-                  <span className="hidden sm:inline">Masuk Portal</span>
+                  <span className="sm:hidden">Login</span>
+                  <span className="hidden sm:inline">Login Akun</span>
                 </button>
 
                 <button
                   onClick={() => openRegister('bulanan')}
-                  className="text-[11px] sm:text-xs font-bold px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full btn-gold-luxury cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
+                  className="min-h-[38px] text-[11px] sm:text-xs font-bold px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full btn-gold-luxury cursor-pointer flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"
                 >
                   <span className="sm:hidden">Daftar</span>
                   <span className="hidden sm:inline">Daftar Member</span>
-                  <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
               </>
             )}
@@ -326,10 +340,23 @@ export default function GymLandingView({
         </div>
       </header>
 
+      {/* Mobile Quick-Jump Section Bar (Hanya di Mobile < 768px) */}
+      <nav
+        aria-label="Navigasi Cepat Seksi Beranda"
+        className="md:hidden fixed top-[64px] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] overflow-x-auto no-scrollbar"
+      >
+        <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-neutral-950/82 backdrop-blur-xl border border-white/12 shadow-lg text-[11px] font-semibold text-zinc-300 min-w-full justify-between">
+          <a href="#simulasi" className="px-2.5 py-1 rounded-full hover:text-amber-300 active:bg-amber-400/15 active:text-amber-300 whitespace-nowrap">Jam &amp; Biaya</a>
+          <a href="#paket" className="px-2.5 py-1 rounded-full hover:text-amber-300 active:bg-amber-400/15 active:text-amber-300 whitespace-nowrap">Paket</a>
+          <a href="#fasilitas" className="px-2.5 py-1 rounded-full hover:text-amber-300 active:bg-amber-400/15 active:text-amber-300 whitespace-nowrap">Fasilitas</a>
+          <a href="#lokasi" className="px-2.5 py-1 rounded-full hover:text-amber-300 active:bg-amber-400/15 active:text-amber-300 whitespace-nowrap">Lokasi &amp; FAQ</a>
+        </div>
+      </nav>
+
       {/* ============================================================== */}
       {/* 2. HERO SECTION — FULL-BLEED CINEMATIC PHOTO BEHIND TEXT */}
       {/* ============================================================== */}
-      <section id="hero" className="relative overflow-hidden min-h-[88vh] sm:min-h-[92vh] flex items-center justify-center pt-22 pb-12 sm:pt-32 sm:pb-22 px-4 md:px-8 border-b border-white/[0.08]">
+      <section id="hero" className="relative overflow-hidden min-h-[88dvh] sm:min-h-[92vh] flex items-center justify-center pt-28 pb-12 sm:pt-32 sm:pb-22 px-4 md:px-8 border-b border-white/[0.08]">
         {/* Full-Screen Gym Community Photo Behind Text */}
         <div className="absolute inset-0 z-0 pointer-events-none select-none overflow-hidden">
           <img
@@ -373,11 +400,11 @@ export default function GymLandingView({
               </button>
 
               <button
-                onClick={onOpenLogin}
+                onClick={() => onOpenLogin?.('login')}
                 className="w-full sm:w-auto px-6 sm:px-7 py-3.5 sm:py-4 rounded-full bg-neutral-950/75 hover:bg-neutral-900/90 backdrop-blur-md border border-white/20 hover:border-amber-400/50 text-white font-semibold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xl"
               >
                 <User className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Buka Dashboard Member</span>
+                <span>{auth?.isAuthenticated ? 'Buka Dashboard' : 'Login Akun'}</span>
               </button>
             </div>
 
@@ -472,7 +499,7 @@ export default function GymLandingView({
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-2">
                 {[
                   { id: 'pagi', title: 'Pagi', time: '07–11' },
                   { id: 'siang', title: 'Siang', time: '11–15' },
@@ -484,9 +511,9 @@ export default function GymLandingView({
                     <button
                       key={slot.id}
                       onClick={() => setCrowdTime(slot.id)}
-                      className={`p-2.5 rounded-xl border text-center transition-all duration-200 cursor-pointer ${
+                      className={`min-h-[48px] p-2.5 rounded-xl border text-center transition-all duration-200 cursor-pointer active:scale-95 ${
                         isActive
-                          ? 'border-amber-400/50 bg-amber-400/10 text-white font-bold -translate-y-0.5'
+                          ? 'border-amber-400/50 bg-amber-400/10 text-white font-bold'
                           : 'border-white/[0.06] bg-zinc-900/60 hover:bg-zinc-800/70 text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -700,7 +727,7 @@ export default function GymLandingView({
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-zinc-900/80 border border-white/[0.08] p-1.5 rounded-full overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1.5 bg-zinc-900/80 border border-white/[0.08] p-1.5 rounded-full overflow-x-auto no-scrollbar max-w-full">
             {[
               { id: 'all', label: 'Semua' },
               { id: 'strength', label: 'Area Beban' },
@@ -742,12 +769,12 @@ export default function GymLandingView({
                 {/* Smooth Gradient Overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#07080C] via-[#07080C]/45 to-transparent" />
 
-                {/* Top Floating Pill */}
-                <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
-                  <span className="text-[11px] font-bold px-3.5 py-1 rounded-full bg-neutral-950/75 backdrop-blur-md text-amber-300 border border-white/15">
+                {/* Top Floating Pill — Selalu Terlihat di Layar Sentuh Mobile */}
+                <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold px-3.5 py-1 rounded-full bg-neutral-950/80 backdrop-blur-md text-amber-300 border border-white/15">
                     {fac.tag}
                   </span>
-                  <span className="text-[11px] font-bold px-3.5 py-1 rounded-full bg-amber-400 text-neutral-950 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
+                  <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-400 text-neutral-950 opacity-100 sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-300 shadow-md">
                     Lihat Detail →
                   </span>
                 </div>
@@ -823,6 +850,7 @@ export default function GymLandingView({
           </ScrollReveal>
 
           {/* KOLOM KANAN: LOKASI & INTERACTIVE MAPS — 6 COLS */}
+          {gymSettings?.showLocationSection !== false && (
           <ScrollReveal animation="animate__fadeInRight" delay={120} className="lg:col-span-6">
             <div id="lokasi" className="card-luxury p-6 md:p-7 rounded-3xl space-y-5">
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
@@ -886,7 +914,7 @@ export default function GymLandingView({
                 </a>
 
                 <a
-                  href="https://wa.me/6282130133208?text=Halo%20Admin%20Trisis%20Gym%20Centre,%20saya%20ingin%20tanya%20info%20membership%20dan%20latihan"
+                  href={`${whatsappUrlBase}?text=${encodeURIComponent('Halo Admin Trisis Gym Centre, saya ingin tanya info membership dan latihan')}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="py-3 rounded-2xl bg-white/[0.07] hover:bg-white/12 border border-white/10 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all"
@@ -897,6 +925,7 @@ export default function GymLandingView({
               </div>
             </div>
           </ScrollReveal>
+          )}
         </div>
       </section>
 
@@ -930,10 +959,10 @@ export default function GymLandingView({
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={onOpenLogin}
+                  onClick={() => onOpenLogin?.('login')}
                   className="px-6 py-3.5 rounded-full bg-white/[0.07] hover:bg-white/12 border border-white/15 text-white font-semibold text-xs uppercase tracking-wider transition-all cursor-pointer"
                 >
-                  Masuk Portal
+                  Login Akun
                 </button>
               </div>
             </div>
@@ -958,7 +987,7 @@ export default function GymLandingView({
               </p>
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <a
-                  href="https://www.instagram.com/trisis_gym/"
+                  href={instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/10 border border-white/10 text-zinc-200 font-semibold transition-all inline-flex items-center gap-1.5"
@@ -967,7 +996,7 @@ export default function GymLandingView({
                   <ExternalLink className="w-3 h-3 text-amber-400" />
                 </a>
                 <a
-                  href="https://wa.me/6282130133208"
+                  href={whatsappUrlBase}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition-all inline-flex items-center gap-1.5"
@@ -990,11 +1019,11 @@ export default function GymLandingView({
             </div>
 
             <div className="lg:col-span-2 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Portal Digital</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Akun Member</h4>
               <ul className="space-y-2.5">
                 <li>
-                  <button onClick={onOpenLogin} className="hover:text-amber-400 transition-colors cursor-pointer">
-                    Login Member
+                  <button onClick={() => onOpenLogin?.('login')} className="hover:text-amber-400 transition-colors cursor-pointer">
+                    Login Akun
                   </button>
                 </li>
                 <li>
@@ -1026,7 +1055,7 @@ export default function GymLandingView({
           {/* Bottom Copyright Bar */}
           <div className="pt-6 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-zinc-500">
             <span>© 2026 Trisis Gym Centre Bogor. Seluruh hak cipta dilindungi.</span>
-            <span>Portal Member & Rekomendasi Latihan Terintegrasi</span>
+            <span>Keanggotaan &amp; Rekomendasi Latihan Terintegrasi</span>
           </div>
         </div>
 
@@ -1040,29 +1069,42 @@ export default function GymLandingView({
       </footer>
 
       {/* ============================================================== */}
-      {/* MODAL MASUK / DAFTAR MEMBER VIA GOOGLE (PILIH PAKET DI AKUN) */}
+      {/* MODAL DAFTAR MEMBER BARU (GOOGLE ATAU MANUAL, PILIH PAKET DI AKUN) */}
       {/* ============================================================== */}
       <RegisterMemberModal
         isOpen={isRegisterModalOpen}
         onClose={() => setIsRegisterModalOpen(false)}
         onGoogleSuccess={onGoogleSuccess}
+        onSwitchToLogin={() => {
+          setIsRegisterModalOpen(false);
+          onOpenLogin?.('login');
+        }}
       />
 
       {/* ============================================================== */}
-      {/* 11. MODAL DETAIL FASILITAS */}
+      {/* 11. MODAL DETAIL FASILITAS (NATIVE BOTTOM SHEET DI MOBILE) */}
       {/* ============================================================== */}
       {selectedFacilityModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md card-luxury rounded-2xl shadow-2xl overflow-hidden space-y-4 animate-scale-in">
-            <div className="relative h-64 sm:h-72 w-full bg-zinc-900 overflow-hidden">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedFacilityModal(null);
+          }}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+        >
+          <div className="relative w-full sm:max-w-md card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col animate-scale-in">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-zinc-950/80 shrink-0">
+              <div className="w-10 h-1 rounded-full bg-white/20" />
+            </div>
+            <div className="relative h-56 sm:h-68 w-full bg-zinc-900 overflow-hidden shrink-0">
               <img
                 src={selectedFacilityModal.image}
                 alt={selectedFacilityModal.title}
-                className="w-full h-full object-cover object-[center_35%] animate-subtle-zoom"
+                className="w-full h-full object-cover object-[center_35%]"
               />
               <button
                 onClick={() => setSelectedFacilityModal(null)}
-                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/70 text-zinc-300 flex items-center justify-center shadow-md cursor-pointer hover:bg-black hover:text-white transition-colors"
+                aria-label="Tutup detail fasilitas"
+                className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/75 text-zinc-200 flex items-center justify-center shadow-md cursor-pointer hover:bg-black hover:text-white transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1073,15 +1115,15 @@ export default function GymLandingView({
               </div>
             </div>
 
-            <div className="p-5 pt-0 space-y-3">
+            <div className="p-5 modal-sheet-safe overflow-y-auto space-y-3">
               <h3 className="text-base font-bold text-white">{selectedFacilityModal.title}</h3>
               <p className="text-xs text-zinc-300 leading-relaxed">{selectedFacilityModal.desc}</p>
 
               <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
                 <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
-                  Daftar Alat & Keunggulan:
+                  Daftar Alat &amp; Keunggulan:
                 </span>
-                <ul className="space-y-1 text-xs text-zinc-300">
+                <ul className="space-y-1.5 text-xs text-zinc-300">
                   {selectedFacilityModal.highlights.map((item, idx) => (
                     <li key={idx} className="flex items-center gap-2">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -1093,7 +1135,7 @@ export default function GymLandingView({
 
               <button
                 onClick={() => setSelectedFacilityModal(null)}
-                className="w-full py-2.5 rounded-xl btn-gold-luxury text-neutral-950 font-bold text-xs transition-all cursor-pointer mt-2"
+                className="w-full min-h-[46px] py-3 rounded-xl btn-gold-luxury text-neutral-950 font-bold text-xs transition-all cursor-pointer mt-2"
               >
                 Tutup Pratinjau
               </button>
@@ -1103,11 +1145,19 @@ export default function GymLandingView({
       )}
 
       {/* ============================================================== */}
-      {/* 12. MODAL TABEL PERBANDINGAN FITUR SEMUA PAKET */}
+      {/* 12. MODAL TABEL PERBANDINGAN FITUR SEMUA PAKET (BOTTOM SHEET MOBILE) */}
       {/* ============================================================== */}
       {showComparisonModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl card-luxury rounded-2xl shadow-2xl p-5 md:p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-scale-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowComparisonModal(false);
+          }}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+        >
+          <div className="relative w-full sm:max-w-2xl card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl p-5 md:p-6 modal-sheet-safe space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in">
+            <div className="sm:hidden flex justify-center -mt-2 pb-1">
+              <div className="w-10 h-1 rounded-full bg-white/20" />
+            </div>
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
               <div>
                 <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">Perbandingan Menyeluruh</span>
@@ -1115,7 +1165,8 @@ export default function GymLandingView({
               </div>
               <button
                 onClick={() => setShowComparisonModal(false)}
-                className="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
+                aria-label="Tutup tabel perbandingan"
+                className="w-9 h-9 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1127,9 +1178,15 @@ export default function GymLandingView({
                 <thead>
                   <tr className="border-b border-white/[0.08] text-zinc-400 text-[10px] uppercase font-bold">
                     <th className="py-2.5">Fasilitas / Benefit</th>
-                    <th className="py-2.5 text-zinc-300">Per-Visit (Rp 25k)</th>
-                    <th className="py-2.5 text-amber-400">Bulanan (Rp 100k)</th>
-                    <th className="py-2.5 text-emerald-400">Tahunan (Rp 1.2jt)</th>
+                    <th className="py-2.5 text-zinc-300">
+                      {gymSettings?.planPerVisitName || 'Per-Visit'} (Rp {pricePerVisit.toLocaleString('id-ID')})
+                    </th>
+                    <th className="py-2.5 text-amber-400">
+                      {gymSettings?.planMonthlyName || 'Bulanan'} (Rp {priceMonthly.toLocaleString('id-ID')})
+                    </th>
+                    <th className="py-2.5 text-emerald-400">
+                      {gymSettings?.planAnnualName || 'Tahunan'} (Rp {priceAnnual.toLocaleString('id-ID')})
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.04] text-zinc-300">

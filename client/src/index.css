@@ -20,10 +20,20 @@
 :root {
   color-scheme: dark;
   scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+  touch-action: manipulation;
   background-color: #07080C;
   background-image:
     radial-gradient(ellipse 80% 50% at 50% -15%, rgba(245, 158, 11, 0.09), transparent 70%),
@@ -32,24 +42,109 @@ body {
   color: #F8FAFC;
   font-family: var(--font-sans);
   min-height: 100vh;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Sleek modern scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
+/* Native Mobile Optimizations:
+   1. Matikan background-attachment: fixed pada layar HP agar scroll 60fps tanpa jank GPU.
+   2. Pastikan input/select/textarea minimal 16px di layar sentuh agar iOS Safari tidak auto-zoom saat mengetik. */
+@media (max-width: 767px) {
+  body {
+    background-attachment: scroll;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+    line-height: 1.35;
+  }
+}
+
+button,
+a,
+[role="button"],
+summary {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Safe-Area Inset Utilities (iPhone Home Bar / Notch & Android Gesture Navigation) */
+.pt-safe {
+  padding-top: max(0.625rem, env(safe-area-inset-top, 0px));
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.bottom-nav-safe {
+  bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
+}
+
+.modal-sheet-safe {
+  padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
+}
+
+/* Utility Horizontal Scroll Tanpa Scrollbar Kasar di HP */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Touch-Friendly Range Slider Thumb (Mudah digeser dengan ibu jari di HP) */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #27272A;
+  border-radius: 9999px;
   height: 6px;
 }
-::-webkit-scrollbar-track {
-  background: #07080C;
-}
-::-webkit-scrollbar-thumb {
-  background: #232736;
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
   border-radius: 9999px;
+  background: #F59E0B;
+  border: 3px solid #090A0E;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 4px 10px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: #383E54;
+
+input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #F59E0B;
+  border: 3px solid #090A0E;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 4px 10px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+/* Sleek modern scrollbar (Desktop) */
+@media (min-width: 768px) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #07080C;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #232736;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #383E54;
+  }
 }
 
 /* ============================================================================
@@ -194,6 +289,83 @@ body {
   animation: floatGentle 5s ease-in-out infinite;
 }
 
+/* Smooth Modal & Native Mobile Bottom-Sheet Keyframes */
+@keyframes modalBackdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalBackdropFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modalPopupSpringIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modalPopupSpringOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+}
+
+.modal-backdrop-enter {
+  animation: modalBackdropFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.modal-backdrop-exit {
+  animation: modalBackdropFadeOut 0.2s ease-in forwards;
+}
+
+.modal-card-enter {
+  animation: modalPopupSpringIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.modal-card-exit {
+  animation: modalPopupSpringOut 0.19s cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-in.fade-in {
+  animation: modalBackdropFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-in.zoom-in-95 {
+  animation: modalPopupSpringIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Pastikan popup resmi Midtrans Snap transparan penuh & responsif penuh di HP */
+iframe#snap-midtrans,
+iframe[src*="midtrans.com"] {
+  color-scheme: light !important;
+  background: transparent !important;
+  border: 0 !important;
+  z-index: 999999 !important;
+  animation: modalBackdropFadeIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* ============================================================================
    MODERN BENTO SURFACES, METALLIC PASS & TACTILE CONTROLS
    ============================================================================ */
@@ -207,16 +379,9 @@ body {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   transition:
-    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.25s ease,
-    box-shadow 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.card-luxury:hover {
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow:
-    0 20px 42px -14px rgba(0, 0, 0, 0.75),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.22s ease,
+    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-luxury-interactive {
@@ -229,22 +394,14 @@ body {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   transition:
-    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.25s ease,
-    box-shadow 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.card-luxury-interactive:hover {
-  transform: translateY(-4px);
-  border-color: rgba(245, 158, 11, 0.38);
-  box-shadow:
-    0 22px 46px -14px rgba(0, 0, 0, 0.82),
-    0 0 28px -10px rgba(245, 158, 11, 0.18),
-    inset 0 1px 0 0 rgba(245, 158, 11, 0.22);
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.22s ease,
+    box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-luxury-interactive:active {
-  transform: translateY(-1px) scale(0.992);
+  transform: scale(0.988);
+  border-color: rgba(245, 158, 11, 0.42);
 }
 
 /* Modern Tactile Gold Action Button */
@@ -256,21 +413,41 @@ body {
     0 8px 22px -6px rgba(245, 158, 11, 0.4),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
   transition:
-    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-    filter 0.2s ease;
-}
-
-.btn-gold-luxury:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 12px 28px -6px rgba(245, 158, 11, 0.55),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.6);
-  filter: brightness(1.04);
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.18s ease;
 }
 
 .btn-gold-luxury:active {
-  transform: translateY(0) scale(0.985);
+  transform: scale(0.975);
+  filter: brightness(0.97);
+}
+
+/* Hover-lift hanya diterapkan pada perangkat dengan pointer presisi (mouse/trackpad) agar tidak nyangkut di layar sentuh HP */
+@media (hover: hover) and (pointer: fine) {
+  .card-luxury:hover {
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 20px 42px -14px rgba(0, 0, 0, 0.75),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  }
+
+  .card-luxury-interactive:hover {
+    transform: translateY(-4px);
+    border-color: rgba(245, 158, 11, 0.38);
+    box-shadow:
+      0 22px 46px -14px rgba(0, 0, 0, 0.82),
+      0 0 28px -10px rgba(245, 158, 11, 0.18),
+      inset 0 1px 0 0 rgba(245, 158, 11, 0.22);
+  }
+
+  .btn-gold-luxury:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 12px 28px -6px rgba(245, 158, 11, 0.55),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.6);
+    filter: brightness(1.04);
+  }
 }
 
 /* Bento Grid Dot Pattern Background */

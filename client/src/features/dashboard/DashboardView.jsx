@@ -32,19 +32,23 @@ export default function DashboardView({
   onOpenCheckIn,
   onOpenCard,
   onNavigateTab,
+  onOpenEditProfile,
   onOpenPayment
 }) {
   const isPaid = Boolean(user?.hasPaid || (user?.status === 'Aktif' && user?.planId));
+  const hasMemberQr = Boolean(isPaid || user?.planId || user?.status === 'Kadaluarsa');
   const workoutSplit = calculateWorkoutSplit(profile);
   const macroEstimates = calculateMacroEstimates(profile);
+
+  // Hitung persentase target kehadiran mingguan & SVG Ring
+  const targetDays = profile?.daysPerWeek || 4;
 
   // Interactive Day Preview on Dashboard
   const scheduleDays = workoutSplit?.schedule || workoutSplit?.scheduleDetails?.days || [];
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
-  const currentDayPlan = scheduleDays[selectedDayIdx] || scheduleDays[0] || null;
-
-  // Hitung persentase target kehadiran mingguan & SVG Ring
-  const targetDays = profile?.daysPerWeek || 4;
+  const safeDayIdx = selectedDayIdx < scheduleDays.length ? selectedDayIdx : 0;
+  const currentDayPlan = scheduleDays[safeDayIdx] || scheduleDays[0] || null;
+  const restDaysOutside = Math.max(1, 7 - (scheduleDays.length || targetDays));
   const currentStreak = stats?.currentStreak || 0;
   const streakProgress = Math.min(100, Math.round((currentStreak / targetDays) * 100));
   const ringRadius = 36;
@@ -105,7 +109,7 @@ export default function DashboardView({
             </div>
             <button
               type="button"
-              onClick={() => onNavigateTab?.('profile')}
+              onClick={() => (onOpenEditProfile ? onOpenEditProfile('general') : onNavigateTab?.('profile'))}
               className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
             >
               <span>Lengkapi Profil</span>
@@ -286,13 +290,13 @@ export default function DashboardView({
                 </div>
               </div>
 
-              {isPaid ? (
+              {hasMemberQr ? (
                 <button
                   onClick={onOpenCheckIn}
                   className="w-full sm:w-auto min-h-[44px] py-3 px-5 rounded-xl btn-gold-luxury text-xs flex items-center justify-center gap-2 cursor-pointer shrink-0"
                 >
                   <QrCode className="w-4 h-4 text-neutral-950" />
-                  <span>Scan QR Presensi</span>
+                  <span>Tampilkan QR Masuk Gym</span>
                 </button>
               ) : (
                 <button
@@ -382,12 +386,12 @@ export default function DashboardView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 pt-1">
                 <button
                   onClick={onOpenCard}
-                  className="py-2.5 px-3 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 border border-white/10 transition-all cursor-pointer"
+                  className="min-h-[44px] py-2.5 px-3 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 border border-white/10 transition-all cursor-pointer active:scale-95"
                 >
-                  <CreditCard className="w-3.5 h-3.5 text-amber-400" />
+                  <CreditCard className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>Kartu 3D Penuh</span>
                 </button>
                 <button
@@ -397,9 +401,9 @@ export default function DashboardView({
                     name: user?.planName && user?.planId ? user.planName : (stats?.gymSettings?.planMonthlyName || 'Paket Bulanan (Monthly Pass)'),
                     numericPrice: user?.planId === 'tahunan' ? priceAnnual : user?.planId === 'per_visit' ? pricePerVisit : priceMonthly
                   })}
-                  className="py-2.5 px-3 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/30 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  className="min-h-[44px] py-2.5 px-3 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/30 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95"
                 >
-                  <Zap className="w-3.5 h-3.5 text-amber-400" />
+                  <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>{isPaid ? 'Perpanjang / Ganti' : 'Pilih & Bayar'}</span>
                 </button>
               </div>
@@ -446,9 +450,9 @@ export default function DashboardView({
 
               {/* Interactive Day Pill Selector right on Dashboard */}
               {scheduleDays.length > 0 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
                   {scheduleDays.map((d, idx) => {
-                    const isSelected = selectedDayIdx === idx;
+                    const isSelected = safeDayIdx === idx;
                     return (
                       <button
                         key={d.day || idx}
@@ -460,25 +464,30 @@ export default function DashboardView({
                             : 'bg-zinc-900/80 text-zinc-400 border-white/[0.06] hover:text-white hover:bg-zinc-800'
                         }`}
                       >
-                        Hari {d.day || idx + 1}
+                        Gym H{d.day || idx + 1}
                       </button>
                     );
                   })}
+                  <span className="px-3 py-2 rounded-xl text-[11px] font-semibold shrink-0 bg-zinc-950/70 text-zinc-400 border border-white/[0.05]">
+                    +{restDaysOutside} Hari Istirahat Luar Gym
+                  </span>
                 </div>
               )}
 
               {/* Active Day Exercise Preview Box */}
               {currentDayPlan && (
                 <div className="p-4 rounded-2xl bg-zinc-950/65 border border-white/[0.07] space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
                         Jadwal Hari {currentDayPlan.day}
                       </span>
                       <strong className="text-sm font-bold text-white">{currentDayPlan.focus || currentDayPlan.name}</strong>
                     </div>
-                    <span className="text-[11px] text-zinc-400 font-medium">
+                    <span className="text-[11px] text-zinc-300 font-medium">
                       {currentDayPlan.exercises ? `${currentDayPlan.exercises.length} Gerakan` : 'Active Recovery'}
+                      {currentDayPlan.targetDurationMin ? ` • ~${currentDayPlan.targetDurationMin} mnt` : ''}
+                      {currentDayPlan.estimatedCalories ? ` • ~${currentDayPlan.estimatedCalories} kkal` : ''}
                     </span>
                   </div>
 
@@ -604,7 +613,9 @@ export default function DashboardView({
             </div>
 
             <div className="pt-1 flex items-center justify-between text-xs">
-              <span className="text-zinc-400">Termasuk rekomendasi menu harian</span>
+              <span className="text-zinc-400">
+                Hidrasi acuan: <strong className="text-sky-300">{macroEstimates.hydrationTargetLiters || 2.6} L/hari</strong>
+              </span>
               <span className="font-bold text-emerald-400">Lihat Menu →</span>
             </div>
           </Tilt3DCard>

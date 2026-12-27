@@ -6,7 +6,7 @@
       "includeFiles": "{server/src/**,server/data/local_db.json,server/schema.sql,ml/models/random_forest_split.json,ml/reports/metrics.json}"
     },
     "api/ml.py": {
-      "includeFiles": "{ml/api.py,ml/models/random_forest_split.pkl,ml/models/random_forest_split.json,ml/reports/metrics.json}"
+      "includeFiles": "{ml/api.py,ml/models/random_forest_split.json,ml/reports/metrics.json}"
     }
   },
   "rewrites": [

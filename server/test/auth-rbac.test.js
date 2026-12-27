@@ -239,3 +239,67 @@ test('7. Endpoint /api/coach (server proxy) dan rate limit /api/recommendations/
   }
   assert.equal(got429, true, 'Permintaan ke-6 pada /api/recommendations/generate harus dibatasi dengan HTTP 429');
 });
+
+test('8. Pemisahan ketat X-Portal-Context (member vs admin) dan pencabutan total sesi saat logout (401 TOKEN_REVOKED)', async () => {
+  // Admin mencoba login di halaman Member -> wajib ditolak 403
+  const adminOnMemberPortal = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/auth/login',
+    headers: { 'x-portal-context': 'member' },
+    body: { email: 'admin@trisisgym.com', password: TEST_ADMIN_PASSWORD }
+  });
+  assert.equal(adminOnMemberPortal.status, 403);
+  assert.equal(adminOnMemberPortal.json?.code, 'ADMIN_MUST_USE_ADMIN_PORTAL');
+
+  // Member mencoba login di halaman Admin -> wajib ditolak 403
+  const memberOnAdminPortal = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/auth/login',
+    headers: { 'x-portal-context': 'admin' },
+    body: { email: 'budi.santoso@trisisgym.com', password: TEST_MEMBER_PASSWORD }
+  });
+  assert.equal(memberOnAdminPortal.status, 403);
+  assert.equal(memberOnAdminPortal.json?.code, 'MEMBER_CANNOT_USE_ADMIN_PORTAL');
+
+  // Member login sah -> verifikasi /api/auth/me 200 -> logout -> replay token lama ditolak 401 TOKEN_REVOKED
+  const loginRes = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/auth/login',
+    headers: { 'x-portal-context': 'member' },
+    body: { email: 'budi.santoso@trisisgym.com', password: TEST_MEMBER_PASSWORD }
+  });
+  assert.equal(loginRes.status, 200);
+  const rawSetCookie = loginRes.headers['set-cookie'];
+  const cookieList = Array.isArray(rawSetCookie) ? rawSetCookie : [rawSetCookie];
+  const memberCookie = cookieList
+    .map((c) => String(c || '').split(';')[0])
+    .filter(Boolean)
+    .join('; ');
+
+  const meBefore = await invokeApp(app, {
+    method: 'GET',
+    url: '/api/auth/me',
+    headers: { cookie: memberCookie, 'x-portal-context': 'member' }
+  });
+  assert.equal(meBefore.status, 200);
+
+  const logoutRes = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/auth/logout',
+    headers: { cookie: memberCookie, 'x-portal-context': 'member' }
+  });
+  assert.equal(logoutRes.status, 200);
+  const logoutCookies = Array.isArray(logoutRes.headers['set-cookie'])
+    ? logoutRes.headers['set-cookie'].join(' ')
+    : String(logoutRes.headers['set-cookie'] || '');
+  assert.ok(logoutCookies.includes('Max-Age=0'), 'Cookie wajib dihapus dengan Max-Age=0');
+
+  // Replay cookie lama setelah logout wajib ditolak 401 TOKEN_REVOKED
+  const meAfter = await invokeApp(app, {
+    method: 'GET',
+    url: '/api/auth/me',
+    headers: { cookie: memberCookie, 'x-portal-context': 'member' }
+  });
+  assert.equal(meAfter.status, 401);
+  assert.equal(meAfter.json?.code, 'TOKEN_REVOKED');
+});

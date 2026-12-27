@@ -111,6 +111,9 @@ function buildCookieString(name, value, maxAgeSeconds) {
     'SameSite=Lax',
     `Max-Age=${maxAgeSeconds}`
   ];
+  if (maxAgeSeconds <= 0) {
+    attributes.push('Expires=Thu, 01 Jan 1970 00:00:00 GMT');
+  }
   if (isProd) {
     attributes.push('Secure');
   }
@@ -140,6 +143,8 @@ export function clearSessionCookie(res, scope = 'all') {
     cookies.push(buildCookieString(ADMIN_SESSION_COOKIE_NAME, '', 0));
     cookies.push(buildCookieString(MEMBER_SESSION_COOKIE_NAME, '', 0));
   }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
   res.setHeader('Set-Cookie', cookies);
 }
 

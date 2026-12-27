@@ -14,7 +14,7 @@ dotenv.config();
 
 const revokedTokensMemory = new Set();
 
-export function revokeJwtToken(token, jti) {
+export async function revokeJwtToken(token, jti) {
   if (token) {
     revokedTokensMemory.add(token);
     localStore.revokeToken(token);
@@ -22,6 +22,13 @@ export function revokeJwtToken(token, jti) {
   if (jti) {
     revokedTokensMemory.add(jti);
     localStore.revokeToken(jti);
+    if (isDbConnected) {
+      try {
+        await pool.query('INSERT IGNORE INTO revoked_tokens (token_key) VALUES (?)', [String(jti)]);
+      } catch {
+        // Fallback ke memory & localStore bila tabel belum terinisialisasi
+      }
+    }
   }
 }
 
@@ -93,6 +100,25 @@ export async function authenticateToken(req, res, next) {
         code: 'TOKEN_REVOKED',
         message: 'Sesi Anda telah berakhir (sudah keluar/logout). Silakan login kembali.'
       });
+    }
+
+    if (isDbConnected && decoded.jti) {
+      try {
+        const [revRows] = await pool.query(
+          'SELECT token_key FROM revoked_tokens WHERE token_key = ? LIMIT 1',
+          [String(decoded.jti)]
+        );
+        if (revRows.length > 0) {
+          revokedTokensMemory.add(String(decoded.jti));
+          return res.status(401).json({
+            success: false,
+            code: 'TOKEN_REVOKED',
+            message: 'Sesi Anda telah berakhir (sudah keluar/logout). Silakan login kembali.'
+          });
+        }
+      } catch {
+        // Lanjut bila tabel revoked_tokens belum dimigrasi
+      }
     }
 
     // Verifikasi status aktif dan role otoritatif langsung dari database

@@ -8,12 +8,21 @@ export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }
   if (!isOpen) return null;
 
   const isPaid = Boolean(user?.hasPaid || (user?.status === 'Aktif' && user?.planId));
+  const hasMemberQr = Boolean(isPaid || user?.planId || user?.status === 'Kadaluarsa');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-sm card-luxury rounded-2xl shadow-2xl overflow-hidden animate-scale-in">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+    >
+      <div className="relative w-full sm:max-w-sm card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col animate-scale-in">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-zinc-900/60 shrink-0">
+          <div className="w-10 h-1 rounded-full bg-white/18" />
+        </div>
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08] bg-zinc-900/60">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08] bg-zinc-900/60 shrink-0">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-zinc-800 text-amber-400 border border-amber-400/25 flex items-center justify-center">
               <Award className="w-4 h-4 text-amber-400" />
@@ -64,7 +73,7 @@ export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }
         </div>
 
         {/* Card Body */}
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 modal-sheet-safe overflow-y-auto space-y-4">
           {/* 3D Interactive Flip Container */}
           <div
             onClick={() => setIsFlipped((prev) => !prev)}
@@ -143,12 +152,12 @@ export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }
                   <div className="space-y-0.5">
                     <span className="text-[10px] font-mono text-zinc-300">ID: {user?.qrCodeSeed || user?.memberId || 'TRISIS-QR-089'}</span>
                     <p className="text-[9px] text-zinc-400">
-                      {isPaid ? 'Ketuk kartu untuk balik & lihat barcode penuh' : 'QR tidak dapat di-scan sebelum paket dibayar'}
+                      {hasMemberQr ? 'Ketuk kartu untuk balik & tampilkan QR ke kasir' : 'QR aktif setelah paket pertama dibayar'}
                     </p>
                   </div>
                   <div className="relative p-2 bg-white rounded-xl shadow-md">
                     <QrCode className="w-8 h-8 text-neutral-950" />
-                    {!isPaid && (
+                    {!hasMemberQr && (
                       <div className="absolute inset-0 bg-neutral-950/70 rounded-xl flex items-center justify-center">
                         <Lock className="w-4 h-4 text-amber-400" />
                       </div>
@@ -174,7 +183,7 @@ export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }
                       ariaLabel={`QR Kartu Member ${user?.memberId || 'TRISIS-2026-089'}`}
                       className="rounded-md"
                     />
-                    {!isPaid && (
+                    {!hasMemberQr && (
                       <div className="absolute inset-0 bg-neutral-950/75 rounded-xl flex items-center justify-center">
                         <Lock className="w-5 h-5 text-amber-400" />
                       </div>

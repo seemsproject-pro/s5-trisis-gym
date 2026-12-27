@@ -7,7 +7,8 @@ import dotenv from 'dotenv';
 dotenv.config({ path: path.resolve('server/.env') });
 
 const { pool, testConnection, withTransaction } = await import('../src/config/db.js');
-const { updateMember, activateMembership } = await import('../src/controllers/membershipController.js');
+const { getAllMembers, updateMember, activateMembership } = await import('../src/controllers/membershipController.js');
+const { adminScanQrCheckIn, adminDeleteCheckIn } = await import('../src/controllers/checkinController.js');
 
 function createMockRes() {
   return {
@@ -154,4 +155,73 @@ test('4. Regresi BUG-01 & BUG-02 pada mode MySQL: updateMember tolak ID fiktif (
   await activateMembership({ user: { id: 'usr_m_089' }, body: { planId: 'paket_fiktif_xyz' } }, res400);
   assert.equal(res400.statusCode, 400);
   assert.equal(res400.body?.code, 'INVALID_PLAN_ID');
+});
+
+test('5. Live MySQL End-to-End Admin: akun Belum Aktif diaktifkan Admin -> Scan QR Kasir ACTIVE -> Hapus Log Presensi -> Reset Belum Aktif', async () => {
+  const userId = `usr_adm_e2e_${crypto.randomUUID()}`;
+  const email = `admin.e2e.${crypto.randomBytes(4).toString('hex')}@example.com`;
+  const memberId = `TRISIS-E2E-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  createdUserIds.push(userId);
+
+  // Buat akun member baru tanpa baris memberships (status awal: Belum Aktif)
+  await pool.query(
+    'INSERT INTO users (id, email, password_hash, full_name, phone, role, member_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [userId, email, '$2a$10$dummyhashe2etest', 'Member Uji Admin MySQL', '081200009999', 'member', memberId]
+  );
+
+  // 1) Sebelum diedit Admin, getAllMembers wajib melaporkan 'Belum Aktif'
+  const resAll1 = createMockRes();
+  await getAllMembers({}, resAll1);
+  const rowBefore = resAll1.body?.data?.find((m) => m.id === userId);
+  assert.equal(rowBefore?.status, 'Belum Aktif');
+
+  // 2) Admin mengaktifkan member melalui updateMember dengan tanggal masa berlaku kustom
+  const resUpd = createMockRes();
+  await updateMember(
+    {
+      params: { id: userId },
+      body: {
+        name: 'Member Uji Admin Aktif',
+        phone: '081377778888',
+        status: 'Aktif',
+        planId: 'bulanan',
+        planName: 'Paket Bulanan Kasir MySQL',
+        validUntilDate: '2027-09-30'
+      }
+    },
+    resUpd
+  );
+  assert.equal(resUpd.statusCode, 200);
+
+  // 3) getAllMembers wajib langsung melaporkan status 'Aktif' & validUntilIso '2027-09-30'
+  const resAll2 = createMockRes();
+  await getAllMembers({}, resAll2);
+  const rowAfter = resAll2.body?.data?.find((m) => m.id === userId);
+  assert.equal(rowAfter?.name, 'Member Uji Admin Aktif');
+  assert.equal(rowAfter?.phone, '081377778888');
+  assert.equal(rowAfter?.status, 'Aktif');
+  assert.equal(rowAfter?.validUntilIso, '2027-09-30');
+
+  // 4) Kasir memindai QR member di MySQL -> 201 ACTIVE
+  const resScan = createMockRes();
+  await adminScanQrCheckIn({ body: { qrCode: `${memberId}|TRISIS-DYN-LIVE` } }, resScan);
+  assert.equal(resScan.statusCode, 201);
+  assert.equal(resScan.body?.scanStatus, 'ACTIVE');
+  const checkInId = resScan.body?.checkIn?.id;
+  assert.ok(checkInId);
+
+  // 5) Admin menghapus log presensi kasir di MySQL -> 200
+  const resDelChk = createMockRes();
+  await adminDeleteCheckIn({ params: { id: checkInId } }, resDelChk);
+  assert.equal(resDelChk.statusCode, 200);
+
+  // 6) Admin mengembalikan status ke 'Belum Aktif' -> baris memberships dibersihkan & scan QR kembali 403 UNPAID
+  const resReset = createMockRes();
+  await updateMember({ params: { id: userId }, body: { status: 'Belum Aktif' } }, resReset);
+  assert.equal(resReset.statusCode, 200);
+
+  const resScanUnpaid = createMockRes();
+  await adminScanQrCheckIn({ body: { qrCode: memberId } }, resScanUnpaid);
+  assert.equal(resScanUnpaid.statusCode, 403);
+  assert.equal(resScanUnpaid.body?.scanStatus, 'UNPAID');
 });

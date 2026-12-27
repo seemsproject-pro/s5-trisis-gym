@@ -1,6 +1,7 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
+import AdminBottomNav from './components/AdminBottomNav';
 import SideNav from './components/SideNav';
 import MemberCardModal from './components/MemberCardModal';
 import CheckInModal from './components/CheckInModal';
@@ -11,6 +12,7 @@ const LoginView = lazy(() => import('./features/auth/LoginView'));
 const AdminLoginView = lazy(() => import('./features/auth/AdminLoginView'));
 const DashboardView = lazy(() => import('./features/dashboard/DashboardView'));
 const ProfileView = lazy(() => import('./features/profile/ProfileView'));
+const EditProfileView = lazy(() => import('./features/profile/EditProfileView'));
 const RecommendationsView = lazy(() => import('./features/recommendations/RecommendationsView'));
 const ActivityView = lazy(() => import('./features/activity/ActivityView'));
 const GymLandingView = lazy(() => import('./features/landing/GymLandingView'));
@@ -44,6 +46,12 @@ function getInitialUrlTarget() {
     hash === '#admin'
   ) {
     return { mode: 'admin_portal', role: 'admin' };
+  }
+  if (path === '/profil/edit' || path === '/profile/edit') {
+    return { mode: 'member_tab', role: 'member', tab: 'edit_profile' };
+  }
+  if (path === '/profil' || path === '/profile') {
+    return { mode: 'member_tab', role: 'member', tab: 'profile' };
   }
   if (
     path === '/login' ||
@@ -84,6 +92,9 @@ export default function App() {
     if (initialUrlTarget.mode === 'admin_portal') {
       return auth.isAuthenticated && auth.user?.role === 'admin' ? 'member' : 'admin_login';
     }
+    if (initialUrlTarget.mode === 'member_tab') {
+      return auth.isAuthenticated && auth.user?.role !== 'admin' ? 'member' : 'login';
+    }
     if (initialUrlTarget.mode === 'login') {
       return auth.isAuthenticated && auth.user?.role !== 'admin' ? 'member' : 'login';
     }
@@ -93,6 +104,16 @@ export default function App() {
   const [currentRole, setCurrentRole] = useState(() => {
     return initialUrlTarget.mode === 'admin_portal' ? 'admin' : 'member';
   });
+  const [activeTab, setActiveTab] = useState(() => initialUrlTarget.tab || 'dashboard');
+  const [activeAdminTab, setActiveAdminTab] = useState('settings');
+  const [adminNavCounts, setAdminNavCounts] = useState({ totalMembers: 0, todayCheckInsCount: 0 });
+  const [editProfileCategory, setEditProfileCategory] = useState('general');
+  const [loginInitialMode, setLoginInitialMode] = useState('login');
+  const [isCardModalOpen, setIsCardModalOpen] = useState(false);
+  const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [paymentPlan, setPaymentPlan] = useState({ id: 'bulanan', name: 'Paket Bulanan (Monthly Pass)', numericPrice: 100000 });
+  const [toastMessage, setToastMessage] = useState(null);
 
   // Verifikasi sesi JWT & sinkronisasi profil/aktivitas dari backend saat aplikasi dibuka
   useEffect(() => {
@@ -136,6 +157,29 @@ export default function App() {
         setAuth({ isAuthenticated: true, user: verifiedUser });
         setCurrentRole(verifiedUser.role === 'admin' ? 'admin' : 'member');
 
+        // Jika kembali dari halaman redirect Midtrans (?midtrans_order=...), verifikasi otomatis ke backend Midtrans
+        const params = new URLSearchParams(window.location.search);
+        const returnMidtransOrder = params.get('midtrans_order');
+        if (returnMidtransOrder && verifiedUser.role !== 'admin') {
+          params.delete('midtrans_order');
+          const nextSearch = params.toString();
+          const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+          window.history.replaceState({}, '', cleanUrl);
+          setViewMode('member');
+          try {
+            const verifyRes = await apiService.verifyMidtransTransaction(returnMidtransOrder);
+            if (active && verifyRes?.paid) {
+              if (verifyRes.user) {
+                setAuth({ isAuthenticated: true, user: verifyRes.user });
+              }
+              setToastMessage('Pembayaran Midtrans terverifikasi! Paket membership Anda telah aktif.');
+              setTimeout(() => setToastMessage(null), 3500);
+            }
+          } catch {
+            // Diabaikan bila order tidak valid
+          }
+        }
+
         const [p, dash] = await Promise.all([
           apiService.getProfile(),
           apiService.fetchDashboardState()
@@ -155,12 +199,123 @@ export default function App() {
     syncBackendSession();
     return () => { active = false; };
   }, [auth.isAuthenticated, auth.user?.id, initialUrlTarget.mode]);
-  const [activeTab, setActiveTab] = useState('dashboard');
-  const [isCardModalOpen, setIsCardModalOpen] = useState(false);
-  const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
-  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-  const [paymentPlan, setPaymentPlan] = useState({ id: 'bulanan', name: 'Paket Bulanan (Monthly Pass)', numericPrice: 100000 });
-  const [toastMessage, setToastMessage] = useState(null);
+
+  // Sinkronisasi otomatis lintas tab (ketika Admin mengubah pengaturan, harga, status member, atau presensi di tab lain)
+  useEffect(() => {
+    let active = true;
+    const syncLiveCrossTab = async () => {
+      try {
+        const gymSettings = await apiService.getGymSettings();
+        if (!active) return;
+        if (gymSettings) {
+          setStats((prev) => ({ ...(prev || {}), gymSettings }));
+        }
+        if (auth.isAuthenticated && currentRole === 'member') {
+          const [p, dash] = await Promise.all([
+            apiService.getProfile(),
+            apiService.fetchDashboardState()
+          ]);
+          if (!active) return;
+          if (p && typeof p === 'object') setProfile(p);
+          if (dash) {
+            setActivities(dash.activities || apiService.getActivities());
+            setStats(dash.stats || apiService.getStats());
+            if (dash.user) {
+              setAuth((prev) => (prev.isAuthenticated ? { ...prev, user: dash.user } : prev));
+            }
+          }
+        }
+      } catch {
+        // Abaikan bila offline sementara
+      }
+    };
+
+    const onWindowFocus = () => {
+      syncLiveCrossTab();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncLiveCrossTab();
+      }
+    };
+
+    window.addEventListener('focus', onWindowFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onWindowFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [auth.isAuthenticated, currentRole]);
+
+  // Segarkan gymSettings saat kembali ke halaman utama (landing)
+  useEffect(() => {
+    if (viewMode !== 'landing') return;
+    let active = true;
+    apiService
+      .getGymSettings()
+      .then((gymSettings) => {
+        if (active && gymSettings) {
+          setStats((prev) => ({ ...(prev || {}), gymSettings }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [viewMode]);
+
+  // Sinkronisasi tombol Back browser antara Halaman Profil (/profil) dan Halaman Edit Profil (/profil/edit)
+  useEffect(() => {
+    const onPopState = () => {
+      const path = window.location.pathname.toLowerCase();
+      if (path === '/profil/edit' || path === '/profile/edit') {
+        setActiveTab('edit_profile');
+      } else if (path === '/profil' || path === '/profile') {
+        setActiveTab('profile');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const handleSelectMemberTab = (tabId) => {
+    setActiveTab(tabId);
+    if (currentRole === 'member') {
+      const targetPath =
+        tabId === 'profile'
+          ? '/profil'
+          : tabId === 'edit_profile'
+          ? '/profil/edit'
+          : '/member';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectAdminTab = (nextAdminTab) => {
+    setActiveAdminTab(nextAdminTab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenEditProfile = (category = 'general') => {
+    setEditProfileCategory(category === 'fitness' ? 'fitness' : 'general');
+    setActiveTab('edit_profile');
+    if (window.location.pathname !== '/profil/edit') {
+      window.history.pushState({}, '', '/profil/edit');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackToProfile = () => {
+    setActiveTab('profile');
+    if (window.location.pathname !== '/profil') {
+      window.history.pushState({}, '', '/profil');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -199,7 +354,16 @@ export default function App() {
     setAuth({ isAuthenticated: true, user });
     await refreshState();
     const needsProfileSetup = role === 'member' && user?.profileCompleted === false;
-    setActiveTab(needsProfileSetup ? 'profile' : 'dashboard');
+    if (role === 'member') {
+      const targetPath = needsProfileSetup ? '/profil/edit' : '/member';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+      if (needsProfileSetup) {
+        setEditProfileCategory('general');
+      }
+    }
+    setActiveTab(needsProfileSetup ? 'edit_profile' : 'dashboard');
     setViewMode('member');
     showToast(
       role === 'admin'
@@ -212,8 +376,14 @@ export default function App() {
 
   const handleLogout = async () => {
     const wasAdminPortal = currentRole === 'admin' || initialUrlTarget.mode === 'admin_portal';
+    setIsCardModalOpen(false);
+    setIsCheckInModalOpen(false);
+    setIsPaymentModalOpen(false);
     await apiService.logout();
     setAuth({ isAuthenticated: false, user: null });
+    setActivities([]);
+    setActiveTab('dashboard');
+    setLoginInitialMode('login');
     if (wasAdminPortal) {
       setCurrentRole('admin');
       if (window.location.pathname !== '/admin') {
@@ -227,7 +397,7 @@ export default function App() {
         window.history.pushState({}, '', '/');
       }
       setViewMode('landing');
-      showToast('Sesi diakhiri dengan aman. Anda telah keluar dari akun.');
+      showToast('Anda telah keluar sepenuhnya dari sistem Trisis Gym.');
     }
   };
 
@@ -262,32 +432,23 @@ export default function App() {
     return res;
   };
 
-  const handleCheckInSuccess = async (notes, checkInToken) => {
-    const res = await apiService.performCheckIn(notes, undefined, checkInToken);
-    refreshState();
-    showToast('Presensi check-in gym berhasil dicatat!');
-    return res;
-  };
-
-  const handleResetTodayCheckIn = async () => {
-    await apiService.resetTodayCheckIn();
-    refreshState();
-    showToast('Presensi hari ini telah direset.');
-  };
-
   const handleOpenPayment = (plan) => {
     if (plan) setPaymentPlan(plan);
     setIsPaymentModalOpen(true);
   };
 
-  const handleActivateMembership = async (planId) => {
-    const res = await apiService.activateMembership(planId);
-    if (res.user) {
-      setAuth(prev => ({ ...prev, user: res.user }));
+  const handleMidtransPaymentVerified = async (verifyResult) => {
+    if (verifyResult?.user) {
+      setAuth((prev) => ({ ...prev, user: verifyResult.user }));
+    } else {
+      const verified = await apiService.verifySession();
+      if (verified.isAuthenticated && verified.user) {
+        setAuth(verified);
+      }
     }
     refreshState();
-    showToast('Pembayaran Midtrans berhasil! Paket membership Anda telah aktif.');
-    return res;
+    showToast('Pembayaran terkonfirmasi oleh Midtrans! Paket membership Anda telah aktif.');
+    return verifyResult;
   };
 
   // 1. TAMPILAN HALAMAN DEPAN: PROFIL & PENAWARAN GYM (PUBLIK)
@@ -297,12 +458,13 @@ export default function App() {
         <GymLandingView
           auth={auth}
           gymSettings={stats?.gymSettings}
-          onOpenLogin={() => {
+          onOpenLogin={(mode = 'login') => {
             if (auth.isAuthenticated && auth.user?.role !== 'admin') {
               setActiveTab('dashboard');
               setViewMode('member');
               return;
             }
+            setLoginInitialMode(mode === 'register' ? 'register' : 'login');
             if (window.location.pathname !== '/login') {
               window.history.pushState({}, '', '/login');
             }
@@ -347,11 +509,13 @@ export default function App() {
     );
   }
 
-  // 2B. HALAMAN LOGIN & DAFTAR MEMBER (/login — KHUSUS AKUN GOOGLE)
+  // 2B. HALAMAN LOGIN & DAFTAR MEMBER (/login — LOGIN KHUSUS AKUN TERDAFTAR & DAFTAR AKUN BARU)
   if (viewMode === 'login' || !auth.isAuthenticated) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#07080C]"><ViewLoadingFallback /></div>}>
         <LoginView
+          key={loginInitialMode}
+          initialMode={loginInitialMode}
           onLoginSuccess={handleLogin}
           onBackToLanding={() => {
             if (window.location.pathname !== '/') {
@@ -366,26 +530,31 @@ export default function App() {
 
   // 3. TAMPILAN PORTAL MEMBER (DASHBOARD & FITUR PENDAMPING)
   return (
-    <div className="min-h-screen bg-[#0B0D14] text-slate-100 flex font-sans selection:bg-amber-400 selection:text-neutral-950 relative overflow-x-hidden">
+    <div className="min-h-screen min-h-[100dvh] bg-[#0B0D14] text-slate-100 flex font-sans selection:bg-amber-400 selection:text-neutral-950 relative overflow-x-clip">
       {/* Subtle Classic Ambient Gold Lighting */}
       <div className="glow-ambient-gold w-[420px] h-[420px] -top-36 left-1/4 opacity-40 animate-pulse-glow fixed" />
       <div className="glow-ambient-gold w-[360px] h-[360px] bottom-10 right-10 opacity-25 animate-pulse-glow fixed" />
 
-      {/* Toast Notification */}
+      {/* Toast Notification (Aman di layar HP sempit 320px tanpa keluar layar) */}
       {toastMessage && (
-        <div role="status" className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-zinc-900/95 backdrop-blur-md text-amber-300 border border-amber-400/35 font-bold text-xs rounded-full shadow-2xl shadow-black/70 animate-scale-in">
+        <div
+          role="status"
+          className="fixed top-18 left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-md z-50 px-4 py-2.5 bg-zinc-900/95 backdrop-blur-md text-amber-300 border border-amber-400/35 font-bold text-xs text-center rounded-2xl sm:rounded-full shadow-2xl shadow-black/75 animate-scale-in"
+        >
           {toastMessage}
         </div>
       )}
 
-      {/* Sidebar / Rail Navigation (>= 768 px) */}
-      <SideNav 
-        activeTab={activeTab} 
-        onSelectTab={setActiveTab} 
-        currentRole={currentRole}
-        userRole={auth.user?.role}
-        onLogout={handleLogout}
-      />
+      {/* Sidebar / Rail Navigation (>= 768 px, khusus Portal Member; Admin memakai Navigasi Footer Bawah) */}
+      {currentRole === 'member' && (
+        <SideNav 
+          activeTab={activeTab === 'edit_profile' ? 'profile' : activeTab} 
+          onSelectTab={handleSelectMemberTab} 
+          currentRole={currentRole}
+          userRole={auth.user?.role}
+          onLogout={handleLogout}
+        />
+      )}
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Header */}
@@ -406,11 +575,18 @@ export default function App() {
           }}
         />
 
-        {/* Main Content Area: mobile 1 kolom, melebar di tablet/desktop */}
-        <main className="flex-1 w-full max-w-md md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-8 pt-4 md:pt-6 pb-24 md:pb-10">
+        {/* Main Content Area: ruang bawah aman untuk BottomNav (Member mobile & Admin mobile+desktop) */}
+        <main
+          className={`flex-1 w-full max-w-md md:max-w-3xl lg:max-w-6xl mx-auto px-3.5 sm:px-4 md:px-8 pt-3.5 md:pt-6 ${
+            currentRole === 'admin' ? 'pb-28 md:pb-28' : 'pb-28 md:pb-10'
+          }`}
+        >
           <Suspense fallback={<ViewLoadingFallback />}>
             {currentRole === 'admin' && auth.user?.role === 'admin' ? (
               <AdminDashboardView
+                activeAdminTab={activeAdminTab}
+                onSelectAdminTab={handleSelectAdminTab}
+                onStatsChange={setAdminNavCounts}
                 onSwitchToMemberView={handleOpenMemberSite}
                 onSettingsUpdated={refreshState}
                 showToast={showToast}
@@ -425,7 +601,8 @@ export default function App() {
                     stats={stats}
                     onOpenCheckIn={() => setIsCheckInModalOpen(true)}
                     onOpenCard={() => setIsCardModalOpen(true)}
-                    onNavigateTab={setActiveTab}
+                    onNavigateTab={handleSelectMemberTab}
+                    onOpenEditProfile={handleOpenEditProfile}
                     onOpenPayment={handleOpenPayment}
                   />
                 )}
@@ -440,7 +617,7 @@ export default function App() {
                 {activeTab === 'recommendations' && (
                   <RecommendationsView
                     profile={profile}
-                    onNavigateTab={setActiveTab}
+                    onNavigateTab={handleSelectMemberTab}
                   />
                 )}
 
@@ -449,11 +626,22 @@ export default function App() {
                     user={auth.user}
                     profile={profile}
                     gymSettings={stats?.gymSettings}
-                    onUpdateProfile={handleUpdateProfile}
-                    onNavigateTab={setActiveTab}
+                    onOpenEditProfile={handleOpenEditProfile}
                     onOpenCard={() => setIsCardModalOpen(true)}
                     onOpenPayment={handleOpenPayment}
                     onLogout={handleLogout}
+                  />
+                )}
+
+                {activeTab === 'edit_profile' && (
+                  <EditProfileView
+                    key={editProfileCategory}
+                    user={auth.user}
+                    profile={profile}
+                    gymSettings={stats?.gymSettings}
+                    initialCategory={editProfileCategory}
+                    onUpdateProfile={handleUpdateProfile}
+                    onBackToProfile={handleBackToProfile}
                   />
                 )}
               </>
@@ -467,19 +655,45 @@ export default function App() {
                 <img src="/logo.png" alt="Trisis Gym" className="h-7 w-auto object-contain opacity-90" />
                 <div>
                   <span className="font-bold text-zinc-300 block">TRISIS GYM CENTRE BOGOR</span>
-                  <span className="text-[11px] text-zinc-500">Portal Member & Rekomendasi Latihan Terintegrasi</span>
+                  <span className="text-[11px] text-zinc-500">
+                    {currentRole === 'admin'
+                      ? 'Panel Pengelola, Kasir QR & Sinkronisasi Database MySQL'
+                      : 'Portal Member & Rekomendasi Latihan Terintegrasi'}
+                  </span>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-4 text-[11px]">
-                <button onClick={() => setViewMode('landing')} className="hover:text-amber-400 transition-colors cursor-pointer">
-                  Beranda Gym
-                </button>
-                <button onClick={() => setIsCardModalOpen(true)} className="hover:text-amber-400 transition-colors cursor-pointer">
-                  Kartu Digital 3D
-                </button>
-                <button onClick={() => setIsCheckInModalOpen(true)} className="hover:text-amber-400 transition-colors cursor-pointer">
-                  Presensi QR
-                </button>
+                {currentRole === 'admin' ? (
+                  <>
+                    <button onClick={handleOpenMemberSite} className="hover:text-amber-400 transition-colors cursor-pointer">
+                      Beranda Publik
+                    </button>
+                    <button onClick={() => handleSelectAdminTab('settings')} className="hover:text-amber-400 transition-colors cursor-pointer">
+                      Operasional
+                    </button>
+                    <button onClick={() => handleSelectAdminTab('landing_cms')} className="hover:text-amber-400 transition-colors cursor-pointer">
+                      Konten &amp; Harga
+                    </button>
+                    <button onClick={() => handleSelectAdminTab('members')} className="hover:text-amber-400 transition-colors cursor-pointer">
+                      Data Member
+                    </button>
+                    <button onClick={() => handleSelectAdminTab('attendance')} className="hover:text-amber-400 transition-colors cursor-pointer">
+                      Kasir &amp; Presensi
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => setViewMode('landing')} className="hover:text-amber-400 transition-colors cursor-pointer">
+                      Beranda Gym
+                    </button>
+                    <button onClick={() => setIsCardModalOpen(true)} className="hover:text-amber-400 transition-colors cursor-pointer">
+                      Kartu Digital 3D
+                    </button>
+                    <button onClick={() => setIsCheckInModalOpen(true)} className="hover:text-amber-400 transition-colors cursor-pointer">
+                      Presensi QR
+                    </button>
+                  </>
+                )}
                 <span>© 2026 Trisis Gym</span>
               </div>
             </div>
@@ -493,12 +707,20 @@ export default function App() {
         </main>
       </div>
 
-      {/* Fixed Bottom Navigation (4 Destinations, < 768 px, khusus member) */}
-      {currentRole === 'member' && (
+      {/* Fixed Bottom Navigation: Member (<768px) & Admin Footer (Mobile + Normal Website Desktop) */}
+      {currentRole === 'member' ? (
         <BottomNav
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          activeTab={activeTab === 'edit_profile' ? 'profile' : activeTab}
+          onSelectTab={handleSelectMemberTab}
         />
+      ) : (
+        auth.user?.role === 'admin' && (
+          <AdminBottomNav
+            activeTab={activeAdminTab}
+            onSelectTab={handleSelectAdminTab}
+            counts={adminNavCounts}
+          />
+        )
       )}
 
       {/* Digital Member Card Modal */}
@@ -509,28 +731,23 @@ export default function App() {
         onOpenPayment={handleOpenPayment}
       />
 
-      {/* Gym Presensi Check-In Modal */}
+      {/* Modal Tampilan QR Masuk Gym (Dipindai oleh Kamera Komputer Kasir Admin) */}
       <CheckInModal
         isOpen={isCheckInModalOpen}
         onClose={() => setIsCheckInModalOpen(false)}
-        onCheckInSuccess={handleCheckInSuccess}
-        onResetTodayCheckIn={handleResetTodayCheckIn}
+        onRefreshState={refreshState}
         user={auth.user}
         onOpenPayment={handleOpenPayment}
-        onViewActivity={() => {
-          setIsCheckInModalOpen(false);
-          setActiveTab('activity');
-        }}
       />
 
-      {/* Simulasi Pembayaran Demo Modal (mount ulang saat dibuka agar state & order ID bersih) */}
+      {/* Modal Pembayaran Resmi Midtrans Snap (Sandbox / Production) */}
       {isPaymentModalOpen && (
         <MidtransPaymentModal
           isOpen={isPaymentModalOpen}
           onClose={() => setIsPaymentModalOpen(false)}
           selectedPlan={paymentPlan}
           gymSettings={stats?.gymSettings}
-          onPaymentSuccess={handleActivateMembership}
+          onPaymentSuccess={handleMidtransPaymentVerified}
         />
       )}
     </div>

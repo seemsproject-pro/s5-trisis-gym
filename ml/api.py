@@ -1,6 +1,6 @@
 """
 Microservice API Inferensi Model Random Forest (Python Flask / Scikit-Learn)
-Studi Kasus: Trisis Gym - Rekomendasi Workout Split
+Studi Kasus: Trisis Gym - Rekomendasi Workout Split & Referensi Dataset Kaggle (n=973)
 
 Berjalan di lokal maupun cloud (Railway / Gunicorn):
   gunicorn api:app --bind 0.0.0.0:$PORT --workers 2 --timeout 60
@@ -14,9 +14,13 @@ Endpoint:
 
 import os
 import json
-import joblib
 import numpy as np
 from flask import Flask, request, jsonify
+
+try:
+    import joblib
+except ImportError:
+    joblib = None
 
 app = Flask(__name__)
 
@@ -29,17 +33,33 @@ model_artifact = None
 json_ensemble = None
 engine_mode = "uninitialized"
 
+
+def _normalize_experience_level(raw_val):
+    if raw_val is None or raw_val == "":
+        return 2.0
+    if isinstance(raw_val, (int, float)):
+        val = float(raw_val)
+        return max(1.0, min(3.0, float(round(val))))
+    text = str(raw_val).strip().lower()
+    if text in ("1", "1.0", "beginner", "pemula"):
+        return 1.0
+    if text in ("3", "3.0", "advanced", "lanjutan"):
+        return 3.0
+    return 2.0
+
+
 # 1. Prioritaskan artefak asli scikit-learn (.pkl), dengan fallback otomatis ke artefak pohon JSON
-#    bila terjadi perbedaan ABI pickle antar versi Python/OS di container Linux cloud.
-if os.path.exists(PKL_PATH):
+if joblib is not None and os.path.exists(PKL_PATH):
     try:
         loaded = joblib.load(PKL_PATH)
-        test_vec = np.zeros((1, 12), dtype=float)
-        test_vec[:, :7] = loaded["scaler"].transform(test_vec[:, :7])
+        n_feat = len(loaded.get("features", [])) or 13
+        n_num = int(loaded.get("numeric_scaled_count", 8))
+        test_vec = np.zeros((1, n_feat), dtype=float)
+        test_vec[:, :n_num] = loaded["scaler"].transform(test_vec[:, :n_num])
         _ = loaded["model"].predict_proba(test_vec)
         model_artifact = loaded
         engine_mode = "scikit_learn_pkl"
-        print(f"[OK] Scikit-Learn PKL model loaded & verified: {PKL_PATH}")
+        print(f"[OK] Scikit-Learn PKL model loaded & verified: {PKL_PATH} ({n_feat} features)")
     except Exception as exc:
         print(f"[WARN] PKL load/compat fallback ({exc}); switching to exported tree JSON.")
 
@@ -78,11 +98,12 @@ def _traverse_json_tree(tree, scaled_x):
 
 def _predict_with_json_ensemble(raw_vec_1d):
     classes = json_ensemble.get("classes", ["Full Body", "Upper / Lower", "Push / Pull / Legs"])
+    n_num = int(json_ensemble.get("numeric_scaled_count", len(json_ensemble["scaler"]["mean"])))
     mean = np.array(json_ensemble["scaler"]["mean"], dtype=float)
     scale = np.array(json_ensemble["scaler"]["scale"], dtype=float)
 
     scaled_x = raw_vec_1d.copy()
-    scaled_x[:7] = (scaled_x[:7] - mean) / scale
+    scaled_x[:n_num] = (scaled_x[:n_num] - mean) / scale
 
     trees = json_ensemble["trees"]
     n_trees = len(trees)
@@ -139,7 +160,7 @@ def predict():
 
     data = request.get_json(silent=True) or {}
 
-    # Extract 12 features according to Scenario A (Zero Target Leakage)
+    # Extract 13 pre-session fitness profile features (Zero Target Leakage)
     age = float(data.get("age", 25))
     weight = float(data.get("weight", data.get("weightKg", 70.0)))
     height = float(data.get("height", data.get("heightCm", 170.0)))
@@ -148,6 +169,9 @@ def predict():
     fat_percentage = float(data.get("fatPercentage", 22.0))
     water_intake = float(data.get("waterIntake", 2.5))
     resting_bpm = float(data.get("restingBpm", 64.0))
+    exp_level = _normalize_experience_level(
+        data.get("experienceLevel", data.get("experience_level", data.get("experienceLevelNum", 2.0)))
+    )
 
     gender = str(data.get("gender", "male")).strip().lower()
     gender_is_male = 1.0 if gender == "male" else 0.0
@@ -159,15 +183,16 @@ def predict():
     wt_yoga = 1.0 if workout_type == "yoga" else 0.0
 
     raw_vec = np.array([
-        age, weight, height_m, bmi, fat_percentage, water_intake, resting_bpm,
+        age, weight, height_m, bmi, fat_percentage, water_intake, resting_bpm, exp_level,
         gender_is_male, wt_cardio, wt_hiit, wt_strength, wt_yoga
     ], dtype=float)
 
     if model_artifact is not None:
         raw_2d = raw_vec.reshape(1, -1)
         scaler = model_artifact["scaler"]
+        n_num = int(model_artifact.get("numeric_scaled_count", 8))
         scaled_2d = raw_2d.copy()
-        scaled_2d[:, :7] = scaler.transform(raw_2d[:, :7])
+        scaled_2d[:, :n_num] = scaler.transform(raw_2d[:, :n_num])
 
         rf = model_artifact["model"]
         classes = list(model_artifact["classes"])
@@ -208,6 +233,7 @@ def predict():
             "fat_percentage": fat_percentage,
             "water_intake": water_intake,
             "resting_bpm": resting_bpm,
+            "experience_level": exp_level,
             "gender": gender,
             "workout_type": workout_type
         }

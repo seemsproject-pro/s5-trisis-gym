@@ -153,6 +153,42 @@ async function ensureSchemaAndSeed(conn) {
   `);
 
   await conn.query(`
+    CREATE TABLE IF NOT EXISTS revoked_tokens (
+      token_key VARCHAR(191) NOT NULL,
+      revoked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (token_key)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS payment_transactions (
+      order_id VARCHAR(80) NOT NULL,
+      user_id VARCHAR(64) NOT NULL,
+      plan_id VARCHAR(50) NOT NULL,
+      plan_name VARCHAR(120) NOT NULL,
+      gross_amount INT UNSIGNED NOT NULL,
+      duration_days SMALLINT UNSIGNED NOT NULL DEFAULT 30,
+      gateway VARCHAR(30) NOT NULL DEFAULT 'midtrans_sandbox',
+      snap_token VARCHAR(255) DEFAULT NULL,
+      redirect_url VARCHAR(500) DEFAULT NULL,
+      payment_type VARCHAR(60) DEFAULT NULL,
+      transaction_id VARCHAR(120) DEFAULT NULL,
+      transaction_status VARCHAR(40) NOT NULL DEFAULT 'pending',
+      fraud_status VARCHAR(40) DEFAULT NULL,
+      membership_id VARCHAR(64) DEFAULT NULL,
+      membership_activated TINYINT(1) NOT NULL DEFAULT 0,
+      paid_at TIMESTAMP NULL DEFAULT NULL,
+      raw_response TEXT DEFAULT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (order_id),
+      INDEX idx_payment_user (user_id),
+      INDEX idx_payment_status (transaction_status),
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await conn.query(`
     CREATE TABLE IF NOT EXISTS gym_settings (
       id INT NOT NULL AUTO_INCREMENT,
       is_open TINYINT(1) NOT NULL DEFAULT 1,
@@ -350,7 +386,7 @@ export async function testConnection() {
     try {
       const conn = await pool.getConnection();
       await ensureSchemaAndSeed(conn);
-      console.log('[Database] Storage Mode: mysql — Terhubung ke MySQL & 7 tabel skema terverifikasi!');
+      console.log('[Database] Storage Mode: mysql — Terhubung ke MySQL & 9 tabel skema terverifikasi!');
       conn.release();
       isDbConnected = true;
       return true;
