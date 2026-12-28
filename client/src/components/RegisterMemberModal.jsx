@@ -71,6 +71,7 @@ export default function RegisterMemberModal({
     }
 
     setGoogleLoading(true);
+    setGoogleLoadError('');
     setFormError('');
     setAlreadyRegisteredHint(false);
 
@@ -99,7 +100,7 @@ export default function RegisterMemberModal({
   }, [onClose, onGoogleSuccess, resetForm]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || googleLoading) return;
     let active = true;
 
     const mountGoogleButton = async () => {
@@ -123,7 +124,7 @@ export default function RegisterMemberModal({
     return () => {
       active = false;
     };
-  }, [isOpen, handleGoogleRegisterResponse]);
+  }, [isOpen, googleLoading, handleGoogleRegisterResponse]);
 
   if (!isOpen) return null;
 
@@ -262,12 +263,12 @@ export default function RegisterMemberModal({
             </span>
             <div className="flex flex-col items-center justify-center rounded-2xl bg-zinc-900/90 border border-amber-400/25 p-3.5">
               {googleLoading ? (
-                <div className="flex items-center gap-2 py-2 text-xs text-amber-300 font-semibold">
+                <div key="google-loading" className="flex items-center gap-2 py-2 text-xs text-amber-300 font-semibold">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Mendaftarkan akun Google Anda ke database...</span>
                 </div>
               ) : (
-                <div ref={googleButtonRef} className="w-full flex justify-center min-h-[44px] overflow-hidden" />
+                <div key="google-button" ref={googleButtonRef} className="w-full flex justify-center min-h-[44px] overflow-hidden" />
               )}
               {!googleReady && !googleLoadError && !googleLoading && (
                 <p className="text-[11px] text-zinc-400 mt-1">Memuat tombol resmi Google...</p>

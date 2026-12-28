@@ -12,10 +12,15 @@ import {
   LogOut,
   User,
   Star,
-  ExternalLink
+  ExternalLink,
+  Download,
+  Smartphone
 } from 'lucide-react';
 import RegisterMemberModal from '../../components/RegisterMemberModal';
 import { ScrollReveal, Tilt3DCard, AnimatedCounter } from '../../components/Motion';
+import { isRunningInNativeApp } from '../../utils/nativeApp';
+import { ANDROID_APK_URL, useAndroidAppDownload } from '../../utils/appDownload';
+import AppDownloadSection from './AppDownloadSection';
 
 export default function GymLandingView({ 
   onOpenLogin, 
@@ -52,6 +57,8 @@ export default function GymLandingView({
   const whatsappUrlBase = `https://wa.me/${normalizedWaDigits || '6282130133208'}`;
   const instagramSlug = String(instagramHandle).trim().replace(/^@+/, '') || 'trisis_gym';
   const instagramUrl = `https://www.instagram.com/${encodeURIComponent(instagramSlug)}/`;
+  const isNativeApp = isRunningInNativeApp();
+  const androidApp = useAndroidAppDownload(!isNativeApp);
 
   // Modal Buat Akun Member (user wajib buat akun dulu sebelum pilih paket & bayar di dalam Dashboard)
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -407,6 +414,19 @@ export default function GymLandingView({
                 <span>{auth?.isAuthenticated ? 'Buka Dashboard' : 'Login Akun'}</span>
               </button>
             </div>
+
+            {androidApp.available && (
+              <div className={`pt-1 flex ${gymSettings?.heroLayoutMode === 'left' ? 'justify-start' : 'justify-center'}`}>
+                <a
+                  href="#aplikasi"
+                  className="inline-flex items-center gap-2.5 min-h-[44px] px-4 py-2 rounded-full bg-neutral-950/80 hover:bg-neutral-900/95 backdrop-blur-md border border-amber-400/35 hover:border-amber-400/70 text-[11px] sm:text-xs font-semibold text-zinc-100 hover:text-amber-300 transition-all shadow-lg active:scale-95"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>Download Aplikasi Android</span>
+                  <Download className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                </a>
+              </div>
+            )}
 
             {announcementActive && announcementText && (
               <div className={`max-w-xl px-3.5 py-2 rounded-2xl bg-neutral-950/75 backdrop-blur-md border border-amber-400/30 text-[11px] sm:text-xs font-medium text-amber-200/95 leading-snug ${gymSettings?.heroLayoutMode === 'left' ? '' : 'mx-auto'}`}>
@@ -798,6 +818,8 @@ export default function GymLandingView({
       {/* ============================================================== */}
       {/* 6. LOKASI & PERTANYAAN UMUM (BENTO 2-COLUMN) */}
       {/* ============================================================== */}
+      {androidApp.available && <AppDownloadSection sizeLabel={androidApp.sizeLabel} />}
+
       <section id="faq" className="py-16 md:py-22 px-4 md:px-8 max-w-6xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* KOLOM KIRI: PERTANYAAN UMUM (FAQ) — 6 COLS */}
@@ -1031,6 +1053,18 @@ export default function GymLandingView({
                     Registrasi Online
                   </button>
                 </li>
+                {androidApp.available && (
+                  <li>
+                    <a
+                      href={ANDROID_APK_URL}
+                      download="TrisisGym.apk"
+                      className="text-amber-400 hover:text-amber-300 font-semibold transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5 shrink-0" />
+                      <span>Unduh Aplikasi Android</span>
+                    </a>
+                  </li>
+                )}
                 <li className="text-zinc-500">Kartu Member 3D & QR</li>
                 <li className="text-zinc-500">Workout Split Random Forest</li>
                 <li className="text-zinc-500">Kalkulator Makronutrisi</li>
