@@ -21,6 +21,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import StatusBadge from '../../components/StatusBadge';
+import NotificationSettingsCard from './NotificationSettingsCard';
 import { ScrollReveal, AnimatedCounter } from '../../components/Motion';
 import {
   GOAL_LABELS,
@@ -40,6 +41,7 @@ export default function ProfileView({
   onOpenEditProfile,
   onOpenCard,
   onOpenPayment,
+  onEnablePush,
   onLogout
 }) {
   const needsCompletion = user?.role === 'member' && user?.profileCompleted === false;
@@ -505,8 +507,10 @@ export default function ProfileView({
       </ScrollReveal>
 
       {/* ============================================================== */}
-      {/* 5. KARTU KELUAR AKUN (LOGOUT) */}
+      {/* 5. NOTIFIKASI HP (KHUSUS APLIKASI) & KELUAR AKUN */}
       {/* ============================================================== */}
+      {onEnablePush && <NotificationSettingsCard onEnablePush={onEnablePush} />}
+
       {onLogout && (
         <ScrollReveal animation="animate__fadeInUp" delay={160}>
           <div className="card-luxury rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

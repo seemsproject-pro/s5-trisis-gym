@@ -5,6 +5,7 @@ import { validateSecurityConfig } from './config/security.js';
 import { initModelInMemory } from './ml/modelLoader.js';
 import app from './app.js';
 import { pool, testConnection } from './config/db.js';
+import { startReminderSchedule } from './services/notificationService.js';
 
 // Validasi JWT_SECRET di awal startup
 validateSecurityConfig();
@@ -31,6 +32,8 @@ const EXPLICIT_HOST = process.env.HOST ? String(process.env.HOST).trim() : '';
 testConnection().catch((err) => {
   console.warn('[Database] Inisialisasi awal MySQL tertunda:', err?.code || 'DB_INIT_WARN');
 });
+
+startReminderSchedule();
 
 function onServerListening() {
   console.log(`\n======================================================`);

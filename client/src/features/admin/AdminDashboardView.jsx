@@ -30,6 +30,7 @@ import { mockDataService } from '../../services/mockData';
 import { apiService } from '../../services/apiService';
 import AdminLiveCameraScanner from '../../components/AdminLiveCameraScanner';
 import AdminScanResultCard from '../../components/AdminScanResultCard';
+import PromoNotificationCard from './PromoNotificationCard';
 
 function playTerminalBeep(type = 'success') {
   try {
@@ -844,6 +845,8 @@ export default function AdminDashboardView({
               {gymSettings.announcementText || 'Belum ada teks pengumuman yang diatur.'}
             </div>
           </section>
+
+          <PromoNotificationCard />
 
           {/* Kartu Read-Only 2: Status Buka, Jam Operasional, Pelatih & Kapasitas */}
           <section className="card-luxury rounded-2xl p-5 space-y-4">

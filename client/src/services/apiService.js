@@ -364,6 +364,40 @@ export const apiService = {
     return request('/checkins/token');
   },
 
+  async fetchCheckInToday() {
+    const res = await request('/checkins/today');
+    return res.data;
+  },
+
+  // Notifikasi HP (Firebase Cloud Messaging)
+  async registerPushDevice(token) {
+    return request('/notifications/device', { method: 'POST', body: JSON.stringify({ token }) });
+  },
+
+  async removePushDevice(token) {
+    return request('/notifications/device/remove', { method: 'POST', body: JSON.stringify({ token }) });
+  },
+
+  async getNotificationPreferences() {
+    const res = await request('/notifications/preferences');
+    return res.data;
+  },
+
+  async updateNotificationPreferences(changes) {
+    const res = await request('/notifications/preferences', { method: 'PUT', body: JSON.stringify(changes) });
+    return res.data;
+  },
+
+  async getPromoAudience() {
+    const res = await request('/notifications/promo/audience');
+    return res.data;
+  },
+
+  async sendPromo(promo) {
+    const res = await request('/notifications/promo', { method: 'POST', body: JSON.stringify(promo) });
+    return res.data;
+  },
+
   async fetchBoothToken() {
     return request('/checkins/booth-token');
   },

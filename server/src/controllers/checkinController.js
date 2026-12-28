@@ -2,6 +2,7 @@ import { pool, isDbConnected } from '../config/db.js';
 import { localStore } from '../config/localStore.js';
 import { generateCheckInToken, verifyCheckInToken } from '../config/security.js';
 import { wibDateKey, wibTime, dbDateKey } from '../utils/dateUtils.js';
+import { notifyCheckIn } from '../services/notificationService.js';
 import crypto from 'crypto';
 
 export function getMemberCheckInToken(req, res) {
@@ -123,6 +124,7 @@ export async function performCheckIn(req, res) {
       });
     }
 
+    notifyCheckIn(userId, timeStr);
     return res.status(201).json({
       success: true,
       message: 'Presensi check-in berhasil dicatat!',
@@ -139,6 +141,25 @@ export async function performCheckIn(req, res) {
     console.error('performCheckIn error:', error);
     return res.status(500).json({ success: false, message: 'Gagal memproses presensi check-in.' });
   }
+}
+
+/** Status presensi hari ini, dipakai layar QR member untuk tahu kapan kasir selesai memindai. */
+export async function getMyCheckInToday(req, res) {
+  const today = wibDateKey();
+  let time = null;
+  if (isDbConnected) {
+    const [rows] = await pool.query(
+      'SELECT checkin_time FROM checkins WHERE user_id = ? AND checkin_date = ? LIMIT 1',
+      [req.user.id, today]
+    );
+    time = rows[0]?.checkin_time || null;
+  } else {
+    time = localStore.getCheckIns(req.user.id).find((c) => c.checkin_date === today)?.checkin_time || null;
+  }
+  return res.json({
+    success: true,
+    data: { checkedIn: Boolean(time), time: time ? `${String(time).slice(0, 5)} WIB` : null }
+  });
 }
 
 export async function getMyCheckIns(req, res) {
@@ -312,6 +333,7 @@ export async function adminPerformCheckIn(req, res) {
       });
     }
 
+    notifyCheckIn(targetUser.id, timeStr);
     return res.status(201).json({
       success: true,
       message: `Presensi "${targetUser.full_name}" berhasil dicatat di database!`,
@@ -623,6 +645,7 @@ export async function adminScanQrCheckIn(req, res) {
     }
 
     memberPayload.totalCheckIns = totalCheckIns + 1;
+    notifyCheckIn(user.id, `${timeClockStr.slice(0, 5)} WIB`);
 
     return res.status(201).json({
       success: true,

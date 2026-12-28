@@ -8,6 +8,8 @@ import CheckInModal from './components/CheckInModal';
 import MidtransPaymentModal from './components/MidtransPaymentModal';
 import { apiService } from './services/apiService';
 import { isRunningInNativeApp, initNativeMobileBridge } from './utils/nativeApp';
+import { getInitialUrlTarget, resolveViewMode } from './utils/appView';
+import { disablePush, enablePush } from './utils/pushNotifications';
 
 const LoginView = lazy(() => import('./features/auth/LoginView'));
 const AdminLoginView = lazy(() => import('./features/auth/AdminLoginView'));
@@ -32,46 +34,12 @@ function ViewLoadingFallback() {
   );
 }
 
-// Deteksi URL langsung (/admin, /login, ?portal=admin, #admin)
-function getInitialUrlTarget() {
-  if (typeof window === 'undefined') return { mode: 'landing', role: null };
-  const path = window.location.pathname.toLowerCase();
-  const search = window.location.search.toLowerCase();
-  const hash = window.location.hash.toLowerCase();
-
-  if (
-    path === '/admin' ||
-    path === '/login-admin' ||
-    search.includes('portal=admin') ||
-    search.includes('role=admin') ||
-    hash === '#admin'
-  ) {
-    return { mode: 'admin_portal', role: 'admin' };
-  }
-  if (path === '/profil/edit' || path === '/profile/edit') {
-    return { mode: 'member_tab', role: 'member', tab: 'edit_profile' };
-  }
-  if (path === '/profil' || path === '/profile') {
-    return { mode: 'member_tab', role: 'member', tab: 'profile' };
-  }
-  if (
-    path === '/login' ||
-    path === '/portal' ||
-    search.includes('portal=login') ||
-    search.includes('portal=member') ||
-    hash === '#login'
-  ) {
-    return { mode: 'login', role: 'member' };
-  }
-  // Saat dibuka dari Aplikasi Android (/?app=android), langsung masuk ke Beranda Member atau Login Member
-  if (isRunningInNativeApp() && (path === '/' || path === '')) {
-    return { mode: 'member_tab', role: 'member', tab: 'dashboard' };
-  }
-  return { mode: 'landing', role: null };
-}
+// Tab yang dibuka saat member mengetuk notifikasi
+const NOTIFICATION_TABS = { checkin: 'activity', membership: 'profile', training: 'recommendations', promo: 'dashboard' };
 
 export default function App() {
-  const [initialUrlTarget] = useState(() => getInitialUrlTarget());
+  const [inApp] = useState(() => isRunningInNativeApp());
+  const [initialUrlTarget] = useState(() => getInitialUrlTarget(window.location, inApp));
   const [auth, setAuth] = useState(() => apiService.getAuthStatus());
   const [profile, setProfile] = useState(() => {
     try {
@@ -93,7 +61,7 @@ export default function App() {
   const [stats, setStats] = useState(() => apiService.getStats());
 
   // 'landing' (Profil & Tawaran Gym) | 'login' (Login Member Google) | 'admin_login' (Login Admin Manual) | 'member' (Dashboard Member / Panel Admin)
-  const [viewMode, setViewMode] = useState(() => {
+  const [requestedViewMode, setViewMode] = useState(() => {
     if (initialUrlTarget.mode === 'admin_portal') {
       return auth.isAuthenticated && auth.user?.role === 'admin' ? 'member' : 'admin_login';
     }
@@ -105,6 +73,7 @@ export default function App() {
     }
     return 'landing';
   });
+  const viewMode = resolveViewMode(requestedViewMode, inApp);
   // 'member' | 'admin'
   const [currentRole, setCurrentRole] = useState(() => {
     return initialUrlTarget.mode === 'admin_portal' ? 'admin' : 'member';
@@ -157,6 +126,18 @@ export default function App() {
       cleanup?.();
     };
   }, []);
+
+  const handleEnablePush = () =>
+    enablePush((type) => {
+      setViewMode('member');
+      setActiveTab(NOTIFICATION_TABS[type] || 'dashboard');
+    }).catch(() => 'off');
+
+  // Notifikasi HP: didaftarkan setiap kali member masuk lewat aplikasi
+  const memberId = auth.isAuthenticated && currentRole === 'member' ? auth.user?.id : null;
+  useEffect(() => {
+    if (inApp && memberId) handleEnablePush();
+  }, [inApp, memberId]);
 
   // Verifikasi sesi JWT & sinkronisasi profil/aktivitas dari backend saat aplikasi dibuka
   useEffect(() => {
@@ -390,6 +371,13 @@ export default function App() {
     window.open('/', '_blank', 'noopener,noreferrer');
   };
 
+  const handleGoToLanding = () => {
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+    setViewMode('landing');
+  };
+
   const handleLogin = async (user) => {
     const role = user.role === 'admin' ? 'admin' : 'member';
     apiService.setActiveRole(role);
@@ -422,6 +410,7 @@ export default function App() {
     setIsCardModalOpen(false);
     setIsCheckInModalOpen(false);
     setIsPaymentModalOpen(false);
+    await disablePush();
     await apiService.logout();
     setAuth({ isAuthenticated: false, user: null });
     setActivities([]);
@@ -560,12 +549,7 @@ export default function App() {
           key={loginInitialMode}
           initialMode={loginInitialMode}
           onLoginSuccess={handleLogin}
-          onBackToLanding={() => {
-            if (window.location.pathname !== '/') {
-              window.history.pushState({}, '', '/');
-            }
-            setViewMode('landing');
-          }}
+          onBackToLanding={inApp ? undefined : handleGoToLanding}
         />
       </Suspense>
     );
@@ -606,16 +590,7 @@ export default function App() {
           currentRole={currentRole}
           onOpenCard={() => setIsCardModalOpen(true)}
           onLogout={handleLogout}
-          onGoToLanding={() => {
-            if (currentRole === 'admin') {
-              window.open('/', '_blank', 'noopener,noreferrer');
-              return;
-            }
-            if (window.location.pathname !== '/') {
-              window.history.pushState({}, '', '/');
-            }
-            setViewMode('landing');
-          }}
+          onGoToLanding={inApp ? undefined : currentRole === 'admin' ? handleOpenMemberSite : handleGoToLanding}
         />
 
         {/* Main Content Area: ruang bawah aman untuk BottomNav (Member mobile & Admin mobile+desktop) */}
@@ -672,6 +647,7 @@ export default function App() {
                     onOpenEditProfile={handleOpenEditProfile}
                     onOpenCard={() => setIsCardModalOpen(true)}
                     onOpenPayment={handleOpenPayment}
+                    onEnablePush={inApp ? handleEnablePush : undefined}
                     onLogout={handleLogout}
                   />
                 )}
@@ -726,9 +702,11 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    <button onClick={() => setViewMode('landing')} className="hover:text-amber-400 transition-colors cursor-pointer">
-                      Beranda Gym
-                    </button>
+                    {!inApp && (
+                      <button onClick={handleGoToLanding} className="hover:text-amber-400 transition-colors cursor-pointer">
+                        Beranda Gym
+                      </button>
+                    )}
                     <button onClick={() => setIsCardModalOpen(true)} className="hover:text-amber-400 transition-colors cursor-pointer">
                       Kartu Digital 3D
                     </button>

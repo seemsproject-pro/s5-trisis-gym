@@ -13,6 +13,7 @@ import membershipRoutes from './routes/membershipRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import recommendationRoutes from './routes/recommendationRoutes.js';
 import coachRoutes from './routes/coachRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import mlRoutes from './routes/ml.js';
 import { isDbConnected } from './config/db.js';
 import { requireDatabaseReady } from './middleware/databaseMiddleware.js';
@@ -135,6 +136,7 @@ app.use('/api/memberships', membershipRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/coach', coachRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Sajikan Static Build Frontend React/Vite (client/dist) dalam satu aplikasi Node.js Hostinger
 if (fs.existsSync(CLIENT_DIST_PATH)) {
