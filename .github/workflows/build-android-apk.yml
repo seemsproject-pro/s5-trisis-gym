@@ -1,0 +1,88 @@
+name: Build Trisis Gym Android APK
+
+# Hasilnya hanya disimpan sebagai artifact untuk dites dulu.
+# APK baru dibagikan ke member setelah ditaruh di client/public/TrisisGym.apk pada web trisisgym.fit.
+on:
+  push:
+    branches:
+      - feat/android-app
+    paths:
+      - 'client/android/**'
+      - 'client/capacitor.config.json'
+      - 'client/package-lock.json'
+      - 'client/public/offline.html'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Siapkan kunci tanda tangan
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 belum ada. Jalankan: node client/scripts/buat-kunci-android.mjs"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/trisisgym-release.p12"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Install client dependencies & build Vite bundle
+        working-directory: client
+        run: |
+          npm ci --include=dev
+          npm run build
+          rm -f dist/TrisisGym.apk
+          npx cap sync android
+
+      - name: Build APK rilis bertanda tangan
+        working-directory: client/android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/trisisgym-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Periksa tanda tangan APK
+        run: |
+          cp client/android/app/build/outputs/apk/release/app-release.apk TrisisGym.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" verify --verbose --print-certs TrisisGym.apk
+          ls -lh TrisisGym.apk
+
+      - name: Upload TrisisGym.apk build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrisisGym-APK
+          path: TrisisGym.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Hapus kunci dari runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/trisisgym-release.p12"

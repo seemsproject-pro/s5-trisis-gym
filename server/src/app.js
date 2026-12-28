@@ -135,6 +135,11 @@ app.use('/api/coach', coachRoutes);
 if (!process.env.VERCEL && fs.existsSync(CLIENT_DIST_PATH)) {
   app.use(express.static(CLIENT_DIST_PATH));
 
+  // File APK yang belum tersedia harus 404, bukan index.html yang terunduh sebagai aplikasi rusak
+  app.get(/\.apk$/i, (req, res) => {
+    res.status(404).type('text/plain').send('File aplikasi belum tersedia.');
+  });
+
   app.get(/^(?!\/api).*/, (req, res) => {
     res.sendFile(path.join(CLIENT_DIST_PATH, 'index.html'));
   });

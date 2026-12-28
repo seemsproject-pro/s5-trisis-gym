@@ -58,6 +58,7 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, initialMode
     }
 
     setGoogleLoading(true);
+    setGoogleLoadError('');
     setError('');
     setSuggestSwitchTab(null);
 
@@ -84,7 +85,9 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, initialMode
     }
   }, [authTab, onLoginSuccess]);
 
+  // Wadah tombol dilepas selama verifikasi, jadi tombol dirender ulang begitu googleLoading selesai
   useEffect(() => {
+    if (googleLoading) return undefined;
     let active = true;
 
     const mountGoogleButton = async () => {
@@ -108,7 +111,7 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, initialMode
     return () => {
       active = false;
     };
-  }, [authTab, handleGoogleCredentialResponse]);
+  }, [authTab, googleLoading, handleGoogleCredentialResponse]);
 
   const handleManualLogin = async (e) => {
     e.preventDefault();
@@ -323,7 +326,7 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, initialMode
               </span>
               <div className="rounded-2xl bg-zinc-900/85 border border-amber-400/25 p-3.5 space-y-1.5">
                 {googleLoading ? (
-                  <div className="w-full min-h-[44px] rounded-full bg-zinc-950 border border-amber-400/30 text-amber-300 text-xs font-semibold flex items-center justify-center gap-2">
+                  <div key="google-loading" className="w-full min-h-[44px] rounded-full bg-zinc-950 border border-amber-400/30 text-amber-300 text-xs font-semibold flex items-center justify-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>
                       {authTab === 'login'
@@ -332,7 +335,7 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, initialMode
                     </span>
                   </div>
                 ) : (
-                  <div ref={googleButtonRef} className="w-full flex justify-center min-h-[44px] overflow-hidden" />
+                  <div key="google-button" ref={googleButtonRef} className="w-full flex justify-center min-h-[44px] overflow-hidden" />
                 )}
 
                 {!googleReady && !googleLoadError && !googleLoading && (

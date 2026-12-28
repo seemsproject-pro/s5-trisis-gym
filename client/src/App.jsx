@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import AdminBottomNav from './components/AdminBottomNav';
@@ -7,6 +7,7 @@ import MemberCardModal from './components/MemberCardModal';
 import CheckInModal from './components/CheckInModal';
 import MidtransPaymentModal from './components/MidtransPaymentModal';
 import { apiService } from './services/apiService';
+import { isRunningInNativeApp, initNativeMobileBridge } from './utils/nativeApp';
 
 const LoginView = lazy(() => import('./features/auth/LoginView'));
 const AdminLoginView = lazy(() => import('./features/auth/AdminLoginView'));
@@ -62,6 +63,10 @@ function getInitialUrlTarget() {
   ) {
     return { mode: 'login', role: 'member' };
   }
+  // Saat dibuka dari Aplikasi Android (/?app=android), langsung masuk ke Beranda Member atau Login Member
+  if (isRunningInNativeApp() && (path === '/' || path === '')) {
+    return { mode: 'member_tab', role: 'member', tab: 'dashboard' };
+  }
   return { mode: 'landing', role: null };
 }
 
@@ -114,6 +119,44 @@ export default function App() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentPlan, setPaymentPlan] = useState({ id: 'bulanan', name: 'Paket Bulanan (Monthly Pass)', numericPrice: 100000 });
   const [toastMessage, setToastMessage] = useState(null);
+
+  const hardwareBackRef = useRef(null);
+  useEffect(() => {
+    hardwareBackRef.current = () => {
+      if (isPaymentModalOpen) {
+        setIsPaymentModalOpen(false);
+        return true;
+      }
+      if (isCheckInModalOpen) {
+        setIsCheckInModalOpen(false);
+        return true;
+      }
+      if (isCardModalOpen) {
+        setIsCardModalOpen(false);
+        return true;
+      }
+      if (viewMode === 'member' && currentRole === 'member' && activeTab === 'edit_profile') {
+        setActiveTab('profile');
+        return true;
+      }
+      if (viewMode === 'member' && currentRole === 'member' && activeTab !== 'dashboard') {
+        setActiveTab('dashboard');
+        return true;
+      }
+      return false;
+    };
+  });
+
+  // Inisialisasi bridge Capacitor Android (StatusBar #07080C, SplashScreen, & tombol Back fisik)
+  useEffect(() => {
+    let cleanup = null;
+    initNativeMobileBridge(() => hardwareBackRef.current?.() || false).then((fn) => {
+      cleanup = fn;
+    });
+    return () => {
+      cleanup?.();
+    };
+  }, []);
 
   // Verifikasi sesi JWT & sinkronisasi profil/aktivitas dari backend saat aplikasi dibuka
   useEffect(() => {
