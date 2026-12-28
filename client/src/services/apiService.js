@@ -205,30 +205,6 @@ export const apiService = {
     }
   },
 
-  async activateMembership(planId) {
-    try {
-      const data = await request('/memberships/activate', {
-        method: 'POST',
-        body: JSON.stringify({ planId })
-      });
-      const me = await request('/auth/me').catch(() => null);
-      const currentAuth = this.getAuthStatus();
-      const updatedUser = me?.user || {
-        ...(currentAuth.user || {}),
-        ...(data.data || {}),
-        status: 'Aktif',
-        hasPaid: true
-      };
-      saveSessionUser(updatedUser);
-      return { success: true, user: updatedUser, data: data.data };
-    } catch (err) {
-      if (!isNetworkFailure(err)) {
-        throw err;
-      }
-      return mockDataService.activateMembership(planId);
-    }
-  },
-
   // Payment Gateway Resmi — Midtrans Snap Sandbox / Production
   async getMidtransConfig() {
     const res = await request('/payments/midtrans/config');
@@ -427,7 +403,7 @@ export const apiService = {
    * Mengembalikan payload penuh profil member + status aktif/kadaluarsa + sisa hari
    * untuk status 201 (ACTIVE), 409 (DUPLICATE), 403 (EXPIRED/UNPAID), dan 404 (NOT_FOUND).
    */
-  async adminScanQrCheckIn(qrCode, notes = '') {
+  async adminScanQrCheckIn(qrCode, notes = '', { manual = false } = {}) {
     const res = await fetch(`${API_BASE_URL}/checkins/admin-scan`, {
       method: 'POST',
       credentials: 'include',
@@ -435,7 +411,7 @@ export const apiService = {
         'Content-Type': 'application/json',
         'X-Portal-Context': 'admin'
       },
-      body: JSON.stringify({ qrCode, notes })
+      body: JSON.stringify({ qrCode, notes, manual })
     });
     const data = await res.json().catch(() => ({}));
     return {
@@ -443,15 +419,6 @@ export const apiService = {
       ok: res.ok,
       ...data
     };
-  },
-
-  async resetTodayCheckIn() {
-    try {
-      return await request('/checkins/reset-today', { method: 'POST' });
-    } catch (err) {
-      if (!isNetworkFailure(err)) throw err;
-      return mockDataService.resetTodayCheckIn();
-    }
   },
 
   async adminDeleteCheckIn(checkInId) {

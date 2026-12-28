@@ -2,6 +2,7 @@ import mysql from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { localStore } from './localStore.js';
+import { isProductionEnv } from './security.js';
 
 dotenv.config();
 
@@ -364,14 +365,49 @@ async function ensureSchemaAndSeed(conn) {
   }
 }
 
-export async function testConnection() {
-  const hasExternalDb = Boolean(
+const DB_RETRY_INTERVAL_MS = 10 * 1000;
+let initPromise = null;
+let initSettled = true;
+let lastAttemptAt = 0;
+
+function hasExternalDatabase() {
+  return Boolean(
     process.env.MYSQL_PUBLIC_URL ||
     process.env.MYSQL_URL ||
     process.env.DATABASE_URL ||
     process.env.MYSQLHOST ||
     (process.env.DB_HOST && process.env.DB_HOST !== 'localhost' && process.env.DB_HOST !== '127.0.0.1')
   );
+}
+
+// Di produksi MySQL wajib, kecuali demo Vercel yang memang tidak dikonfigurasi dengan database
+function isDatabaseRequired() {
+  return isProductionEnv() && !(process.env.VERCEL && !hasExternalDatabase());
+}
+
+export function testConnection() {
+  if (initPromise && !initSettled) return initPromise;
+  initSettled = false;
+  initPromise = connectDatabase().finally(() => {
+    initSettled = true;
+    lastAttemptAt = Date.now();
+  });
+  return initPromise;
+}
+
+/** true bila request boleh dilayani; menunggu inisialisasi awal dan mencoba ulang bila MySQL wajib */
+export async function waitForDatabase() {
+  if (isDbConnected || !initPromise) return true;
+  const required = isDatabaseRequired();
+  if (required && initSettled && Date.now() - lastAttemptAt >= DB_RETRY_INTERVAL_MS) {
+    testConnection();
+  }
+  if (!initSettled) await initPromise;
+  return isDbConnected || !required;
+}
+
+async function connectDatabase() {
+  const hasExternalDb = hasExternalDatabase();
 
   const maxAttempts = hasExternalDb ? 3 : 2;
   let lastError = null;
@@ -379,9 +415,12 @@ export async function testConnection() {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       const conn = await pool.getConnection();
-      await ensureSchemaAndSeed(conn);
+      try {
+        await ensureSchemaAndSeed(conn);
+      } finally {
+        conn.release();
+      }
       console.log('[Database] Storage Mode: mysql — Terhubung ke MySQL & 9 tabel skema terverifikasi.');
-      conn.release();
       isDbConnected = true;
       return true;
     } catch (error) {

@@ -7,7 +7,7 @@ import dotenv from 'dotenv';
 dotenv.config({ path: path.resolve('server/.env') });
 
 const { pool, testConnection, withTransaction } = await import('../src/config/db.js');
-const { getAllMembers, updateMember, activateMembership } = await import('../src/controllers/membershipController.js');
+const { getAllMembers, updateMember } = await import('../src/controllers/membershipController.js');
 const { adminScanQrCheckIn, adminDeleteCheckIn } = await import('../src/controllers/checkinController.js');
 
 function createMockRes() {
@@ -135,7 +135,7 @@ test('3. Integritas relasional MySQL: UNIQUE(user_id, checkin_date) & ON DELETE 
   assert.equal(rCnt.cnt, 0);
 });
 
-test('4. Regresi BUG-01 & BUG-02 pada mode MySQL: updateMember tolak ID fiktif (404)/admin (403) & activateMembership tolak planId tidak dikenal (400)', async () => {
+test('4. Regresi BUG-01 pada mode MySQL: updateMember tolak ID fiktif (404)/admin (403)', async () => {
   // BUG-01: ID fiktif harus 404 pada mode MySQL live
   const res404 = createMockRes();
   await updateMember({ params: { id: 'usr_tidak_ada_999' }, body: { status: 'Aktif' } }, res404);
@@ -149,12 +149,6 @@ test('4. Regresi BUG-01 & BUG-02 pada mode MySQL: updateMember tolak ID fiktif (
     assert.equal(res403.statusCode, 403);
     assert.equal(res403.body?.code, 'CANNOT_UPDATE_ADMIN');
   }
-
-  // BUG-02: planId tidak dikenal harus 400 INVALID_PLAN_ID
-  const res400 = createMockRes();
-  await activateMembership({ user: { id: 'usr_m_089' }, body: { planId: 'paket_fiktif_xyz' } }, res400);
-  assert.equal(res400.statusCode, 400);
-  assert.equal(res400.body?.code, 'INVALID_PLAN_ID');
 });
 
 test('5. Live MySQL End-to-End Admin: akun Belum Aktif diaktifkan Admin -> Scan QR Kasir ACTIVE -> Hapus Log Presensi -> Reset Belum Aktif', async () => {
@@ -204,7 +198,7 @@ test('5. Live MySQL End-to-End Admin: akun Belum Aktif diaktifkan Admin -> Scan 
 
   // 4) Kasir memindai QR member di MySQL -> 201 ACTIVE
   const resScan = createMockRes();
-  await adminScanQrCheckIn({ body: { qrCode: `${memberId}|TRISIS-DYN-LIVE` } }, resScan);
+  await adminScanQrCheckIn({ body: { qrCode: memberId, manual: true } }, resScan);
   assert.equal(resScan.statusCode, 201);
   assert.equal(resScan.body?.scanStatus, 'ACTIVE');
   const checkInId = resScan.body?.checkIn?.id;
@@ -221,7 +215,7 @@ test('5. Live MySQL End-to-End Admin: akun Belum Aktif diaktifkan Admin -> Scan 
   assert.equal(resReset.statusCode, 200);
 
   const resScanUnpaid = createMockRes();
-  await adminScanQrCheckIn({ body: { qrCode: memberId } }, resScanUnpaid);
+  await adminScanQrCheckIn({ body: { qrCode: memberId, manual: true } }, resScanUnpaid);
   assert.equal(resScanUnpaid.statusCode, 403);
   assert.equal(resScanUnpaid.body?.scanStatus, 'UNPAID');
 });

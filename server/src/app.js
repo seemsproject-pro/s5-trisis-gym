@@ -15,6 +15,7 @@ import recommendationRoutes from './routes/recommendationRoutes.js';
 import coachRoutes from './routes/coachRoutes.js';
 import mlRoutes from './routes/ml.js';
 import { isDbConnected } from './config/db.js';
+import { requireDatabaseReady } from './middleware/databaseMiddleware.js';
 import { isProductionEnv } from './config/security.js';
 import { getModelLoadStatus } from './ml/modelLoader.js';
 
@@ -25,7 +26,8 @@ const __dirname = path.dirname(__filename);
 const CLIENT_DIST_PATH = path.resolve(__dirname, '../../client/dist');
 
 const app = express();
-app.set('trust proxy', 1);
+// Jumlah proxy tepercaya di depan Node; jangan dinaikkan melebihi jumlah proxy sebenarnya
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS) || 1);
 
 function buildAllowedOrigins() {
   const origins = new Set();
@@ -124,6 +126,7 @@ app.get('/api/health', (req, res) => {
 
 // Mount API Routes
 app.use('/api/ml', mlRoutes);
+app.use('/api', requireDatabaseReady);
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/checkins', checkinRoutes);

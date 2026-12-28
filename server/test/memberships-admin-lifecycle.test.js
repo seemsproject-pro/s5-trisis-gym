@@ -20,6 +20,7 @@ process.env.ALLOW_DEMO_GOOGLE_AUTH = 'false';
 
 const { default: app } = await import('../src/app.js');
 const { localStore } = await import('../src/config/localStore.js');
+const { generateCheckInToken } = await import('../src/config/security.js');
 
 let adminCookie = '';
 
@@ -77,16 +78,11 @@ test('1. POST /api/auth/register menolak password pendek (400), email admin cada
 
   // Akun baru yang belum memilih/membayar paket harus ditolak 403 saat mencoba check-in
   const newUserCookie = extractSessionCookie(regOk);
-  const tokRes = await invokeApp(app, {
-    method: 'GET',
-    url: '/api/checkins/token',
-    headers: { cookie: newUserCookie }
-  });
   const blockedCheckIn = await invokeApp(app, {
     method: 'POST',
     url: '/api/checkins',
     headers: { cookie: newUserCookie },
-    body: { checkInToken: tokRes.json?.token, notes: 'Coba check-in sebelum pilih paket' }
+    body: { checkInToken: generateCheckInToken('booth:kasir').token, notes: 'Coba check-in sebelum pilih paket' }
   });
   assert.equal(blockedCheckIn.status, 403);
   assert.equal(blockedCheckIn.json?.code, 'MEMBERSHIP_INACTIVE');
@@ -122,32 +118,33 @@ test('1. POST /api/auth/register menolak password pendek (400), email admin cada
   assert.equal(meAfter.status, 401);
 });
 
-test('2. Aktivasi paket demo member (per_visit / bulanan / tahunan) dan pembacaan /api/memberships/my bekerja', async () => {
-  const loginRes = await invokeApp(app, {
+test('2. Member tidak bisa mengaktifkan paket sendiri tanpa pembayaran (endpoint /activate sudah dihapus)', async () => {
+  const regRes = await invokeApp(app, {
     method: 'POST',
-    url: '/api/auth/login',
-    body: { email: 'budi.santoso@trisisgym.com', password: TEST_MEMBER_PASSWORD }
+    url: '/api/auth/register',
+    body: { name: 'Member Belum Bayar', email: 'belum.bayar@example.com', password: 'PasswordKuat123!' }
   });
-  const memberCookie = extractSessionCookie(loginRes);
+  assert.equal(regRes.status, 201);
+  const memberCookie = extractSessionCookie(regRes);
 
-  const actInvalid = await invokeApp(app, {
-    method: 'POST',
-    url: '/api/memberships/activate',
-    headers: { cookie: memberCookie },
-    body: { planId: 'paket_fiktif_xyz' }
-  });
-  assert.equal(actInvalid.status, 400);
-  assert.equal(actInvalid.json?.code, 'INVALID_PLAN_ID');
+  for (const planId of ['per_visit', 'bulanan', 'tahunan']) {
+    const actRes = await invokeApp(app, {
+      method: 'POST',
+      url: '/api/memberships/activate',
+      headers: { cookie: memberCookie },
+      body: { planId }
+    });
+    assert.equal(actRes.status, 404);
+  }
 
-  const actRes = await invokeApp(app, {
-    method: 'POST',
-    url: '/api/memberships/activate',
+  // Jalur admin juga wajib menolak akun member
+  const adminRoute = await invokeApp(app, {
+    method: 'PUT',
+    url: `/api/memberships/${regRes.json?.user?.id}`,
     headers: { cookie: memberCookie },
-    body: { planId: 'tahunan' }
+    body: { planId: 'tahunan', status: 'Aktif' }
   });
-  assert.equal(actRes.status, 200);
-  assert.equal(actRes.json?.data?.planId, 'tahunan');
-  assert.equal(actRes.json?.data?.status, 'Aktif');
+  assert.equal(adminRoute.status, 403);
 
   const myMemRes = await invokeApp(app, {
     method: 'GET',
@@ -155,7 +152,8 @@ test('2. Aktivasi paket demo member (per_visit / bulanan / tahunan) dan pembacaa
     headers: { cookie: memberCookie }
   });
   assert.equal(myMemRes.status, 200);
-  assert.equal(myMemRes.json?.data?.planId, 'tahunan');
+  assert.equal(myMemRes.json?.data?.planId, null);
+  assert.equal(myMemRes.json?.data?.status, 'Belum Aktif');
 });
 
 test('3. Admin CRUD member (create, duplicate 409, partial update, delete, blokir hapus admin 403)', async () => {
@@ -308,12 +306,33 @@ test('5. Admin scan QR langsung ke database (/api/checkins/admin-scan): profil, 
   const activeMember = createActive.json?.data;
   assert.ok(activeMember?.memberId);
 
+  // 0) QR palsu, kedaluwarsa, milik member lain, atau statis dari kamera -> 401 QR_INVALID
+  const subject = `member:${activeMember.id}`;
+  const badCodes = [
+    `${activeMember.memberId}|TRISIS-DYN-TEST-ABCDEF1234567890`,
+    `${activeMember.memberId}|${generateCheckInToken(subject, Date.now() - 5 * 60 * 1000).token}`,
+    `${activeMember.memberId}|${generateCheckInToken('member:usr_lain').token}`,
+    `${activeMember.memberId}|`,
+    activeMember.memberId
+  ];
+  for (const qrCode of badCodes) {
+    const badScan = await invokeApp(app, {
+      method: 'POST',
+      url: '/api/checkins/admin-scan',
+      headers: { cookie: adminCookie },
+      body: { qrCode }
+    });
+    assert.equal(badScan.status, 401, qrCode);
+    assert.equal(badScan.json?.scanStatus, 'QR_INVALID');
+    assert.equal(badScan.json?.member, undefined);
+  }
+
   // 1) Scan pertama -> 201 ACTIVE, profil + sisa hari terhitung dari DB
   const scanActive = await invokeApp(app, {
     method: 'POST',
     url: '/api/checkins/admin-scan',
     headers: { cookie: adminCookie },
-    body: { qrCode: `${activeMember.memberId}|TRISIS-DYN-TEST-ABCDEF1234567890` }
+    body: { qrCode: `${activeMember.memberId}|${generateCheckInToken(subject).token}` }
   });
   assert.equal(scanActive.status, 201);
   assert.equal(scanActive.json?.scanStatus, 'ACTIVE');
@@ -327,7 +346,7 @@ test('5. Admin scan QR langsung ke database (/api/checkins/admin-scan): profil, 
     method: 'POST',
     url: '/api/checkins/admin-scan',
     headers: { cookie: adminCookie },
-    body: { qrCode: activeMember.memberId }
+    body: { qrCode: activeMember.memberId, manual: true }
   });
   assert.equal(scanDup.status, 409);
   assert.equal(scanDup.json?.scanStatus, 'DUPLICATE');
@@ -347,7 +366,7 @@ test('5. Admin scan QR langsung ke database (/api/checkins/admin-scan): profil, 
     method: 'POST',
     url: '/api/checkins/admin-scan',
     headers: { cookie: adminCookie },
-    body: { qrCode: activeMember.memberId }
+    body: { qrCode: activeMember.memberId, manual: true }
   });
   assert.equal(scanExpired.status, 403);
   assert.equal(scanExpired.json?.scanStatus, 'EXPIRED');
@@ -421,22 +440,17 @@ test('6. Admin Edit Operasional, Konten, Harga & Layout tersinkron penuh ke Bera
   assert.equal(s?.showLocationSection, false);
   assert.equal(s?.showProfileBmiCard, false);
 
-  // Aktivasi paket oleh member otomatis memakai nama & harga terbaru yang diatur Admin
-  const loginRes = await invokeApp(app, {
+  // Paket yang diaktifkan Admin otomatis memakai nama & harga terbaru
+  const createRes = await invokeApp(app, {
     method: 'POST',
-    url: '/api/auth/login',
-    body: { email: 'budi.santoso@trisisgym.com', password: TEST_MEMBER_PASSWORD }
+    url: '/api/memberships',
+    headers: { cookie: adminCookie },
+    body: { name: 'Member Harga Promo', email: 'harga.promo@example.com', planId: 'bulanan' }
   });
-  const memberCookie = extractSessionCookie(loginRes);
-  const actRes = await invokeApp(app, {
-    method: 'POST',
-    url: '/api/memberships/activate',
-    headers: { cookie: memberCookie },
-    body: { planId: 'bulanan' }
-  });
-  assert.equal(actRes.status, 200);
-  assert.equal(actRes.json?.data?.planName, 'Paket Bulanan Promo Admin');
-  assert.equal(actRes.json?.data?.pricePaid, 115000);
+  assert.equal(createRes.status, 201);
+  assert.equal(createRes.json?.data?.planName, 'Paket Bulanan Promo Admin');
+  const promoMembership = localStore.getMembershipByUserId(createRes.json?.data?.id);
+  assert.equal(Number(promoMembership?.price_paid), 115000);
 });
 
 test('7. Admin Edit Member (Belum Aktif -> Aktif + Tanggal -> Scan QR -> Hapus Log Presensi -> Belum Aktif) tersinkron ke Portal Member', async () => {
@@ -461,7 +475,7 @@ test('7. Admin Edit Member (Belum Aktif -> Aktif + Tanggal -> Scan QR -> Hapus L
     method: 'POST',
     url: '/api/checkins/admin-scan',
     headers: { cookie: adminCookie },
-    body: { qrCode: fajarMemberId }
+    body: { qrCode: fajarMemberId, manual: true }
   });
   assert.equal(scanBefore.status, 403);
   assert.equal(scanBefore.json?.scanStatus, 'UNPAID');
@@ -500,7 +514,7 @@ test('7. Admin Edit Member (Belum Aktif -> Aktif + Tanggal -> Scan QR -> Hapus L
     method: 'POST',
     url: '/api/checkins/admin-scan',
     headers: { cookie: adminCookie },
-    body: { qrCode: fajarMemberId }
+    body: { qrCode: fajarMemberId, manual: true }
   });
   assert.equal(scanAfter.status, 201);
   assert.equal(scanAfter.json?.scanStatus, 'ACTIVE');

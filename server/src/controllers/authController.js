@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { pool, isDbConnected, withTransaction } from '../config/db.js';
 import { localStore } from '../config/localStore.js';
+import { wibDateKey, dbDateKey } from '../utils/dateUtils.js';
 import { revokeJwtToken, extractRequestToken } from '../middleware/authMiddleware.js';
 import {
   getJwtSecret,
@@ -15,31 +16,37 @@ import {
 const RESERVED_ADMIN_EMAILS = new Set(['admin@trisisgym.com', 'admin@trisisgym.id']);
 const VALID_GOOGLE_ISSUERS = new Set(['accounts.google.com', 'https://accounts.google.com']);
 
-// Proteksi Brute-Force Login (Maksimal 5 percobaan gagal per 10 menit per IP+email)
+// Proteksi Brute-Force Login per 10 menit: 5 gagal per IP+email dan 20 gagal per akun dari IP mana pun
 const loginAttempts = new Map();
 const MAX_LOGIN_ATTEMPTS = 5;
+const MAX_ACCOUNT_ATTEMPTS = 20;
 const LOCKOUT_WINDOW_MS = 10 * 60 * 1000;
 
-function checkRateLimit(key) {
+function checkRateLimit(key, max = MAX_LOGIN_ATTEMPTS) {
   const now = Date.now();
   const record = loginAttempts.get(key);
-  if (!record) return { blocked: false, remaining: MAX_LOGIN_ATTEMPTS };
+  if (!record) return { blocked: false, remaining: max };
 
   if (now - record.firstAttemptAt > LOCKOUT_WINDOW_MS) {
     loginAttempts.delete(key);
-    return { blocked: false, remaining: MAX_LOGIN_ATTEMPTS };
+    return { blocked: false, remaining: max };
   }
 
-  if (record.count >= MAX_LOGIN_ATTEMPTS) {
+  if (record.count >= max) {
     const waitMinutes = Math.ceil((LOCKOUT_WINDOW_MS - (now - record.firstAttemptAt)) / 60000);
     return { blocked: true, waitMinutes };
   }
 
-  return { blocked: false, remaining: MAX_LOGIN_ATTEMPTS - record.count };
+  return { blocked: false, remaining: max - record.count };
 }
 
 function recordFailedAttempt(key) {
   const now = Date.now();
+  if (loginAttempts.size > 5000) {
+    for (const [k, r] of loginAttempts) {
+      if (now - r.firstAttemptAt > LOCKOUT_WINDOW_MS) loginAttempts.delete(k);
+    }
+  }
   const record = loginAttempts.get(key);
   if (!record || now - record.firstAttemptAt > LOCKOUT_WINDOW_MS) {
     loginAttempts.set(key, { count: 1, firstAttemptAt: now });
@@ -92,10 +99,10 @@ function buildUserPayload(user, membership, profile = null) {
     };
   }
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = wibDateKey();
   const hasMembership = Boolean(membership);
   const endDateRaw = membership?.end_date;
-  const endDateIso = endDateRaw ? new Date(endDateRaw).toISOString().split('T')[0] : null;
+  const endDateIso = dbDateKey(endDateRaw);
   const isExpired = endDateIso ? endDateIso < todayStr : false;
   const isActive = Boolean(hasMembership && membership.status === 'active' && !isExpired);
 
@@ -142,7 +149,9 @@ export async function login(req, res) {
     const rawEmail = String(email).trim().toLowerCase();
     const cleanEmail = rawEmail === 'admin@trisisgym.id' ? 'admin@trisisgym.com' : rawEmail;
     const rateKey = `${req.ip || 'local'}:${cleanEmail}`;
-    const limitStatus = checkRateLimit(rateKey);
+    const accountKey = `account:${cleanEmail}`;
+    const ipLimit = checkRateLimit(rateKey);
+    const limitStatus = ipLimit.blocked ? ipLimit : checkRateLimit(accountKey, MAX_ACCOUNT_ATTEMPTS);
 
     if (limitStatus.blocked) {
       return res.status(429).json({
@@ -186,6 +195,7 @@ export async function login(req, res) {
     // Sesuai FR-AUTH-06: pesan gagal tidak mengungkap apakah email terdaftar atau tidak
     if (!user) {
       recordFailedAttempt(rateKey);
+      recordFailedAttempt(accountKey);
       return res.status(401).json({
         success: false,
         message: 'Email atau kata sandi tidak valid.'
@@ -199,6 +209,7 @@ export async function login(req, res) {
     const isMatch = await bcrypt.compare(String(password), user.password_hash);
     if (!isMatch) {
       recordFailedAttempt(rateKey);
+      recordFailedAttempt(accountKey);
       return res.status(401).json({
         success: false,
         message: 'Email atau kata sandi tidak valid.'
@@ -223,6 +234,7 @@ export async function login(req, res) {
     }
 
     clearFailedAttempts(rateKey);
+    clearFailedAttempts(accountKey);
     const token = signSecureToken(user);
     const userPayload = buildUserPayload(user, membership, profile);
     setSessionCookie(res, token, user.role === 'admin' ? 'admin' : 'member');

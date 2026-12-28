@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import { getSeedPassword } from './security.js';
+import { wibDateKey } from '../utils/dateUtils.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -307,7 +308,7 @@ export const localStore = {
 
   getAllMembers() {
     const data = loadData();
-    const todayKey = new Date().toISOString().split('T')[0];
+    const todayKey = wibDateKey();
     return data.users
       .filter(u => u.role === 'member')
       .map(u => {

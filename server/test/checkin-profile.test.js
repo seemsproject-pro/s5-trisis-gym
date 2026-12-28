@@ -101,19 +101,27 @@ test('2. POST /api/checkins menolak token kosong (400) dan token statis/palsu (4
 });
 
 test('3. POST /api/checkins valid menerima token HMAC, mengabaikan userId spoofed, dan menolak duplikat harian (409)', async () => {
-  // Pastikan hari ini bersih sebelum uji
-  await invokeApp(app, {
-    method: 'POST',
-    url: '/api/checkins/reset-today',
-    headers: { cookie: memberCookie }
-  });
-
-  const tokenRes = await invokeApp(app, {
+  const memberTokenRes = await invokeApp(app, {
     method: 'GET',
     url: '/api/checkins/token',
     headers: { cookie: memberCookie }
   });
-  const validToken = tokenRes.json.token;
+  const boothTokenRes = await invokeApp(app, {
+    method: 'GET',
+    url: '/api/checkins/booth-token',
+    headers: { cookie: adminCookie }
+  });
+  const validToken = boothTokenRes.json.token;
+
+  // Token milik member sendiri tidak boleh dipakai check-in jarak jauh
+  const remoteRes = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/checkins',
+    headers: { cookie: memberCookie },
+    body: { checkInToken: memberTokenRes.json.token }
+  });
+  assert.equal(remoteRes.status, 401);
+  assert.equal(remoteRes.json?.code, 'CHECKIN_TOKEN_INVALID');
 
   const firstRes = await invokeApp(app, {
     method: 'POST',
@@ -139,6 +147,14 @@ test('3. POST /api/checkins valid menerima token HMAC, mengabaikan userId spoofe
   });
   assert.equal(dupRes.status, 409);
   assert.equal(dupRes.json?.alreadyCheckedIn, true);
+
+  // Member tidak bisa menghapus presensinya sendiri
+  const resetRes = await invokeApp(app, {
+    method: 'POST',
+    url: '/api/checkins/reset-today',
+    headers: { cookie: memberCookie }
+  });
+  assert.equal(resetRes.status, 404);
 });
 
 test('4. PUT /api/profile memvalidasi rentang biometrik (400) dan menyimpan parameter fisiologis (200)', async () => {

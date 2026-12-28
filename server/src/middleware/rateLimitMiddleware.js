@@ -25,13 +25,11 @@ export function createRateLimiter({
     const now = Date.now();
     cleanupExpired(now);
 
-    const ip =
-      (req.headers['x-forwarded-for'] && String(req.headers['x-forwarded-for']).split(',')[0].trim()) ||
-      req.ip ||
-      req.socket?.remoteAddress ||
-      'unknown';
+    // req.ip mengikuti 'trust proxy'; jangan membaca X-Forwarded-For langsung karena bisa dipalsukan client
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const who = req.user?.id ? `user:${req.user.id}` : ip;
 
-    const key = keyGenerator ? keyGenerator(req, ip) : `${ip}:${req.baseUrl}${req.path}`;
+    const key = keyGenerator ? keyGenerator(req, ip) : `${who}:${req.baseUrl}${req.path}`;
     const entry = store.get(key);
 
     if (!entry || now - entry.windowStart >= windowMs) {
@@ -65,7 +63,7 @@ export function createRateLimiter({
 
 export const authRateLimiter = createRateLimiter({
   windowMs: 10 * 60 * 1000,
-  max: Number(process.env.RATE_LIMIT_AUTH_MAX) || 20,
+  max: Number(process.env.RATE_LIMIT_AUTH_MAX) || 60,
   message: 'Terlalu banyak permintaan autentikasi. Silakan tunggu beberapa menit.'
 });
 

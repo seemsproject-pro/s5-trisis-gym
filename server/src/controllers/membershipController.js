@@ -2,6 +2,7 @@ import { pool, isDbConnected, withTransaction } from '../config/db.js';
 import { localStore } from '../config/localStore.js';
 import { getSeedPassword } from '../config/security.js';
 import { DEFAULT_CMS_SETTINGS } from './gymSettingsController.js';
+import { wibDateKey } from '../utils/dateUtils.js';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 
@@ -128,7 +129,7 @@ export async function getMyMembership(req, res) {
       membership = localStore.getMembershipByUserId(userId);
     }
 
-    const todayKey = toDateKey(new Date());
+    const todayKey = wibDateKey();
     const evalState = evaluateMembershipStatus(membership, todayKey);
 
     if (!membership || evalState.statusLabel === 'Belum Aktif') {
@@ -164,7 +165,7 @@ export async function getMyMembership(req, res) {
 
 export async function getAllMembers(req, res) {
   try {
-    const todayKey = toDateKey(new Date());
+    const todayKey = wibDateKey();
 
     if (isDbConnected) {
       const [rows] = await pool.query(`
@@ -270,7 +271,7 @@ export async function createMember(req, res) {
       ? 'Belum Memiliki Paket'
       : (rawPlanName && String(rawPlanName).trim()) || selectedPlan.planName;
 
-    const todayKey = toDateKey(new Date());
+    const todayKey = wibDateKey();
     const explicitEndKey = toDateKey(validUntilDate) || (/^\d{4}-\d{2}-\d{2}/.test(String(validUntil || '')) ? toDateKey(validUntil) : null);
     const computedEndKey = isUnpaidDesired
       ? null
@@ -414,7 +415,7 @@ export async function updateMember(req, res) {
     }
 
     const catalog = await loadDynamicPlanCatalog();
-    const todayKey = toDateKey(new Date());
+    const todayKey = wibDateKey();
     const explicitEndKey =
       toDateKey(validUntilDate) ||
       (/^\d{4}-\d{2}-\d{2}/.test(String(validUntil || '')) ? toDateKey(validUntil) : null);
@@ -643,62 +644,5 @@ export async function deleteMember(req, res) {
   } catch (error) {
     console.error('deleteMember error:', error);
     return res.status(500).json({ success: false, message: 'Gagal menghapus member.' });
-  }
-}
-
-export async function activateMembership(req, res) {
-  try {
-    const userId = req.user.id;
-    const canonicalId = normalizePlanAlias(req.body?.planId);
-
-    if (!canonicalId) {
-      return res.status(400).json({
-        success: false,
-        code: 'INVALID_PLAN_ID',
-        message: 'Paket keanggotaan (planId) tidak valid. Pilih paket per_visit, bulanan, atau tahunan.'
-      });
-    }
-
-    const catalog = await loadDynamicPlanCatalog();
-    const planConfig = catalog[canonicalId];
-    const todayKey = toDateKey(new Date());
-    const endKey = addDaysToDateKey(todayKey, planConfig.days);
-    const validUntilStr = formatDateIdFromKey(endKey);
-
-    if (isDbConnected) {
-      const membershipId = `mem_${crypto.randomUUID()}`;
-      await pool.query(
-        'INSERT INTO memberships (id, user_id, plan_id, plan_name, status, start_date, end_date, price_paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [membershipId, userId, canonicalId, planConfig.planName, 'active', todayKey, endKey, planConfig.pricePaid]
-      );
-    } else {
-      localStore.addMembership({
-        id: `mem_${Date.now()}`,
-        user_id: userId,
-        plan_id: canonicalId,
-        plan_name: planConfig.planName,
-        status: 'active',
-        start_date: todayKey,
-        end_date: endKey,
-        price_paid: planConfig.pricePaid
-      });
-    }
-
-    return res.json({
-      success: true,
-      message: `Aktivasi ${planConfig.planName} berhasil. Masa aktif berlaku s/d ${validUntilStr}.`,
-      data: {
-        planId: canonicalId,
-        planName: planConfig.planName,
-        pricePaid: planConfig.pricePaid,
-        validUntil: validUntilStr,
-        validUntilIso: endKey,
-        status: 'Aktif',
-        hasPaid: true
-      }
-    });
-  } catch (error) {
-    console.error('activateMembership error:', error);
-    return res.status(500).json({ success: false, message: 'Gagal mengaktifkan paket membership.' });
   }
 }
