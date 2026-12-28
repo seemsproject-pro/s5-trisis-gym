@@ -1,6 +1,6 @@
 # API Specification — Trisis Gym Backend (`API_SPECH.md`)
 
-> **Status:** Draft SOT Backend — v1.1 (Selaras dengan Implementasi T3–T5)  
+> **Status:** Draft SOT Backend — v1.2 (Selaras dengan perbaikan keamanan 28 Desember 2026)  
 > **Tanggal:** 1 Desember 2026  
 > **Base Path:** `/api` (Lokal: `http://localhost:5000/api` | Produksi: `https://client-nine-lake-10.vercel.app/api`)  
 > **Format Data:** `application/json; charset=utf-8`  
@@ -44,19 +44,22 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 | `404` | Endpoint atau data tidak ditemukan |
 | `409` | Konflik integritas data (email duplikat atau check-in ganda di tanggal yang sama) |
 | `429` | Melebihi batas laju request (*Rate Limited*), disertai header `Retry-After` |
+| `503` | Database belum/tidak tersambung di produksi (`DATABASE_UNAVAILABLE`, header `Retry-After`) atau Midtrans belum dikonfigurasi |
 | `500` | Kesalahan internal server (tanpa membocorkan stack trace di produksi) |
 
 ### 1.4 Kebijakan Rate Limiting
 | Kelompok Endpoint | Window | Batas Default (`env` override) | Header Respons |
 | :--- | :---: | :---: | :--- |
-| `/api/auth/login`, `/register`, `/google` | 10 menit | 20 req (`RATE_LIMIT_AUTH_MAX`) + lockout 5 gagal/email | `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After` |
+| `/api/auth/login`, `/register`, `/google` | 10 menit | 60 req (`RATE_LIMIT_AUTH_MAX`) + lockout 5 gagal per `IP:email` & 20 gagal per akun | `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After` |
 | `/api/recommendations`, `/generate` | 1 menit | 30 req (`RATE_LIMIT_REC_MAX`) | idem |
 | `/api/coach` | 1 menit | 15 req (`RATE_LIMIT_COACH_MAX`) | idem |
 | Seluruh endpoint Admin | 1 menit | 60 req (`RATE_LIMIT_ADMIN_MAX`) | idem |
 
+IP client diambil dari `req.ip` sesuai jumlah proxy tepercaya (`TRUST_PROXY_HOPS`, default `1`); header `X-Forwarded-For` tidak dibaca langsung. Request yang sudah terautentikasi dihitung per user.
+
 ---
 
-## 2. Ringkasan Daftar Endpoint (28 Endpoint)
+## 2. Ringkasan Daftar Endpoint (33 Endpoint)
 
 | No | Method | Endpoint | Akses | Rate Limit |
 | :-: | :---: | :--- | :---: | :---: |
@@ -69,25 +72,30 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 | 7 | `GET` | `/api/profile` | Member / Admin | — |
 | 8 | `PUT` | `/api/profile` | Member / Admin | — |
 | 9 | `GET` | `/api/memberships/my` | Member / Admin | — |
-| 10 | `POST` | `/api/memberships/activate` | Member / Admin | — |
-| 11 | `GET` | `/api/memberships/all` | **Admin Only** | `adminRateLimiter` |
-| 12 | `POST` | `/api/memberships` | **Admin Only** | `adminRateLimiter` |
-| 13 | `PUT` | `/api/memberships/:id` | **Admin Only** | `adminRateLimiter` |
-| 14 | `DELETE` | `/api/memberships/:id` | **Admin Only** | `adminRateLimiter` |
-| 15 | `GET` | `/api/checkins/token` | Member / Admin | — |
-| 16 | `GET` | `/api/checkins/booth-token` | **Admin Only** | `adminRateLimiter` |
-| 17 | `POST` | `/api/checkins` | Member / Admin | — |
-| 18 | `GET` | `/api/checkins/my` | Member / Admin | — |
-| 19 | `POST` | `/api/checkins/reset-today` | Member / Admin | — |
-| 20 | `GET` | `/api/checkins/all` | **Admin Only** | `adminRateLimiter` |
-| 21 | `POST` | `/api/checkins/admin` | **Admin Only** | `adminRateLimiter` |
-| 22 | `GET` | `/api/gym-settings` | Publik | — |
-| 23 | `PUT` | `/api/gym-settings` | **Admin Only** | `adminRateLimiter` |
-| 24 | `GET` | `/api/recommendations` | Member / Admin | `recommendationRateLimiter` |
-| 25 | `POST` | `/api/recommendations/generate` | Member / Admin | `recommendationRateLimiter` |
-| 26 | `GET` | `/api/recommendations/metrics` | Publik | — |
-| 27 | `GET` | `/api/coach/status` | Member / Admin | — |
-| 28 | `POST` | `/api/coach` | Member / Admin | `coachRateLimiter` |
+| 10 | `GET` | `/api/memberships/all` | **Admin Only** | `adminRateLimiter` |
+| 11 | `POST` | `/api/memberships` | **Admin Only** | `adminRateLimiter` |
+| 12 | `PUT` | `/api/memberships/:id` | **Admin Only** | `adminRateLimiter` |
+| 13 | `DELETE` | `/api/memberships/:id` | **Admin Only** | `adminRateLimiter` |
+| 14 | `GET` | `/api/checkins/token` | Member / Admin | — |
+| 15 | `GET` | `/api/checkins/booth-token` | **Admin Only** | `adminRateLimiter` |
+| 16 | `POST` | `/api/checkins` | Member / Admin | — |
+| 17 | `GET` | `/api/checkins/my` | Member / Admin | — |
+| 18 | `GET` | `/api/checkins/all` | **Admin Only** | `adminRateLimiter` |
+| 19 | `POST` | `/api/checkins/admin` | **Admin Only** | `adminRateLimiter` |
+| 20 | `POST` | `/api/checkins/admin-scan` | **Admin Only** | `adminRateLimiter` |
+| 21 | `DELETE` | `/api/checkins/admin/:id` | **Admin Only** | `adminRateLimiter` |
+| 22 | `GET` | `/api/payments/midtrans/config` | Member / Admin | — |
+| 23 | `POST` | `/api/payments/midtrans/create-transaction` | Member / Admin | — |
+| 24 | `POST` | `/api/payments/midtrans/verify` | Member / Admin | — |
+| 25 | `POST` | `/api/payments/midtrans/notification` | Midtrans (signature SHA-512) | — |
+| 26 | `GET` | `/api/payments/my-transactions` | Member / Admin | — |
+| 27 | `GET` | `/api/gym-settings` | Publik | — |
+| 28 | `PUT` | `/api/gym-settings` | **Admin Only** | `adminRateLimiter` |
+| 29 | `GET` | `/api/recommendations` | Member / Admin | `recommendationRateLimiter` |
+| 30 | `POST` | `/api/recommendations/generate` | Member / Admin | `recommendationRateLimiter` |
+| 31 | `GET` | `/api/recommendations/metrics` | Publik | — |
+| 32 | `GET` | `/api/coach/status` | Member / Admin | — |
+| 33 | `POST` | `/api/coach` | Member / Admin | `coachRateLimiter` |
 
 ---
 
@@ -114,7 +122,7 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 ### 3.2 Modul Autentikasi (`/api/auth`)
 
 #### `POST /api/auth/login`
-- **Akses:** Publik (`authRateLimiter` + brute-force lockout 5 gagal / 10 menit per `IP:email`)
+- **Akses:** Publik (`authRateLimiter` + brute-force lockout per 10 menit: 5 gagal per `IP:email` dan 20 gagal per akun dari IP mana pun)
 - **Request Body:**
   ```json
   {
@@ -152,7 +160,7 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 
 #### `POST /api/auth/register`
 - **Akses:** Publik (`authRateLimiter`)
-- **Aturan SQL:** Menulis ke `users` dan `profiles` dalam satu transaksi atomik. `role` selalu di-hardcode `'member'`; email admin cadangan ditolak `403`. **Tidak langsung mengaktifkan paket** — akun baru berstatus `Belum Aktif` (`hasPaid: false`, `planId: null`); pemilihan paket & pembayaran dilakukan setelah login melalui `POST /api/memberships/activate`.
+- **Aturan SQL:** Menulis ke `users` dan `profiles` dalam satu transaksi atomik. `role` selalu di-hardcode `'member'`; email admin cadangan ditolak `403`. **Tidak langsung mengaktifkan paket** — akun baru berstatus `Belum Aktif` (`hasPaid: false`, `planId: null`); pemilihan paket & pembayaran dilakukan setelah login melalui `POST /api/payments/midtrans/create-transaction`.
 - **Request Body:**
   ```json
   {
@@ -257,11 +265,6 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 - **Akses:** Terautentikasi
 - **Response `200 OK`:** `{ "success": true, "data": { "id", "planId", "planName", "status", "startDate", "validUntil" } }` *(jika belum memiliki paket, mengembalikan `status: "Belum Aktif"`, `planName: "Belum Memiliki Paket"`, tanpa klaim aktif fiktif)*.
 
-#### `POST /api/memberships/activate`
-- **Akses:** Terautentikasi (`user_id` dari `req.user.id`)
-- **Request Body:** `{ "planId": "per_visit" | "bulanan" | "tahunan" }`
-- **Response `200 OK`:** `{ "success": true, "message": "...", "data": { "planId", "planName", "validUntil", "status": "Aktif", "hasPaid": true } }`
-
 #### `GET /api/memberships/all` *(Admin Only)*
 - **Akses:** `authenticateToken` + `requireAdmin` + `adminRateLimiter`
 - **Aturan SQL:** `LEFT JOIN` antara `users` (`role = 'member'`), `memberships`, `profiles`, dan agregasi jumlah `checkins`.
@@ -304,8 +307,8 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 #### `POST /api/checkins`
 - **Akses:** Terautentikasi (`user_id` & `member_id` diambil eksklusif dari `req.user`)
 - **Validasi Server:**
-  1. Memverifikasi `req.body.checkInToken` menggunakan HMAC-SHA256 (`crypto.timingSafeEqual`) terhadap subjek `req.user.id` atau `"BOOTH"` pada jendela 60 detik berjalan (toleransi 1 bucket batas waktu); kosong -> `400` (`CHECKIN_TOKEN_REQUIRED`), tidak valid/kedaluwarsa -> `401` (`CHECKIN_TOKEN_INVALID`).
-  2. Memeriksa status `memberships` aktif dan `end_date >= CURDATE()`; bila tidak -> `403` (`MEMBERSHIP_INACTIVE` / `MEMBERSHIP_EXPIRED`).
+  1. Memverifikasi `req.body.checkInToken` menggunakan HMAC-SHA256 (`crypto.timingSafeEqual`) terhadap subjek `"booth:kasir"` pada jendela 60 detik berjalan (toleransi 1 bucket batas waktu); kosong -> `400` (`CHECKIN_TOKEN_REQUIRED`), tidak valid/kedaluwarsa -> `401` (`CHECKIN_TOKEN_INVALID`). Token milik member (`/checkins/token`) ditolak di sini; token itu hanya sah bila dipindai kasir lewat `/checkins/admin-scan`.
+  2. Memeriksa status `memberships` aktif dan `end_date` belum lewat menurut tanggal WIB; bila tidak -> `403` (`MEMBERSHIP_INACTIVE` / `MEMBERSHIP_EXPIRED`).
   3. Memeriksa duplikasi pada tanggal hari ini (`uq_user_date`); bila sudah ada -> `409 Conflict` (`alreadyCheckedIn: true`).
 - **Request Body:** `{ "checkInToken": "TRISIS-DYN-...", "notes": "Chest & Triceps Day", "location": "Trisis Gym — Kasir & Turnstile Utama" }`
 - **Response `201 Created`:**
@@ -328,10 +331,6 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 - **Akses:** Terautentikasi (hanya mengembalikan data milik `req.user.id`, diurutkan terbaru ke terlama).
 - **Response `200 OK`:** `{ "success": true, "data": [ { "id", "memberId", "date", "time", "location", "method", "notes" } ] }`
 
-#### `POST /api/checkins/reset-today`
-- **Akses:** Terautentikasi (khusus pengujian/simulasi demo untuk menghapus record check-in hari ini milik `req.user.id`).
-- **Response `200 OK`:** `{ "success": true, "message": "Presensi hari ini telah direset." }`
-
 #### `GET /api/checkins/all` *(Admin Only)*
 - **Akses:** `authenticateToken` + `requireAdmin` + `adminRateLimiter`
 - **Response `200 OK`:** `{ "success": true, "data": [ { "id", "memberId", "memberName", "date", "time", "location", "method", "notes" } ] }` (maks. 100 entri terbaru).
@@ -341,6 +340,30 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 - **Request Body:** `{ "userId": "usr_m_089", "notes": "Presensi Kasir Pintu Masuk", "method": "MANUAL_KASIR" }`
 - **Response `201 Created`:** `{ "success": true, "message": "...", "checkIn": { ... } }`
 - **Error:** `400` (`userId` kosong), `404` (member tidak ditemukan), `409` (member sudah check-in hari ini).
+
+#### `POST /api/checkins/admin-scan` *(Admin Only)*
+- **Akses:** `authenticateToken` + `requireAdmin` + `adminRateLimiter`
+- **Request Body:** `{ "qrCode": "<memberId>|TRISIS-DYN-...", "notes": "...", "manual": false }`
+- **Perilaku:** QR dari kamera wajib membawa token member yang masih berlaku. ID member atau email tanpa token hanya diterima bila `manual: true` (diketik kasir).
+- **Response:** `201` (`ACTIVE`, presensi tercatat), `401` (`QR_INVALID`), `403` (`EXPIRED` / `UNPAID`), `404` (`NOT_FOUND`), `409` (`DUPLICATE`); nilai tersebut ada pada field `scanStatus`.
+
+#### `DELETE /api/checkins/admin/:id` *(Admin Only)*
+- **Akses:** `authenticateToken` + `requireAdmin` + `adminRateLimiter`
+- **Perilaku:** Menghapus satu log presensi. Member tidak dapat menghapus presensinya sendiri.
+
+---
+
+### 3.5a Modul Pembayaran Midtrans (`/api/payments`)
+
+Satu-satunya jalur bagi member untuk mengaktifkan atau memperpanjang paket; admin tetap dapat mengubah paket lewat `/api/memberships`.
+
+- **`GET /midtrans/config`:** konfigurasi publik Snap, tanpa Server Key.
+- **`POST /midtrans/create-transaction`:** body `{ "planId": "per_visit" | "bulanan" | "tahunan" }`; harga dan durasi ditentukan server.
+- **`POST /midtrans/verify`:** memeriksa status transaksi langsung ke Midtrans.
+- **`POST /midtrans/notification`:** webhook Midtrans; signature SHA-512 tidak valid ditolak `401` (`INVALID_MIDTRANS_SIGNATURE`).
+- **`GET /my-transactions`:** riwayat transaksi milik `req.user.id`.
+
+**Aturan status:** pembayaran terkonfirmasi mengaktifkan paket tepat satu kali. Status `refund`, `chargeback`, dan `cancel` menarik kembali hari dari pembayaran tersebut dan bersifat final. `partial_refund` tidak mengubah masa aktif.
 
 ---
 
@@ -438,3 +461,4 @@ Backend mendukung dua jalur pengiriman token JWT (diperiksa berurutan oleh `auth
 | :--- | :--- | :--- |
 | 1.0 | 30 November 2026 | Penyusunan spesifikasi lengkap REST API backend (`API_SPECH.md`) di folder `sot_backend/docs/`. |
 | 1.1 | 1 Desember 2026 | Menambahkan endpoint token presensi HMAC 60 detik (`/checkins/token`, `/checkins/booth-token`), field fisiologis pada `/profile`, serta `majorityBaseline` pada `/recommendations/metrics` (total 28 endpoint). |
+| 1.2 | 28 Desember 2026 | Perbaikan keamanan atas persetujuan pemilik proyek: menghapus `/memberships/activate` dan `/checkins/reset-today`; `POST /checkins` hanya menerima token booth; mendokumentasikan `/checkins/admin-scan`, `DELETE /checkins/admin/:id`, dan modul `/payments`; memperbarui batas login dan status `503` (total 33 endpoint). |
