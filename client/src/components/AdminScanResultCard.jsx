@@ -70,7 +70,7 @@ export default function AdminScanResultCard({ scanResult, onReset }) {
             </div>
             <div>
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-rose-300 bg-rose-500/20 px-2 py-0.5 rounded border border-rose-500/30">
-                AKSES DITOLAK • TIDAK TERDAFTAR
+                {scanResult.badgeLabel || 'AKSES DITOLAK • TIDAK TERDAFTAR'}
               </span>
               <h4 className="text-base font-black text-white mt-1">
                 {scanResult.title || 'Kode QR Tidak Ditemukan di Database'}

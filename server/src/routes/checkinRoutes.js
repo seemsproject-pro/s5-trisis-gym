@@ -5,7 +5,6 @@ import {
   performCheckIn,
   getMyCheckIns,
   getAllCheckIns,
-  resetTodayCheckIn,
   adminDeleteCheckIn,
   adminPerformCheckIn,
   adminScanQrCheckIn
@@ -19,7 +18,6 @@ router.get('/token', authenticateToken, getMemberCheckInToken);
 router.get('/booth-token', authenticateToken, requireAdmin, adminRateLimiter, getBoothCheckInToken);
 router.post('/', authenticateToken, performCheckIn);
 router.get('/my', authenticateToken, getMyCheckIns);
-router.post('/reset-today', authenticateToken, resetTodayCheckIn);
 router.get('/all', authenticateToken, requireAdmin, adminRateLimiter, getAllCheckIns);
 router.post('/admin', authenticateToken, requireAdmin, adminRateLimiter, adminPerformCheckIn);
 router.post('/admin-scan', authenticateToken, requireAdmin, adminRateLimiter, adminScanQrCheckIn);

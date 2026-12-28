@@ -294,69 +294,6 @@ export const mockDataService = {
     throw new Error('Server autentikasi tidak dapat dijangkau. Verifikasi Google harus dilakukan melalui backend API.');
   },
 
-  activateMembership(planId = 'bulanan') {
-    const authStatus = this.getAuthStatus();
-    if (!authStatus.user) return Promise.reject(new Error('Sesi tidak ditemukan.'));
-
-    const now = new Date();
-    let validUntil = '';
-    let planName = '';
-    let pricePaid = '';
-
-    if (planId === 'harian' || planId === 'per_visit') {
-      const todayStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-      validUntil = `${todayStr} (Hari Ini Saja)`;
-      planName = 'Paket Per-Visit (Harian)';
-      pricePaid = 'Rp 25.000';
-    } else if (planId === 'tahunan') {
-      const future = new Date(now.getTime() + 365 * 24 * 3600 * 1000);
-      validUntil = future.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-      planName = 'Paket Tahunan (Annual Pass)';
-      pricePaid = 'Rp 1.200.000';
-    } else {
-      // Bulanan
-      const future = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
-      validUntil = future.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-      planName = 'Paket Bulanan (Monthly Pass)';
-      pricePaid = 'Rp 100.000';
-    }
-
-    const updatedUser = {
-      ...authStatus.user,
-      planId,
-      planName,
-      validUntil,
-      status: 'Aktif',
-      hasPaid: true
-    };
-
-    setStoredItem(STORAGE_KEYS.AUTH, { isAuthenticated: true, user: updatedUser });
-
-    const members = this.getMembers();
-    const mIdx = members.findIndex(m => m.id === updatedUser.id || m.email === updatedUser.email);
-    if (mIdx !== -1) {
-      members[mIdx] = {
-        ...members[mIdx],
-        planId,
-        planName,
-        validUntil,
-        status: 'Aktif',
-        hasPaid: true,
-        pricePaid
-      };
-      setStoredItem(STORAGE_KEYS.MEMBERS, members);
-    }
-
-    this.addActivity({
-      type: 'PAYMENT',
-      title: `Aktivasi ${planName} Berhasil`,
-      description: `Pembayaran ${pricePaid} terverifikasi. Masa aktif berlaku s/d ${validUntil}.`,
-      methodBadge: 'AKTIF'
-    });
-
-    return Promise.resolve({ success: true, user: updatedUser });
-  },
-
   logout() {
     const authState = { isAuthenticated: false, user: null };
     setStoredItem(STORAGE_KEYS.AUTH, authState);
@@ -426,7 +363,7 @@ export const mockDataService = {
     if (alreadyToday) {
       return Promise.reject({
         code: 'DUPLICATE_CHECKIN',
-        message: `Anda sudah melakukan check-in hari ini pada pukul ${alreadyToday.time}. Silakan reset presensi hari ini jika ingin menguji scan QR kembali.`
+        message: `Anda sudah melakukan check-in hari ini pada pukul ${alreadyToday.time}.`
       });
     }
 
@@ -452,16 +389,6 @@ export const mockDataService = {
     });
 
     return Promise.resolve({ success: true, checkIn: newCheckIn });
-  },
-
-  resetTodayCheckIn() {
-    const checkIns = this.getCheckIns();
-    const user = this.getAuthStatus().user || INITIAL_ACCOUNT;
-    const now = new Date();
-    const todayStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-    const filtered = checkIns.filter(c => !(c.date === todayStr && c.memberId === user.memberId));
-    setStoredItem(STORAGE_KEYS.CHECKINS, filtered);
-    return Promise.resolve({ success: true });
   },
 
   // 5. Riwayat Aktivitas Member
