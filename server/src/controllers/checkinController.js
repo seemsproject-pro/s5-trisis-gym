@@ -1,6 +1,7 @@
 import { pool, isDbConnected } from '../config/db.js';
 import { localStore } from '../config/localStore.js';
 import { generateCheckInToken, verifyCheckInToken } from '../config/security.js';
+import { wibDateKey, wibTime, dbDateKey } from '../utils/dateUtils.js';
 import crypto from 'crypto';
 
 export function getMemberCheckInToken(req, res) {
@@ -37,20 +38,20 @@ export async function performCheckIn(req, res) {
       });
     }
 
-    const isValidMemberToken = verifyCheckInToken(checkInToken, `member:${userId}`);
-    const isValidBoothToken = verifyCheckInToken(checkInToken, 'booth:kasir');
-    if (!isValidMemberToken && !isValidBoothToken) {
+    // Hanya token meja kasir yang membuktikan member berada di gym; token QR milik member sendiri
+    // cuma sah bila dipindai kasir (admin-scan).
+    if (!verifyCheckInToken(checkInToken, 'booth:kasir')) {
       return res.status(401).json({
         success: false,
         code: 'CHECKIN_TOKEN_INVALID',
-        message: 'Token presensi QR tidak valid atau sudah kedaluwarsa (>60 detik). Silakan muat ulang QR.'
+        message: 'Token meja kasir tidak valid atau sudah kedaluwarsa. Tunjukkan QR member Anda ke kasir.'
       });
     }
 
     const now = new Date();
-    const todayDate = now.toISOString().split('T')[0];
-    const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
-    const dateFormatted = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const todayDate = wibDateKey(now);
+    const timeStr = `${wibTime(now).slice(0, 5)} WIB`;
+    const dateFormatted = formatDateIdFromKey(todayDate);
     const loc = location || 'Trisis Gym — Kasir & Turnstile Utama';
     const checkInId = `chk_${crypto.randomUUID()}`;
 
@@ -74,7 +75,7 @@ export async function performCheckIn(req, res) {
       });
     }
 
-    if (membership.end_date && new Date(membership.end_date) < new Date(todayDate)) {
+    if (membership.end_date && dbDateKey(membership.end_date) < todayDate) {
       return res.status(403).json({
         success: false,
         code: 'MEMBERSHIP_EXPIRED',
@@ -98,7 +99,7 @@ export async function performCheckIn(req, res) {
 
       await pool.query(
         'INSERT INTO checkins (id, user_id, member_id, checkin_date, checkin_time, location, method, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [checkInId, userId, memberId, todayDate, now.toTimeString().split(' ')[0], loc, 'QR_SCAN_KASIR', notes || null]
+        [checkInId, userId, memberId, todayDate, wibTime(now), loc, 'QR_SCAN_KASIR', notes || null]
       );
     } else {
       const existing = localStore.getCheckIns(userId).find(c => c.checkin_date === todayDate);
@@ -115,7 +116,7 @@ export async function performCheckIn(req, res) {
         user_id: userId,
         member_id: memberId,
         checkin_date: todayDate,
-        checkin_time: now.toTimeString().split(' ')[0],
+        checkin_time: wibTime(now),
         location: loc,
         method: 'QR_SCAN_KASIR',
         notes: notes || null
@@ -222,23 +223,6 @@ export async function getAllCheckIns(req, res) {
   }
 }
 
-export async function resetTodayCheckIn(req, res) {
-  try {
-    const userId = req.user.id;
-    const todayDate = new Date().toISOString().split('T')[0];
-
-    if (isDbConnected) {
-      await pool.query('DELETE FROM checkins WHERE user_id = ? AND checkin_date = ?', [userId, todayDate]);
-    } else {
-      localStore.deleteTodayCheckIn(userId, todayDate);
-    }
-    return res.json({ success: true, message: 'Presensi hari ini telah direset.' });
-  } catch (error) {
-    console.error('resetTodayCheckIn error:', error);
-    return res.status(500).json({ success: false, message: 'Gagal mereset presensi.' });
-  }
-}
-
 export async function adminDeleteCheckIn(req, res) {
   try {
     const { id } = req.params;
@@ -273,9 +257,9 @@ export async function adminPerformCheckIn(req, res) {
     }
 
     const now = new Date();
-    const todayDate = now.toISOString().split('T')[0];
-    const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
-    const dateFormatted = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const todayDate = wibDateKey(now);
+    const timeStr = `${wibTime(now).slice(0, 5)} WIB`;
+    const dateFormatted = formatDateIdFromKey(todayDate);
     const loc = 'Trisis Gym — Kasir & Turnstile Utama';
     const checkInId = `chk_${crypto.randomUUID()}`;
 
@@ -305,7 +289,7 @@ export async function adminPerformCheckIn(req, res) {
 
       await pool.query(
         'INSERT INTO checkins (id, user_id, member_id, checkin_date, checkin_time, location, method, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [checkInId, targetUser.id, targetUser.member_id, todayDate, now.toTimeString().split(' ')[0], loc, method, notes || 'Presensi Kasir Pintu Masuk']
+        [checkInId, targetUser.id, targetUser.member_id, todayDate, wibTime(now), loc, method, notes || 'Presensi Kasir Pintu Masuk']
       );
     } else {
       const existing = localStore.getCheckIns(targetUser.id).find(c => c.checkin_date === todayDate);
@@ -321,7 +305,7 @@ export async function adminPerformCheckIn(req, res) {
         user_id: targetUser.id,
         member_id: targetUser.member_id,
         checkin_date: todayDate,
-        checkin_time: now.toTimeString().split(' ')[0],
+        checkin_time: wibTime(now),
         location: loc,
         method,
         notes: notes || 'Presensi Kasir Pintu Masuk'
@@ -396,6 +380,7 @@ export async function adminScanQrCheckIn(req, res) {
   try {
     const rawQr = String(req.body?.qrCode || req.body?.memberId || '').trim();
     const customNotes = String(req.body?.notes || '').trim();
+    const isManualEntry = req.body?.manual === true;
 
     if (!rawQr) {
       return res.status(400).json({
@@ -406,11 +391,12 @@ export async function adminScanQrCheckIn(req, res) {
     }
 
     // Dukung payload QR dinamis "TRISIS-G-2026-XXX|TRISIS-DYN-..." maupun ID Member langsung
-    const parsedCode = rawQr.includes('|') ? rawQr.split('|')[0].trim() : rawQr;
+    const [codePart, tokenPart] = rawQr.split('|');
+    const parsedCode = codePart.trim();
     const now = new Date();
-    const todayKey = toDateKey(now);
-    const timeClockStr = now.toTimeString().split(' ')[0];
-    const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
+    const todayKey = wibDateKey(now);
+    const timeClockStr = wibTime(now);
+    const timeLabel = `${timeClockStr} WIB`;
     const dateFormatted = formatDateIdFromKey(todayKey);
     const loc = 'Trisis Gym — Kasir & Turnstile Utama';
     const databaseSource = isDbConnected ? 'mysql' : 'local_store';
@@ -475,6 +461,21 @@ export async function adminScanQrCheckIn(req, res) {
         databaseSource,
         verifiedAt: timeLabel,
         message: `Kode QR "${parsedCode}" tidak terdaftar di database member Trisis Gym.`
+      });
+    }
+
+    // QR dari kamera wajib membawa token dinamis yang masih berlaku, supaya screenshot lama ditolak.
+    // ID tanpa token hanya diterima bila diketik kasir (manual).
+    const isQrValid =
+      tokenPart !== undefined ? verifyCheckInToken(tokenPart, `member:${user.id}`) : isManualEntry;
+    if (!isQrValid) {
+      return res.status(401).json({
+        success: false,
+        scanStatus: 'QR_INVALID',
+        scannedCode: parsedCode,
+        databaseSource,
+        verifiedAt: timeLabel,
+        message: 'QR sudah kedaluwarsa atau berupa screenshot. Minta member membuka QR Masuk Gym langsung di aplikasinya.'
       });
     }
 

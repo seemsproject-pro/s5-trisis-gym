@@ -346,3 +346,68 @@ test('3. Pembayaran Bulanan Rp 100.000 terkonfirmasi melalui Webhook Notificatio
   assert.equal(historyRes.json?.data?.[0]?.grossAmount, 100000);
   assert.equal(historyRes.json?.data?.[0]?.membershipActivated, true);
 });
+
+test('4. Refund penuh mencabut membership, dan notifikasi settlement lama tidak mengaktifkannya kembali', async () => {
+  const send = (orderId, transactionStatus) =>
+    invokeApp(app, {
+      method: 'POST',
+      url: '/api/payments/midtrans/notification',
+      body: {
+        order_id: orderId,
+        status_code: '200',
+        gross_amount: '100000.00',
+        transaction_status: transactionStatus,
+        signature_key: computeMidtransSignature({
+          orderId,
+          statusCode: '200',
+          grossAmount: '100000.00',
+          serverKey: MOCK_SERVER_KEY
+        })
+      }
+    });
+  const me = async () =>
+    (await invokeApp(app, { method: 'GET', url: '/api/auth/me', headers: { cookie: member2Cookie } })).json?.user;
+
+  const user = await me();
+  const firstEnd = localStore.getMembershipByUserId(user.id).end_date;
+  const [firstOrder] = localStore.getPaymentTransactionsByUserId(user.id);
+
+  // Perpanjangan kedua lalu di-refund: sisa masa aktif dari pembayaran pertama tetap utuh
+  const secondOrderId = 'TRISIS-BLN-REFUND-TEST';
+  localStore.savePaymentTransaction({
+    ...firstOrder,
+    order_id: secondOrderId,
+    membership_id: null,
+    membership_activated: 0,
+    transaction_status: 'pending'
+  });
+  assert.equal((await send(secondOrderId, 'settlement')).json?.data?.paid, true);
+  assert.ok(localStore.getMembershipByUserId(user.id).end_date > firstEnd);
+  assert.equal((await send(secondOrderId, 'partial_refund')).json?.data?.paid, true);
+  assert.equal((await send(secondOrderId, 'refund')).json?.data?.paid, false);
+  assert.equal(localStore.getMembershipByUserId(user.id).end_date, firstEnd);
+  assert.equal((await me()).hasPaid, true);
+
+  // Refund berulang tidak memotong dua kali
+  await send(secondOrderId, 'refund');
+  assert.equal(localStore.getMembershipByUserId(user.id).end_date, firstEnd);
+
+  // Refund yang tiba lebih dulu daripada settlement juga final
+  const lateOrderId = 'TRISIS-BLN-LATE-TEST';
+  localStore.savePaymentTransaction({
+    ...firstOrder,
+    order_id: lateOrderId,
+    membership_id: null,
+    membership_activated: 0,
+    transaction_status: 'pending'
+  });
+  await send(lateOrderId, 'refund');
+  assert.equal((await send(lateOrderId, 'settlement')).json?.data?.paid, false);
+  assert.equal(localStore.getMembershipByUserId(user.id).end_date, firstEnd);
+
+  // Refund pembayaran pertama -> membership tidak aktif, dan replay settlement ditolak
+  await send(firstOrder.order_id, 'refund');
+  assert.equal((await me()).hasPaid, false);
+  assert.equal((await send(firstOrder.order_id, 'settlement')).json?.data?.paid, false);
+  assert.equal((await me()).hasPaid, false);
+});

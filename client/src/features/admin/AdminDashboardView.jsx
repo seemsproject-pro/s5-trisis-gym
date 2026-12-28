@@ -506,6 +506,7 @@ export default function AdminDashboardView({
 
   // Handler Terminal Scanner QR Kasir — Verifikasi langsung ke Database MySQL via POST /api/checkins/admin-scan
   const handleTerminalScan = async (queryInput) => {
+    const isManual = !queryInput;
     const raw = String(queryInput || scannerQuery || '').trim();
     if (!raw) {
       alert('Scan QR Code member di kamera atau masukkan ID Member terlebih dahulu.');
@@ -518,7 +519,11 @@ export default function AdminDashboardView({
     const fallbackTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
 
     try {
-      const res = await apiService.adminScanQrCheckIn(raw, 'Presensi Kamera QR Kasir Pintu Masuk');
+      const res = await apiService.adminScanQrCheckIn(
+        raw,
+        isManual ? 'Presensi Input Manual Kasir' : 'Presensi Kamera QR Kasir Pintu Masuk',
+        { manual: isManual }
+      );
       const scanStatus = res?.scanStatus || (res?.ok ? 'ACTIVE' : 'NOT_FOUND');
       const timeStr = res?.verifiedAt || fallbackTime;
 
@@ -578,7 +583,11 @@ export default function AdminDashboardView({
         playTerminalBeep('error');
         showTimedScanResult({
           status: 'NOT_FOUND',
-          title: 'Kode QR / ID Member Tidak Ditemukan di Database',
+          title:
+            scanStatus === 'QR_INVALID'
+              ? 'QR Kedaluwarsa atau Tidak Valid'
+              : 'Kode QR / ID Member Tidak Ditemukan di Database',
+          badgeLabel: scanStatus === 'QR_INVALID' ? 'AKSES DITOLAK • QR TIDAK VALID' : undefined,
           scannedCode: res?.scannedCode || (raw.includes('|') ? raw.split('|')[0].trim() : raw),
           databaseSource: res?.databaseSource,
           message: res?.message || `Tidak ada data member di database yang cocok dengan kode QR "${raw}".`,

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { pool, isDbConnected, withTransaction } from '../config/db.js';
 import { localStore } from '../config/localStore.js';
+import { wibDateKey, dbDateKey, shiftDateKey } from '../utils/dateUtils.js';
 import { DEFAULT_CMS_SETTINGS } from './gymSettingsController.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -172,13 +173,6 @@ export function getMidtransEnv() {
   };
 }
 
-function formatDateYYYYMMDD(dateObj) {
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const d = String(dateObj.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 async function loadCurrentPlanSettings() {
   const local = localStore.getSettings() || {};
   let parsedCms = {};
@@ -288,6 +282,41 @@ function classifyMidtransSettlement(transactionStatus, fraudStatus) {
   return 'pending';
 }
 
+// Status yang membatalkan pembayaran yang sebelumnya sudah lunas (refund sebagian tidak termasuk)
+const REVERSAL_STATUSES = new Set(['refund', 'chargeback', 'cancel']);
+
+// Order yang sudah di-refund/dibatalkan bersifat final; settlement yang datang terlambat diabaikan
+function isReversedTransaction(tx) {
+  return Number(tx.membership_activated) !== 1 && REVERSAL_STATUSES.has(tx.transaction_status);
+}
+
+/** Periode membership baru: diperpanjang dari sisa masa aktif bila masih berlaku */
+function computePaidPeriod(existingMem, durationDays) {
+  const startKey = wibDateKey();
+  const currentEnd = existingMem?.status === 'active' ? dbDateKey(existingMem.end_date) : null;
+  const baseKey = currentEnd && currentEnd > startKey ? currentEnd : startKey;
+  return { startKey, endKey: shiftDateKey(baseKey, durationDays) };
+}
+
+/** Tarik kembali hari yang ditambahkan oleh pembayaran yang di-refund */
+function computeReversedPeriod(mem, durationDays) {
+  const endKey = shiftDateKey(dbDateKey(mem.end_date), -durationDays);
+  return { endKey, status: mem.status === 'active' && endKey > wibDateKey() ? 'active' : 'expired' };
+}
+
+function reversedResult(tx, transactionStatus) {
+  return {
+    found: true,
+    paid: false,
+    alreadyActivated: false,
+    outcome: 'failed',
+    transactionStatus,
+    paymentType: tx.payment_type,
+    transaction: tx,
+    membership: null
+  };
+}
+
 /**
  * Mengaktifkan paket membership secara atomik & idempoten hanya ketika Midtrans
  * mengonfirmasi status pembayaran 'paid' (settlement / capture+accept).
@@ -328,6 +357,32 @@ async function applyVerifiedMidtransResult({
           expectedAmount: Number(tx.gross_amount),
           receivedAmount: Math.round(Number(grossAmountFromGateway))
         };
+      }
+
+      if (isReversedTransaction(tx)) {
+        return reversedResult(tx, tx.transaction_status);
+      }
+
+      if (Number(tx.membership_activated) === 1 && REVERSAL_STATUSES.has(normalizedTxStatus)) {
+        const [memRows] = await conn.query(
+          'SELECT id, status, end_date FROM memberships WHERE id = ? FOR UPDATE',
+          [tx.membership_id]
+        );
+        if (memRows.length > 0) {
+          const next = computeReversedPeriod(memRows[0], Math.max(1, Number(tx.duration_days || 30)));
+          await conn.query('UPDATE memberships SET status = ?, end_date = ? WHERE id = ?', [
+            next.status,
+            next.endKey,
+            tx.membership_id
+          ]);
+        }
+        await conn.query(
+          `UPDATE payment_transactions
+           SET transaction_status = ?, membership_activated = 0, raw_response = COALESCE(?, raw_response)
+           WHERE order_id = ?`,
+          [normalizedTxStatus, serializedRaw, orderId]
+        );
+        return reversedResult(tx, normalizedTxStatus);
       }
 
       // Idempotensi: jika transaksi ini sudah pernah mengaktifkan membership, jangan gandakan!
@@ -378,7 +433,6 @@ async function applyVerifiedMidtransResult({
       }
 
       // Outcome === 'paid': aktifkan atau perpanjang membership member di tabel memberships
-      const now = new Date();
       const durationDays = Math.max(1, Number(tx.duration_days || 30));
 
       const [existingMems] = await conn.query(
@@ -386,17 +440,7 @@ async function applyVerifiedMidtransResult({
         [tx.user_id]
       );
 
-      let startDate = now;
-      let baseEnd = now;
-      if (existingMems.length > 0 && existingMems[0].status === 'active' && existingMems[0].end_date) {
-        const currentEnd = new Date(existingMems[0].end_date);
-        if (!Number.isNaN(currentEnd.getTime()) && currentEnd.getTime() > now.getTime()) {
-          baseEnd = currentEnd;
-        }
-      }
-      const endDate = new Date(baseEnd.getTime() + durationDays * 24 * 3600 * 1000);
-      const startDateSql = formatDateYYYYMMDD(startDate);
-      const endDateSql = formatDateYYYYMMDD(endDate);
+      const { startKey: startDateSql, endKey: endDateSql } = computePaidPeriod(existingMems[0], durationDays);
       const noteText = `Midtrans ${orderId} (${paymentType || 'snap'})`.slice(0, 250);
 
       let membershipId;
@@ -491,6 +535,25 @@ async function applyVerifiedMidtransResult({
     };
   }
 
+  if (isReversedTransaction(tx)) {
+    return reversedResult(tx, tx.transaction_status);
+  }
+
+  if (Number(tx.membership_activated) === 1 && REVERSAL_STATUSES.has(normalizedTxStatus)) {
+    const mem = localStore.getMembershipByUserId(tx.user_id);
+    if (mem && mem.id === tx.membership_id) {
+      const next = computeReversedPeriod(mem, Math.max(1, Number(tx.duration_days || 30)));
+      localStore.updateMembership(tx.user_id, { status: next.status, end_date: next.endKey });
+    }
+    localStore.savePaymentTransaction({
+      order_id: orderId,
+      transaction_status: normalizedTxStatus,
+      membership_activated: 0,
+      raw_response: serializedRaw
+    });
+    return reversedResult(tx, normalizedTxStatus);
+  }
+
   if (Number(tx.membership_activated) === 1) {
     const activeMem = localStore.getMembershipByUserId(tx.user_id);
     return {
@@ -529,16 +592,7 @@ async function applyVerifiedMidtransResult({
   const now = new Date();
   const durationDays = Math.max(1, Number(tx.duration_days || 30));
   const existingMem = localStore.getMembershipByUserId(tx.user_id);
-  let baseEnd = now;
-  if (existingMem && existingMem.status === 'active' && existingMem.end_date) {
-    const currentEnd = new Date(existingMem.end_date);
-    if (!Number.isNaN(currentEnd.getTime()) && currentEnd.getTime() > now.getTime()) {
-      baseEnd = currentEnd;
-    }
-  }
-  const endDate = new Date(baseEnd.getTime() + durationDays * 24 * 3600 * 1000);
-  const startDateSql = formatDateYYYYMMDD(now);
-  const endDateSql = formatDateYYYYMMDD(endDate);
+  const { startKey: startDateSql, endKey: endDateSql } = computePaidPeriod(existingMem, durationDays);
   const membershipId = existingMem?.id || `mem_${crypto.randomUUID()}`;
 
   const savedMem = localStore.addMembership({

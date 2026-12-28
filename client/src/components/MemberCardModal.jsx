@@ -1,9 +1,37 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, QrCode, Award, Calendar, CheckCircle2, Zap, Lock, AlertTriangle, RotateCw, ShieldCheck } from 'lucide-react';
 import QrCodeCanvas from './QrCodeCanvas';
+import { apiService } from '../services/apiService';
 
 export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }) {
   const [isFlipped, setIsFlipped] = useState(false);
+
+  const [qrToken, setQrToken] = useState('');
+
+  // QR kartu memakai token dinamis yang sama dengan QR Masuk Gym agar diterima kamera kasir
+  useEffect(() => {
+    if (!isOpen || !user?.memberId) return undefined;
+    let active = true;
+    let timer = null;
+    const refreshToken = async () => {
+      let waitSeconds = 10;
+      try {
+        const res = await apiService.fetchCheckInToken();
+        if (!active) return;
+        setQrToken(res?.token || '');
+        waitSeconds = Number(res?.expiresInSeconds) || 60;
+      } catch {
+        if (!active) return;
+        setQrToken('');
+      }
+      timer = setTimeout(refreshToken, waitSeconds * 1000);
+    };
+    refreshToken();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, user?.memberId]);
 
   if (!isOpen) return null;
 
@@ -177,8 +205,8 @@ export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }
                 <div className="px-5 py-3 flex items-center gap-4">
                   <div className="relative p-2 bg-white rounded-xl shadow-lg shrink-0">
                     <QrCodeCanvas
-                      value={user?.memberId || 'TRISIS-2026-089'}
-                      size={92}
+                      value={qrToken ? `${user.memberId}|${qrToken}` : user?.memberId || 'TRISIS-2026-089'}
+                      size={104}
                       errorCorrectionLevel="M"
                       ariaLabel={`QR Kartu Member ${user?.memberId || 'TRISIS-2026-089'}`}
                       className="rounded-md"

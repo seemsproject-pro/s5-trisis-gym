@@ -3,7 +3,7 @@
   "outputDirectory": "client/dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "{server/src/**,server/data/local_db.json,server/schema.sql,ml/models/random_forest_split.json,ml/reports/metrics.json}"
+      "includeFiles": "{server/src/**,server/schema.sql,ml/models/random_forest_split.json,ml/reports/metrics.json}"
     },
     "api/ml.py": {
       "includeFiles": "{ml/api.py,ml/models/random_forest_split.json,ml/reports/metrics.json}"

@@ -33,6 +33,8 @@ Thumbs.db
 ~$*
 
 # ML & Local Data
+# Data lokal berisi hash password & token sesi: jangan pernah di-commit
+server/data/local_db.json
 ml/data/raw/
 ml/data/processed/
 ml/artifacts/*.joblib
