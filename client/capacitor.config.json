@@ -15,6 +15,9 @@
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["alert", "sound"]
+    },
     "SplashScreen": {
       "launchShowDuration": 1400,
       "launchAutoHide": true,

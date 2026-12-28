@@ -14,7 +14,7 @@ android {
         applicationId "fit.trisisgym.app"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode((System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger())
-        versionName "1.0"
+        versionName "1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -60,11 +60,13 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+// Tanpa file ini plugin notifikasi membuat aplikasi langsung tertutup saat dibuka, jadi build rilis harus gagal.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+} else if (releaseBuildRequested()) {
+    throw new GradleException("google-services.json belum ada di client/android/app. Lihat docs/NOTIFIKASI.md")
+}
+
+def releaseBuildRequested() {
+    return gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
 }

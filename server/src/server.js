@@ -10,6 +10,7 @@ dotenv.config();
 const { validateSecurityConfig } = await import('./config/security.js');
 const { default: app } = await import('./app.js');
 const { testConnection } = await import('./config/db.js');
+const { startReminderSchedule } = await import('./services/notificationService.js');
 
 // Wajib validasi JWT_SECRET sebelum server menerima traffic (menolak start di produksi jika kosong/default)
 validateSecurityConfig();
@@ -17,6 +18,7 @@ validateSecurityConfig();
 const PORT = process.env.PORT || 5000;
 
 await testConnection();
+startReminderSchedule();
 
 app.listen(PORT, () => {
   console.log(`\n======================================================`);

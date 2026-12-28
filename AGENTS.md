@@ -45,7 +45,7 @@ Jika kebutuhan visual tampak bertentangan dengan requirement produk, atau rencan
 
 - Panel admin gym, role operasional admin, dan endpoint admin.
 - Sinkronisasi sistem membership, POS/CRM/API internal Trisis Gym, serta klaim status keanggotaan resmi.
-- Pembayaran/perpanjangan membership, QR check-in produksi, notifikasi kompleks, chat, sosial, leaderboard, wearable integration, dan fitur native yang tidak diperlukan.
+- Pembayaran/perpanjangan membership, QR check-in produksi, notifikasi di luar yang tercatat pada revisi 1.4, chat, sosial, leaderboard, wearable integration, dan fitur native yang tidak diperlukan.
 - Diagnosis medis, terapi, resep diet klinis, atau pengganti pelatih, ahli gizi, maupun tenaga kesehatan.
 - Klaim bahwa Random Forest sudah terlatih, akurat, atau layak tanpa dataset, eksperimen, evaluasi, dan pencatatan yang benar.
 
@@ -198,3 +198,4 @@ Jangan membuat klaim keberhasilan di luar bukti yang dikumpulkan.
 - **1.1 — 12 Oktober 2026:** Pemilik proyek memberikan persetujuan eksplisit untuk memulai Phase 6 dengan penyesuaian scope: implementasi difokuskan pada Frontend-First menggunakan data dummy (mock services / client-side storage) sebelum integrasi backend MySQL. Dokumen SOT diselaraskan.
 - **1.2 — 9 November 2026:** Penambahan 4 aturan audit ML ketat: larangan hardcode metrik (harus dari eksekusi kode & file reports), larangan data leakage pada fitur/label dan kolom hasil sesi latihan, kewajiban dokumentasi di `ml/NOTES.md`, serta pelaporan F1 per kelas & confusion matrix.
 - **1.3 — 1 Desember 2026:** Revisi keselarasan scope pasca-Phase 6A atas persetujuan pemilik proyek: (a) Panel Admin & manajemen member/presensi (Modul 9) disahkan masuk scope dengan otorisasi ketat RBAC (`requireAdmin`) dan rate limiter; (b) backend penuh Express.js 5 + MySQL 8.x (`mysql2/promise` tanpa ORM) aktif dengan cookie `HttpOnly`, verifikasi Google ID Token (`google-auth-library`), proxy server `/api/coach`, dan token presensi HMAC dinamis 60 detik; (c) SOT khusus backend terdokumentasi di folder `sot_backend/`.
+- **1.4 — 28 Desember 2026:** Notifikasi HP pada aplikasi Android masuk scope atas persetujuan pemilik proyek: konfirmasi check-in, pengingat paket dan latihan, serta promo dari Panel Admin, dikirim lewat Firebase Cloud Messaging. Rincian di `docs/NOTIFIKASI.md`.

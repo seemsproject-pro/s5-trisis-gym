@@ -13,6 +13,7 @@ import membershipRoutes from './routes/membershipRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import recommendationRoutes from './routes/recommendationRoutes.js';
 import coachRoutes from './routes/coachRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import { isDbConnected } from './config/db.js';
 import { requireDatabaseReady } from './middleware/databaseMiddleware.js';
 import { isProductionEnv } from './config/security.js';
@@ -130,6 +131,7 @@ app.use('/api/memberships', membershipRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/coach', coachRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Serve Frontend Production Build (client/dist) untuk Single-Tunnel Lokal (non-Vercel)
 if (!process.env.VERCEL && fs.existsSync(CLIENT_DIST_PATH)) {

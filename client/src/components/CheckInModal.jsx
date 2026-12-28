@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import QrCodeCanvas from './QrCodeCanvas';
+import CheckInSuccess from './CheckInSuccess';
+import { useCheckInWatcher } from '../utils/checkInWatcher';
 
 export default function CheckInModal({
   isOpen,
@@ -26,6 +28,7 @@ export default function CheckInModal({
   const [serverMemberId, setServerMemberId] = useState('');
   const [tokenLoading, setTokenLoading] = useState(false);
 
+  const checkedInAt = useCheckInWatcher(isOpen && hasMemberQr);
   const activeMemberId = serverMemberId || user?.memberId || 'TRISIS-2026-089';
 
   const handleAnimatedClose = useCallback(() => {
@@ -33,6 +36,7 @@ export default function CheckInModal({
     setIsClosing(true);
     onRefreshState?.();
     setTimeout(() => {
+      setIsClosing(false);
       onClose?.();
     }, 185);
   }, [isClosing, onClose, onRefreshState]);
@@ -52,7 +56,7 @@ export default function CheckInModal({
   }, [isOpen, handleAnimatedClose]);
 
   useEffect(() => {
-    if (!isOpen || !hasMemberQr) return;
+    if (!isOpen || !hasMemberQr || checkedInAt) return;
     let active = true;
 
     const fetchDynamicToken = async () => {
@@ -88,7 +92,11 @@ export default function CheckInModal({
       active = false;
       clearInterval(interval);
     };
-  }, [isOpen, hasMemberQr]);
+  }, [isOpen, hasMemberQr, checkedInAt]);
+
+  useEffect(() => {
+    if (checkedInAt) navigator.vibrate?.(200);
+  }, [checkedInAt]);
 
   if (!isOpen) return null;
 
@@ -144,7 +152,9 @@ export default function CheckInModal({
 
         {/* Body */}
         <div className="p-5 modal-sheet-safe overflow-y-auto space-y-4">
-          {hasMemberQr ? (
+          {checkedInAt ? (
+            <CheckInSuccess time={checkedInAt} onClose={handleAnimatedClose} />
+          ) : hasMemberQr ? (
             <>
               {/* Kartu Putih QR Code Kontras Tinggi untuk Kamera Kasir */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 text-center relative overflow-hidden shadow-lg">
