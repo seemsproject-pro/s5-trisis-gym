@@ -1,6 +1,6 @@
 # Implementation Plan Backend — Trisis Gym API (Express.js + MySQL Tanpa ORM)
 
-> **Status:** Draft SOT Backend — v1.0  
+> **Status:** Draft SOT Backend — v1.1  
 > **Tanggal:** 30 November 2026  
 > **Stack Dikunci:** Node.js (v18+ / v24), Express.js v5, MySQL 8.x via `mysql2/promise` (**tanpa ORM**)  
 > **Acuan Kebutuhan:** `docs/prd.md` dan `docs/API_SPECH.md`
@@ -204,7 +204,7 @@ Semua tabel memakai `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unico
    - CORS hanya mengizinkan `CLIENT_URL`, `ALLOWED_ORIGINS`, origin Vercel aktif, dan localhost saat non-produksi.
 4. **Vercel Serverless Packaging (`vercel.json` & `.vercelignore`):**
    - `api/index.js` membungkus Express `app` tanpa memaparkan `err.stack`.
-   - `includeFiles` menyertakan `server/src/**`, `server/data/local_db.json`, `server/schema.sql`, `ml/models/random_forest_split.json`, dan `ml/reports/metrics.json`.
+   - `includeFiles` menyertakan `server/src/**`, `server/schema.sql`, `ml/models/random_forest_split.json`, dan `ml/reports/metrics.json`.
    - `.vercelignore` mengecualikan `.env*`, `docs/`, `*.csv`, `*.pkl`, `*.log`.
 
 ---
@@ -237,3 +237,4 @@ Semua tabel memakai `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unico
 | Versi | Tanggal | Perubahan |
 | :--- | :--- | :--- |
 | 1.0 | 30 November 2026 | Penyusunan Implementation Plan khusus Backend Express.js + MySQL tanpa ORM di folder `sot_backend/`. |
+| 1.1 | 28 Desember 2026 | `server/data/local_db.json` tidak lagi dilacak Git maupun disertakan pada paket Vercel karena berisi hash password. |

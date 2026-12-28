@@ -1,6 +1,6 @@
 # PRD Backend — Trisis Gym API (Express.js + MySQL Tanpa ORM)
 
-> **Status:** Draft SOT Backend — v1.0  
+> **Status:** Draft SOT Backend — v1.1  
 > **Tanggal:** 30 November 2026  
 > **Cakupan:** Layanan Backend REST API Trisis Gym Member & Admin App  
 > **Stack Dikunci:** Node.js + Express.js + MySQL 8.x (`mysql2/promise`, **tanpa ORM**)  
@@ -75,12 +75,12 @@ Tanggung jawab inti backend:
 - **BE-PROF-02 (Must):** Server wajib memvalidasi tipe dan rentang nilai numerik (mis. usia `14–90`, tinggi `120–230 cm`, berat `35–250 kg`, frekuensi `1–7 hari/minggu`) sebelum menulis ke MySQL.
 
 ### 5.3 Keanggotaan & Manajemen Member (`BE-MEM`)
-- **BE-MEM-01 (Must):** Member dapat membaca paket aktif miliknya (`GET /api/memberships/my`) dan mengaktifkan/memperbarui paket demo (`POST /api/memberships/activate`).
+- **BE-MEM-01 (Must):** Member dapat membaca paket aktif miliknya (`GET /api/memberships/my`) dan mengaktifkan/memperpanjang paket hanya melalui pembayaran Midtrans yang terverifikasi server (`/api/payments/midtrans/*`). Tidak ada endpoint aktivasi paket tanpa pembayaran untuk member.
 - **BE-MEM-02 (Must):** Admin dapat membaca daftar seluruh member beserta ringkasan paket & jumlah presensi (`GET /api/memberships/all`), menambah member baru (`POST /api/memberships`), mengubah data/status/paket member (`PUT /api/memberships/:id`), dan menghapus member (`DELETE /api/memberships/:id`).
 - **BE-MEM-03 (Must):** Penambahan member baru (baik lewat `/register` maupun admin) yang menyentuh tabel `users`, `memberships`, dan `profiles` wajib dijalankan secara atomik menggunakan transaksi MySQL (`BEGIN` / `COMMIT` / `ROLLBACK`).
 
 ### 5.4 Presensi & Riwayat Kehadiran (`BE-CHECK`)
-- **BE-CHECK-01 (Must):** Member dengan status membership aktif (dan belum kedaluwarsa) dapat mencatat presensi harian (`POST /api/checkins`) dan membaca riwayat miliknya (`GET /api/checkins/my`).
+- **BE-CHECK-01 (Must):** Member dengan status membership aktif (dan belum kedaluwarsa) dapat mencatat presensi harian dengan token meja kasir (`POST /api/checkins`) atau QR dinamis yang dipindai kasir (`POST /api/checkins/admin-scan`), dan membaca riwayat miliknya (`GET /api/checkins/my`).
 - **BE-CHECK-02 (Must):** Aturan pencegahan check-in duplikat pada hari yang sama wajib ditegakkan di level database (`UNIQUE KEY uq_user_date (user_id, checkin_date)`) dan mengembalikan HTTP `409 Conflict` bila terjadi duplikasi.
 - **BE-CHECK-03 (Must):** Admin dapat melihat log kehadiran seluruh member (`GET /api/checkins/all`) dan mencatat presensi manual kasir (`POST /api/checkins/admin`).
 - **BE-CHECK-04 (Should):** Mekanisme validasi token presensi (statis berlabel simulasi atau HMAC dinamis 60 detik) mengikuti keputusan final arsitektur presensi pemilik proyek.
@@ -149,3 +149,4 @@ Tanggung jawab inti backend:
 | Versi | Tanggal | Perubahan |
 | :--- | :--- | :--- |
 | 1.0 | 30 November 2026 | Penyusunan SOT PRD khusus Backend Express.js + MySQL tanpa ORM di folder `sot_backend/`. |
+| 1.1 | 28 Desember 2026 | Perbaikan keamanan atas persetujuan pemilik proyek: `BE-MEM-01` (aktivasi paket hanya lewat pembayaran terverifikasi) dan `BE-CHECK-01` (presensi hanya dengan token kasir atau QR yang dipindai kasir). |

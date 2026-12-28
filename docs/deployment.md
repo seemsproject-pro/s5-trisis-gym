@@ -87,6 +87,8 @@ Pada panel deployment Node.js Hostinger, gunakan parameter berikut:
 ### Environment Variables Opsional (Sesuai Fitur Eksternal):
 - `GOOGLE_CLIENT_ID` & `VITE_GOOGLE_CLIENT_ID` *(daftarkan juga `https://namadomainanda.com` di Authorized JavaScript Origins Google Cloud Console)*
 - `MIDTRANS_IS_PRODUCTION`, `MIDTRANS_MERCHANT_ID`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_SERVER_KEY`
+- `MIDTRANS_SIGNATURE_SECRET_KEY` *(wajib bila Signature Secret Key di dashboard Midtrans berbeda dari Server Key)*
+- `TRUST_PROXY_HOPS` *(jumlah proxy di depan Node untuk pembatas login, default `1`)*
 - `GEMINI_API_KEYS` atau `GEMINI_API_KEY`
 
 ---
