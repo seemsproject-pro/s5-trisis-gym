@@ -1,43 +1,56 @@
-import path from 'path';
-import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
+// Wajib menjadi import pertama agar variabel .env dan ipv4first aktif sebelum modul lain dimuat
+import './config/loadEnv.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { validateSecurityConfig } from './config/security.js';
+import { initModelInMemory } from './ml/modelLoader.js';
+import app from './app.js';
+import { pool, testConnection } from './config/db.js';
 
-// Muat konfigurasi environment dari root hosting-deploy/.env maupun server/.env
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
-dotenv.config();
-
-const { validateSecurityConfig } = await import('./config/security.js');
-const { initModelInMemory } = await import('./ml/modelLoader.js');
-const { default: app } = await import('./app.js');
-const { pool, testConnection } = await import('./config/db.js');
-
-// Validasi JWT_SECRET (menolak start di NODE_ENV=production jika kosong atau default)
+// Validasi JWT_SECRET di awal startup
 validateSecurityConfig();
 
-// Muat model Random Forest JSON satu kali ke memori sebelum menerima request
+// Muat model Random Forest JSON satu kali ke memori secara sinkron
 const mlStatus = initModelInMemory();
 
-const PORT = Number(process.env.PORT) || 3000;
-const HOST = process.env.HOST || '0.0.0.0';
+/**
+ * Resolusi port yang kompatibel penuh dengan LiteSpeed lsnode.js / Phusion Passenger
+ * (yang dapat mengirim path Unix domain socket pada process.env.PORT) maupun TCP standar.
+ */
+function resolveListenTarget(rawPort) {
+  const trimmed = String(rawPort ?? '').trim();
+  if (!trimmed) return 3000;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  // Path Unix socket / named pipe dari LiteSpeed lsnode.js
+  return trimmed;
+}
 
-await testConnection();
+const LISTEN_TARGET = resolveListenTarget(process.env.PORT);
+const EXPLICIT_HOST = process.env.HOST ? String(process.env.HOST).trim() : '';
 
-const server = app.listen(PORT, HOST, () => {
+// Inisialisasi koneksi pool & skema MySQL tanpa top-level await (agar kompatibel dengan require(esm) pada Node 22 lsnode.js)
+testConnection().catch((err) => {
+  console.warn('[Database] Inisialisasi awal MySQL tertunda:', err?.code || 'DB_INIT_WARN');
+});
+
+function onServerListening() {
   console.log(`\n======================================================`);
   console.log(`TRISIS GYM NODE.JS PRODUCTION SERVER IS RUNNING`);
-  console.log(`Listening : http://${HOST}:${PORT}`);
+  console.log(`Listening : ${typeof LISTEN_TARGET === 'number' ? `port ${LISTEN_TARGET}` : 'unix-socket'}`);
   console.log(`Health    : /api/health & /api/ml/health`);
   console.log(`ML Engine : ${mlStatus.engineMode} (loaded=${mlStatus.modelLoaded}, trees=${mlStatus.nEstimators}, python=false)`);
   console.log(`======================================================\n`);
-});
+}
+
+// Jangan mengirim argumen HOST kedua kecuali diminta eksplisit & target berupa port angka,
+// agar monkey-patch Unix socket LiteSpeed lsnode.js berfungsi tanpa galat 503.
+const server =
+  typeof LISTEN_TARGET === 'number' && EXPLICIT_HOST
+    ? app.listen(LISTEN_TARGET, EXPLICIT_HOST, onServerListening)
+    : app.listen(LISTEN_TARGET, onServerListening);
 
 let shuttingDown = false;
 
-async function gracefulShutdown(signal) {
+function gracefulShutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`\n[Shutdown] Menerima sinyal ${signal}. Menutup server HTTP & pool MySQL dengan aman...`);
@@ -62,3 +75,5 @@ async function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+export default app;

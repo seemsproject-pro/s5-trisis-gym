@@ -5,8 +5,8 @@
   "description": "Full-Stack Trisis Gym Production Build for Hostinger Premium Web Hosting (React/Vite + Node.js Express + MySQL + JSON Random Forest ML, Zero Python Runtime)",
   "type": "module",
   "scripts": {
-    "install:all": "npm --prefix server install && npm --prefix client install",
-    "build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build",
+    "install:all": "npm --prefix server install && npm --prefix client install --include=dev",
+    "build": "npm --prefix server install && npm --prefix client install --include=dev && npm --prefix client run build",
     "start": "node server/src/server.js",
     "dev": "npm --prefix client run dev",
     "test": "npm --prefix server test"
