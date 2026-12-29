@@ -25,7 +25,7 @@ test('1. Elemen yang menempel di atas layar HP tidak menabrak bar status', () =>
       const isDesktopOnly = classes.includes('hidden') && classes.includes('md:flex');
       const top = classes.find((c) => /^top-/.test(c));
       if (!isPinned || isDesktopOnly || !top) return false;
-      return !top.includes('--safe-top') && !(top === 'top-0' && classes.includes('pt-safe'));
+      return !top.includes('--safe-top') && !(top === 'top-0' && classes.some((c) => c === 'pt-safe' || c === 'pt-[var(--safe-top)]'));
     }),
     []
   );

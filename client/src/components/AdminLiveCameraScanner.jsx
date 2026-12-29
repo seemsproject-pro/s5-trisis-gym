@@ -241,22 +241,22 @@ export default function AdminLiveCameraScanner({
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
               cameraState === 'active'
-                ? 'bg-emerald-400 animate-pulse'
+                ? 'bg-emerald-400'
                 : cameraState === 'starting'
-                ? 'bg-amber-400 animate-pulse'
+                ? 'bg-amber-400'
                 : cameraState === 'error'
                 ? 'bg-rose-400'
                 : 'bg-zinc-500'
             }`}
           />
-          <span className="text-[11px] font-bold text-white truncate">
+          <span className="text-xs font-bold text-white truncate">
             {cameraState === 'active'
-              ? 'Kamera Kasir STAY ON • Siap Scan QR Member'
+              ? 'Kamera menyala'
               : cameraState === 'starting'
-              ? 'Menyalakan Kamera Webcam...'
+              ? 'Menyalakan kamera...'
               : cameraState === 'error'
-              ? 'Kamera Tidak Tersedia'
-              : 'Kamera Kasir Dimatikan'}
+              ? 'Kamera tidak tersedia'
+              : 'Kamera mati'}
           </span>
         </div>
 
@@ -266,7 +266,7 @@ export default function AdminLiveCameraScanner({
               aria-label="Pilih perangkat kamera"
               value={selectedDeviceId || activeDeviceId}
               onChange={(e) => setSelectedDeviceId(e.target.value)}
-              className="max-w-[155px] px-2 py-1 rounded-lg bg-zinc-950 border border-white/10 text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400"
+              className="max-w-[155px] px-2 py-1 rounded-lg bg-zinc-950 border border-white/10 text-xs text-zinc-200 focus:outline-none focus:border-amber-400"
             >
               {devices.map((d, i) => (
                 <option key={d.deviceId} value={d.deviceId}>
@@ -279,8 +279,8 @@ export default function AdminLiveCameraScanner({
           <button
             type="button"
             onClick={() => setIsMirrored((prev) => !prev)}
-            title="Balik Cermin Kamera (Mirror)"
-            className={`p-1.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer ${
+            aria-label="Balik gambar kamera"
+            className={`w-11 h-11 flex items-center justify-center rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
               isMirrored
                 ? 'bg-amber-400/15 border-amber-400/35 text-amber-300'
                 : 'bg-zinc-800 border-white/10 text-zinc-300 hover:text-white'
@@ -293,8 +293,8 @@ export default function AdminLiveCameraScanner({
             <button
               type="button"
               onClick={handleToggleFullscreen}
-              title="Layar Penuh Monitor Kasir"
-              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+              aria-label="Layar penuh"
+              className="w-11 h-11 flex items-center justify-center rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-zinc-300 hover:text-white transition-colors cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
@@ -303,14 +303,14 @@ export default function AdminLiveCameraScanner({
           <button
             type="button"
             onClick={handleToggleCamera}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+            className={`min-h-[44px] px-3 rounded-lg text-sm font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
               isCameraOn
                 ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35'
                 : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35'
             }`}
           >
             {isCameraOn ? <CameraOff className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5" />}
-            <span>{isCameraOn ? 'Matikan' : 'Nyalakan Kamera'}</span>
+            <span>{isCameraOn ? 'Matikan' : 'Nyalakan'}</span>
           </button>
         </div>
       </div>
@@ -336,7 +336,7 @@ export default function AdminLiveCameraScanner({
             <div
               className={`relative w-52 h-52 sm:w-56 sm:h-56 rounded-2xl transition-all duration-200 ${
                 flashDetected
-                  ? 'border-4 border-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.7)] bg-emerald-400/10'
+                  ? 'border-4 border-emerald-400 bg-emerald-400/10'
                   : 'border border-white/25'
               }`}
             >
@@ -344,16 +344,16 @@ export default function AdminLiveCameraScanner({
               <div className="absolute -top-0.5 -right-0.5 w-7 h-7 border-t-[3px] border-r-[3px] border-amber-400 rounded-tr-xl" />
               <div className="absolute -bottom-0.5 -left-0.5 w-7 h-7 border-b-[3px] border-l-[3px] border-amber-400 rounded-bl-xl" />
               <div className="absolute -bottom-0.5 -right-0.5 w-7 h-7 border-b-[3px] border-r-[3px] border-amber-400 rounded-br-xl" />
-              <div className="absolute left-3 right-3 top-1/2 -translate-y-1/2 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent animate-pulse" />
+              <div className="absolute left-3 right-3 top-1/2 -translate-y-1/2 h-0.5 bg-amber-400/70" />
             </div>
 
             <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[10px] font-semibold text-zinc-200 flex items-center gap-1.5">
+              <span className="px-2.5 py-1 rounded-full bg-black/75 border border-white/15 text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
                 <ScanLine className="w-3 h-3 text-amber-400" />
-                <span>Arahkan QR dari HP Member ke kamera</span>
+                <span>Arahkan QR ke kotak ini</span>
               </span>
               {lastDetectedCode && (
-                <span className="px-2 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-[10px] font-mono text-emerald-300 truncate max-w-[160px]">
+                <span className="px-2 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-xs font-mono text-emerald-300 truncate max-w-[160px]">
                   {lastDetectedCode.split('|')[0]}
                 </span>
               )}
@@ -365,8 +365,8 @@ export default function AdminLiveCameraScanner({
         {cameraState === 'starting' && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-5 text-center">
             <RefreshCw className="w-7 h-7 text-amber-400 animate-spin" />
-            <p className="text-xs font-semibold text-zinc-200">Menghubungkan ke kamera webcam kasir...</p>
-            <p className="text-[11px] text-zinc-400">Klik <strong>Allow / Izinkan</strong> pada popup browser jika diminta.</p>
+            <p className="text-sm font-semibold text-zinc-200">Menyalakan kamera...</p>
+            <p className="text-xs text-zinc-400">Klik <strong>Allow / Izinkan</strong> pada popup browser jika diminta.</p>
           </div>
         )}
 
@@ -377,16 +377,16 @@ export default function AdminLiveCameraScanner({
               <CameraOff className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs font-bold text-zinc-200">Kamera Kasir Nonaktif</p>
-              <p className="text-[11px] text-zinc-400 mt-0.5">Klik tombol di bawah untuk menyalakan mode kamera stay-on.</p>
+              <p className="text-sm font-bold text-zinc-200">Kamera mati</p>
+              <p className="text-xs text-zinc-400 mt-0.5">Nyalakan untuk scan QR member.</p>
             </div>
             <button
               type="button"
               onClick={() => setIsCameraOn(true)}
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl btn-gold-luxury font-extrabold text-sm flex items-center gap-1.5 cursor-pointer"
             >
               <Camera className="w-4 h-4" />
-              <span>Aktifkan Kamera Stay-On</span>
+              <span>Nyalakan kamera</span>
             </button>
           </div>
         )}
@@ -398,16 +398,16 @@ export default function AdminLiveCameraScanner({
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="space-y-1 max-w-xs">
-              <p className="text-xs font-bold text-rose-200">Kamera Tidak Dapat Dinyalakan</p>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">{errorMsg}</p>
+              <p className="text-sm font-bold text-rose-200">Kamera tidak bisa dinyalakan</p>
+              <p className="text-xs text-zinc-400 leading-relaxed">{errorMsg}</p>
             </div>
             <button
               type="button"
               onClick={handleRetry}
-              className="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 text-sm font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Coba Aktifkan Lagi</span>
+              <span>Coba lagi</span>
             </button>
           </div>
         )}

@@ -51,9 +51,9 @@ export default function GoogleCloudConfigModal({ isOpen, onClose, onSaved }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-200">
       <div 
-        className="relative w-full max-w-lg bg-[#111319] border border-white/[0.12] rounded-2xl shadow-2xl p-5 md:p-6 space-y-4 animate-in zoom-in-95 duration-200"
+        className="relative w-full max-w-lg bg-[#111319] border border-white/[0.12] rounded-2xl p-5 md:p-6 space-y-4 animate-in zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
       >
@@ -72,7 +72,7 @@ export default function GoogleCloudConfigModal({ isOpen, onClose, onSaved }) {
               <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
                 Google Cloud Console OAuth 2.0
               </h3>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 Setup resmi autentikasi Login & Registrasi Akun Member Trisis Gym
               </p>
             </div>
@@ -91,7 +91,7 @@ export default function GoogleCloudConfigModal({ isOpen, onClose, onSaved }) {
             Fitur login dan pembuatan akun Google ini terhubung langsung dengan <strong>Google Identity Services SDK</strong> dan <strong>Google Cloud Console</strong> resmi tanpa data dummy.
           </p>
 
-          <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-white/[0.08] space-y-2 text-[11px]">
+          <div className="p-3.5 rounded-xl bg-zinc-900/90 border border-white/[0.08] space-y-2 text-xs">
             <div className="font-bold text-amber-400 flex items-center gap-1.5">
               <span>Langkah Pengaturan di Google Cloud Console:</span>
             </div>
@@ -116,13 +116,13 @@ export default function GoogleCloudConfigModal({ isOpen, onClose, onSaved }) {
               <li>
                 Di bagian <strong>Authorized JavaScript origins</strong>, daftarkan origin ini:
                 <div className="mt-1 flex items-center gap-2">
-                  <code className="px-2 py-1 rounded bg-black/70 border border-white/10 font-mono text-[10px] text-amber-300">
+                  <code className="px-2 py-1 rounded bg-black/70 border border-white/10 font-mono text-xs text-amber-300">
                     {currentOrigin}
                   </code>
                   <button
                     type="button"
                     onClick={handleCopyOrigin}
-                    className="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-[10px] font-semibold flex items-center gap-1 transition-colors"
+                    className="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-semibold flex items-center gap-1 transition-colors"
                   >
                     {copiedOrigin ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                     <span>{copiedOrigin ? 'Tersalin' : 'Salin Origin'}</span>
@@ -186,14 +186,14 @@ export default function GoogleCloudConfigModal({ isOpen, onClose, onSaved }) {
 
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs shadow-md shadow-amber-400/20 transition-all cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs transition-all cursor-pointer"
             >
               Simpan & Aktifkan
             </button>
           </div>
         </form>
 
-        <div className="flex items-center gap-1.5 justify-center text-[10px] text-zinc-500 pt-1 border-t border-white/[0.04]">
+        <div className="flex items-center gap-1.5 justify-center text-xs text-zinc-500 pt-1 border-t border-white/[0.04]">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
           <span>Client ID disimpan secara lokal di browser Anda atau via environment VITE_GOOGLE_CLIENT_ID</span>
         </div>

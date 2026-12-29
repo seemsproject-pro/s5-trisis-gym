@@ -109,6 +109,28 @@ async function ensureNotificationTables(conn) {
   }
 }
 
+/** Terpisah dan tidak melempar galat, dengan alasan yang sama seperti tabel notifikasi. */
+async function ensureWorkoutTable(conn) {
+  try {
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS workout_logs (
+        id VARCHAR(64) NOT NULL,
+        user_id VARCHAR(64) NOT NULL,
+        log_date DATE NOT NULL,
+        session_name VARCHAR(120) NOT NULL,
+        exercises LONGTEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_workout_session (user_id, log_date, session_name),
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+  } catch (err) {
+    console.error('[Database] Tabel catatan latihan gagal disiapkan:', err?.code || err?.message);
+  }
+}
+
 async function ensureSchemaAndSeed(conn) {
   if (schemaInitialized) return;
 
@@ -280,6 +302,7 @@ async function ensureSchemaAndSeed(conn) {
   `);
 
   await ensureNotificationTables(conn);
+  await ensureWorkoutTable(conn);
 
   // Pastikan kolom cms_json tersedia bila tabel sudah dibuat sebelumnya
   try {

@@ -17,8 +17,8 @@ test('1. Kategori BMI dan warnanya mengikuti angka BMI', () => {
   );
 });
 
-test('2. Beranda memakai kategori dari rumus yang sama, bukan teks tetap', () => {
-  const dashboard = fs.readFileSync(new URL('../../client/src/features/dashboard/DashboardView.jsx', import.meta.url), 'utf8');
-  assert.match(dashboard, /\{bmiCategory\}/);
-  assert.doesNotMatch(dashboard, />\s*Ideal\s*</);
+test('2. Halaman profil memakai kategori dari rumus yang sama, bukan teks tetap', () => {
+  const profile = fs.readFileSync(new URL('../../client/src/features/profile/ProfileView.jsx', import.meta.url), 'utf8');
+  assert.match(profile, /\{sys\.bmiCategory\}/);
+  assert.doesNotMatch(profile, />\s*Ideal\s*</);
 });

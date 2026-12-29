@@ -49,6 +49,7 @@ function buildProfileResponse(u, p) {
     workoutType: p?.workout_type || 'strength',
     medicalNotes: p?.medical_notes || '',
     profileCompleted: Boolean(u?.phone) && !explicitIncomplete,
+    fitnessFilled: Boolean(p) && !explicitIncomplete,
     lastUpdated: p?.updated_at
       ? new Date(p.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
       : 'Hari ini'

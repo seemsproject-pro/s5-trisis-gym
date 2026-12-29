@@ -1,174 +1,127 @@
 import React, { useState } from 'react';
-import {
-  CalendarClock,
-  Sparkles,
-  UserCog,
-  PlusCircle,
-  Inbox,
-  QrCode,
-  CheckCircle2
-} from 'lucide-react';
-import StatusBadge from '../../components/StatusBadge';
-import { ScrollReveal, Tilt3DCard, AnimatedCounter } from '../../components/Motion';
+import { CalendarClock, ChevronRight, Dumbbell, QrCode, Sparkles, UserCog } from 'lucide-react';
+import { ScrollReveal, AnimatedCounter } from '../../components/Motion';
+import { groupByDay } from '../../utils/activityGroups';
+import { mergeActivities, progressByExercise } from '../../utils/workoutLog';
+import { ProgressList, ProgressSheet, WorkoutSheet } from '../workouts/WorkoutSheets';
 
-export default function ActivityView({ activities, onOpenCheckIn }) {
-  const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'CHECK_IN' | 'RECOMMENDATION'
+const FILTERS = [
+  { id: 'ALL', label: 'Semua', types: null },
+  { id: 'CHECK_IN', label: 'Presensi', types: ['CHECK_IN'] },
+  { id: 'WORKOUT', label: 'Latihan', types: ['WORKOUT'] }
+];
 
-  const filteredActivities = activities.filter((item) => {
-    if (activeFilter === 'ALL') return true;
-    if (activeFilter === 'CHECK_IN') return item.type === 'CHECK_IN';
-    if (activeFilter === 'RECOMMENDATION') return item.type === 'RECOMMENDATION' || item.type === 'PROFILE_UPDATE';
-    return true;
-  });
+const ICONS = { CHECK_IN: QrCode, WORKOUT: Dumbbell, RECOMMENDATION: Sparkles, PROFILE_UPDATE: UserCog };
 
-  const checkInCount = activities.filter((i) => i.type === 'CHECK_IN').length;
-
-  const getIcon = (type) => {
-    switch (type) {
-      case 'CHECK_IN':
-        return <QrCode className="w-4 h-4 text-emerald-400" />;
-      case 'RECOMMENDATION':
-        return <Sparkles className="w-4 h-4 text-amber-400" />;
-      case 'PROFILE_UPDATE':
-        return <UserCog className="w-4 h-4 text-zinc-300" />;
-      default:
-        return <CalendarClock className="w-4 h-4 text-zinc-400" />;
-    }
-  };
-
-  const getIconBg = (type) => {
-    switch (type) {
-      case 'CHECK_IN':
-        return 'bg-emerald-500/15 border border-emerald-500/30';
-      case 'RECOMMENDATION':
-        return 'bg-amber-400/15 border border-amber-400/30';
-      case 'PROFILE_UPDATE':
-        return 'bg-zinc-800 border border-white/10';
-      default:
-        return 'bg-zinc-800 border border-white/10';
-    }
-  };
+export default function ActivityView({ activities: records, workoutLogs, onRemoveWorkout, onOpenCheckIn }) {
+  const [activeFilter, setActiveFilter] = useState('ALL');
+  const [openLog, setOpenLog] = useState(null);
+  const [openProgress, setOpenProgress] = useState(null);
+  const activities = mergeActivities(records, workoutLogs);
+  const progress = progressByExercise(workoutLogs).filter((item) => item.points.length > 0);
+  const { types } = FILTERS.find((filter) => filter.id === activeFilter);
+  const days = groupByDay(types ? activities.filter((item) => types.includes(item.type)) : activities);
+  const checkInCount = activities.filter((item) => item.type === 'CHECK_IN').length;
 
   return (
-    <div className="space-y-5 pb-10">
-      {/* ============================================================== */}
-      {/* FULL-BLEED CINEMATIC HERO BANNER — RIWAYAT AKTIVITAS & PRESENSI */}
-      {/* ============================================================== */}
-      <ScrollReveal animation="animate__fadeInUp">
-        <section className="relative overflow-hidden rounded-3xl min-h-[205px] p-5 sm:p-6 md:p-8 flex flex-col justify-between border border-white/12 shadow-2xl">
-          <div className="absolute inset-0 z-0 pointer-events-none select-none">
-            <img
-              src="/facilities/dumbbell-rack.jpg"
-              alt="Area Latihan Trisis Gym"
-              className="w-full h-full object-cover object-[center_35%] brightness-[0.48] contrast-[1.08]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#07080C]/90 via-[#07080C]/65 to-[#07080C]/40" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#07080C] via-transparent to-transparent" />
-          </div>
+    <div className="space-y-6 pb-10">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 px-1">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Aktivitas</h1>
+          <p className="text-sm text-zinc-300 mt-1">
+            {checkInCount > 0 ? (
+              <>
+                Anda sudah hadir <strong className="text-white"><AnimatedCounter value={checkInCount} /> kali</strong> di gym.
+              </>
+            ) : (
+              'Kehadiran Anda di gym akan tercatat di sini.'
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenCheckIn}
+          className="min-h-[44px] px-5 rounded-xl btn-gold-luxury text-sm flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <QrCode className="w-4 h-4" aria-hidden="true" />
+          <span>Tampilkan QR masuk</span>
+        </button>
+      </div>
 
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-neutral-950/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-zinc-200 self-start">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 status-dot-live" />
-              <span className="truncate">Log Kehadiran & Aktivitas Database</span>
-            </div>
+      <div role="group" aria-label="Saring aktivitas" className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-white/[0.06] sm:max-w-md">
+        {FILTERS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={activeFilter === id}
+            onClick={() => setActiveFilter(id)}
+            className={`min-h-[44px] rounded-xl text-sm cursor-pointer transition-colors ${
+              activeFilter === id ? 'bg-amber-400 text-neutral-950 font-bold' : 'text-zinc-300 hover:text-white font-semibold'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-            <button
-              onClick={onOpenCheckIn}
-              className="w-full sm:w-auto min-h-[42px] sm:min-h-0 text-xs font-bold px-4 py-2.5 sm:py-2 rounded-full btn-gold-luxury flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <QrCode className="w-3.5 h-3.5 shrink-0" />
-              <span>Tampilkan QR Masuk Gym</span>
-            </button>
-          </div>
+      {activeFilter === 'WORKOUT' && progress.length > 0 && <ProgressList items={progress} onSelect={setOpenProgress} />}
 
-          <div className="relative z-10 mt-5 sm:mt-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight drop-shadow-md">
-                Riwayat Presensi & Aktivitas
-              </h1>
-              <p className="text-xs sm:text-sm text-zinc-200 max-w-xl">
-                Tercatat <strong className="text-amber-400"><AnimatedCounter value={checkInCount} /> sesi kehadiran</strong> dan total <strong className="text-white"><AnimatedCounter value={activities.length} /> log aktivitas</strong> di akun Anda.
-              </p>
-            </div>
-
-            {/* Floating Glass Filter Pills (Full-Width 3-Col Grid on Mobile) */}
-            <div className="grid grid-cols-3 md:inline-flex items-center gap-1 p-1 bg-neutral-950/85 backdrop-blur-xl border border-white/15 rounded-2xl sm:rounded-full text-[11px] sm:text-xs font-semibold w-full md:w-auto shrink-0">
-              {[
-                { id: 'ALL', label: 'Semua', shortLabel: 'Semua' },
-                { id: 'CHECK_IN', label: 'Presensi Gym', shortLabel: 'Presensi' },
-                { id: 'RECOMMENDATION', label: 'Program & Profil', shortLabel: 'Program' }
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => setActiveFilter(f.id)}
-                  className={`min-h-[38px] sm:min-h-0 px-2 sm:px-3.5 py-2 sm:py-1.5 rounded-xl sm:rounded-full whitespace-nowrap transition-all cursor-pointer text-center ${
-                    activeFilter === f.id
-                      ? 'bg-amber-400 text-neutral-950 font-bold shadow-sm'
-                      : 'text-zinc-300 hover:text-white'
-                  }`}
-                >
-                  <span className="sm:hidden">{f.shortLabel}</span>
-                  <span className="hidden sm:inline">{f.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-      </ScrollReveal>
-
-      {/* Activity Timeline Bento Cards */}
-      {filteredActivities.length === 0 ? (
-        <ScrollReveal animation="animate__fadeInUp" delay={80}>
-          <div className="card-luxury rounded-3xl p-10 text-center space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-400">
-              <Inbox className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-white">Belum Ada Aktivitas pada Kategori Ini</h3>
-              <p className="text-xs text-zinc-400 mt-1">
-                Tunjukkan QR member Anda ke kamera kasir saat tiba di Trisis Gym untuk mencatat kehadiran.
-              </p>
-            </div>
-            <button
-              onClick={onOpenCheckIn}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full btn-gold-luxury font-bold text-xs cursor-pointer"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>Tampilkan QR Masuk Gym</span>
-            </button>
-          </div>
-        </ScrollReveal>
+      {days.length === 0 ? (
+        <div className="px-1 py-10 text-center">
+          <h2 className="text-base font-bold text-white">Belum ada catatan di sini</h2>
+          <p className="text-sm text-zinc-400 mt-1 max-w-sm mx-auto">
+            {activeFilter === 'WORKOUT'
+              ? 'Buka Beranda, lalu ketuk Mulai latihan untuk mencatat beban dan repetisi Anda.'
+              : 'Tunjukkan QR Anda ke kamera kasir saat datang ke gym, nanti kehadirannya langsung tercatat.'}
+          </p>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {filteredActivities.map((act, idx) => (
-            <ScrollReveal key={act.id || idx} animation="animate__fadeInUp" delay={Math.min(idx * 60, 300)}>
-              <Tilt3DCard
-                intensity={5}
-                scale={1.01}
-                className="card-luxury-interactive rounded-3xl p-5 flex items-start gap-4 h-full"
-              >
-                <div className={`p-3 rounded-2xl ${getIconBg(act.type)} shrink-0 mt-0.5`}>
-                  {getIcon(act.type)}
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-sm font-bold text-white truncate">{act.title}</h4>
-                    <StatusBadge status={act.methodBadge || 'RESMI'} size="xs" />
-                  </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    {act.description}
-                  </p>
-                  <div className="pt-1 flex items-center gap-1.5 text-[11px] text-zinc-400 font-medium">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{act.timestamp}</span>
-                  </div>
-                </div>
-              </Tilt3DCard>
+        <div className="space-y-6 lg:max-w-3xl">
+          {days.map(({ day, items }, index) => (
+            <ScrollReveal key={`${activeFilter}-${day}`} delay={Math.min(index * 60, 240)}>
+              <section>
+                <h2 className="text-sm font-semibold text-zinc-400 px-1 pb-2">{day}</h2>
+                <ul className="card-luxury rounded-2xl divide-y divide-white/[0.07]">
+                  {items.map((item, itemIndex) => {
+                    const Icon = ICONS[item.type] || CalendarClock;
+                    return (
+                      <li key={item.id || itemIndex} className="p-4 sm:px-5 flex items-start gap-3.5">
+                        <Icon
+                          className={`w-5 h-5 mt-0.5 shrink-0 ${['CHECK_IN', 'WORKOUT'].includes(item.type) ? 'text-amber-400' : 'text-zinc-400'}`}
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <h3 className="text-sm font-semibold text-white">{item.title}</h3>
+                            {item.time && <span className="text-xs text-zinc-400 whitespace-nowrap">{item.time}</span>}
+                          </div>
+                          <p className="text-sm text-zinc-400 mt-0.5">{item.description}</p>
+                          {item.type === 'RECOMMENDATION' && item.methodBadge && (
+                            <p className="text-xs text-zinc-400 mt-1">Metode: {item.methodBadge}</p>
+                          )}
+                          {item.type === 'WORKOUT' && (
+                            <button
+                              type="button"
+                              onClick={() => setOpenLog(item.log)}
+                              className="min-h-[44px] -mb-3 flex items-center gap-1 text-sm font-semibold text-amber-300 hover:text-amber-200 cursor-pointer"
+                            >
+                              <span>Lihat catatan</span>
+                              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
             </ScrollReveal>
           ))}
         </div>
       )}
+
+      {openProgress && <ProgressSheet progress={openProgress} onClose={() => setOpenProgress(null)} />}
+      {openLog && <WorkoutSheet log={openLog} onRemove={onRemoveWorkout} onClose={() => setOpenLog(null)} />}
     </div>
   );
 }

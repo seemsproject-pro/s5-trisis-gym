@@ -176,6 +176,7 @@ export async function getMyCheckIns(req, res) {
         id: r.id,
         memberId: r.member_id,
         date: new Date(r.checkin_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+        dateKey: dbDateKey(r.checkin_date),
         time: r.checkin_time?.slice(0, 5) + ' WIB',
         location: r.location,
         method: r.method,
@@ -186,6 +187,7 @@ export async function getMyCheckIns(req, res) {
         id: r.id,
         memberId: r.member_id,
         date: new Date(r.checkin_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+        dateKey: dbDateKey(r.checkin_date),
         time: r.checkin_time?.slice(0, 5) + ' WIB',
         location: r.location,
         method: r.method,
@@ -482,7 +484,7 @@ export async function adminScanQrCheckIn(req, res) {
         scannedCode: parsedCode,
         databaseSource,
         verifiedAt: timeLabel,
-        message: `Kode QR "${parsedCode}" tidak terdaftar di database member Trisis Gym.`
+        message: `Kode "${parsedCode}" tidak terdaftar sebagai member Trisis Gym.`
       });
     }
 
@@ -672,7 +674,7 @@ export async function adminScanQrCheckIn(req, res) {
     return res.status(500).json({
       success: false,
       scanStatus: 'SERVER_ERROR',
-      message: 'Gagal memverifikasi QR Code ke database server.'
+      message: 'Gagal mengecek QR member. Coba lagi.'
     });
   }
 }
