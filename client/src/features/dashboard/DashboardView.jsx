@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from '../../components/StatusBadge';
 import { calculateWorkoutSplit, calculateMacroEstimates } from '../../services/randomForestClient';
+import { computeSystemPhysiology } from '../profile/profileHelpers';
 import { ScrollReveal, Tilt3DCard, AnimatedCounter } from '../../components/Motion';
 
 function getTimeGreeting() {
@@ -55,10 +56,7 @@ export default function DashboardView({
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference - (streakProgress / 100) * ringCircumference;
 
-  // Hitung BMI
-  const heightM = (Number(profile?.height) || 172) / 100;
-  const weightKg = Number(profile?.weight) || 68;
-  const bmiValue = heightM > 0 ? (weightKg / (heightM * heightM)).toFixed(1) : '23.0';
+  const { bmiVal, bmiCategory, bmiTextColor } = computeSystemPhysiology(profile ?? {});
 
   // Kalkulasi proporsi ring makronutrisi
   const pPct = macroEstimates?.macros?.protein?.percentage || 30;
@@ -285,8 +283,8 @@ export default function DashboardView({
                 </div>
                 <div>
                   <span className="text-[10px] sm:text-[11px] text-zinc-400 block">Indeks BMI</span>
-                  <strong className="text-base sm:text-lg font-extrabold text-white tabular-nums">{bmiValue}</strong>
-                  <span className="text-[10px] text-emerald-400 ml-1 font-semibold block sm:inline">Ideal</span>
+                  <strong className="text-base sm:text-lg font-extrabold text-white tabular-nums">{bmiVal}</strong>
+                  <span className={`text-[10px] ${bmiTextColor} sm:ml-1 font-semibold block sm:inline`}>{bmiCategory}</span>
                 </div>
               </div>
 

@@ -357,7 +357,7 @@ export default function MidtransPaymentModal({
     >
       {/* Kartu Modal Checkout Utama: otomatis scale-out halus saat popup Midtrans Snap terbuka agar tidak tumpang tindih */}
       <div
-        className={`relative w-full sm:max-w-[460px] bg-gradient-to-b from-[#151823] to-[#0D0F16] border-t sm:border border-white/[0.1] rounded-t-3xl sm:rounded-3xl shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-[92dvh] transition-all duration-300 ease-out ${
+        className={`relative w-full sm:max-w-[460px] bg-gradient-to-b from-[#151823] to-[#0D0F16] border-t sm:border border-white/[0.1] rounded-t-3xl sm:rounded-3xl shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-(--sheet-max-h) transition-all duration-300 ease-out ${
           isClosing ? 'modal-card-exit' : 'modal-card-enter'
         } ${
           snapOpen

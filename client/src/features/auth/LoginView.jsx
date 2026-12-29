@@ -198,7 +198,7 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, initialMode
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-[#07080C] text-zinc-100 flex flex-col justify-between px-3.5 sm:px-4 pt-20 sm:pt-22 pb-safe relative overflow-x-clip">
+    <div className="min-h-screen min-h-[100dvh] bg-[#07080C] text-zinc-100 flex flex-col justify-between px-3.5 sm:px-4 pt-[calc(var(--safe-top)+5rem)] sm:pt-[calc(var(--safe-top)+5.5rem)] pb-safe relative overflow-x-clip">
       {/* Full-Screen Gym Community Photo Behind Login View */}
       <div className="absolute inset-0 z-0 pointer-events-none select-none overflow-hidden">
         <img
@@ -211,7 +211,7 @@ export default function LoginView({ onLoginSuccess, onBackToLanding, initialMode
       </div>
 
       {/* Floating Glass Top Dock Bar */}
-      <header className="fixed top-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] max-w-5xl rounded-full bg-neutral-950/80 backdrop-blur-2xl border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.8)] px-3.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+      <header className="fixed top-[max(0.75rem,var(--safe-top))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] max-w-5xl rounded-full bg-neutral-950/80 backdrop-blur-2xl border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.8)] px-3.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 shrink-0">
           <img src="/logo.png" alt="Trisis Gym Logo" className="h-8 w-auto object-contain shrink-0" />
           <span className="font-black text-[13px] sm:text-sm tracking-tight text-white whitespace-nowrap">

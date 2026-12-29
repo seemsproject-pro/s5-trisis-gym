@@ -1461,7 +1461,7 @@ export default function RecommendationsView({ profile, onNavigateTab }) {
           }}
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="bg-[#111319] border-t sm:border border-white/[0.12] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 modal-sheet-safe space-y-4 max-h-[90dvh] overflow-y-auto animate-in fade-in">
+          <div className="bg-[#111319] border-t sm:border border-white/[0.12] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 modal-sheet-safe space-y-4 max-h-(--sheet-max-h) overflow-y-auto animate-in fade-in">
             <div className="sm:hidden flex justify-center -mt-2 pb-1">
               <div className="w-10 h-1 rounded-full bg-white/20" />
             </div>

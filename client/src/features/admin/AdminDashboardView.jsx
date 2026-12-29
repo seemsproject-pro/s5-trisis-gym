@@ -2582,7 +2582,7 @@ export default function AdminDashboardView({
           }}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="bg-[#111319] border-t sm:border border-white/[0.08] rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 modal-sheet-safe w-full sm:max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl relative space-y-4">
+          <div className="bg-[#111319] border-t sm:border border-white/[0.08] rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 modal-sheet-safe w-full sm:max-w-md max-h-(--sheet-max-h) overflow-y-auto shadow-2xl relative space-y-4">
             <div className="sm:hidden flex justify-center -mt-2 pb-1">
               <div className="w-10 h-1 rounded-full bg-white/20" />
             </div>
@@ -2712,7 +2712,7 @@ export default function AdminDashboardView({
           }}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="bg-[#111319] border-t sm:border border-white/[0.1] rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 modal-sheet-safe w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto shadow-2xl relative space-y-4">
+          <div className="bg-[#111319] border-t sm:border border-white/[0.1] rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 modal-sheet-safe w-full sm:max-w-lg max-h-(--sheet-max-h) overflow-y-auto shadow-2xl relative space-y-4">
             <div className="sm:hidden flex justify-center -mt-2 pb-1">
               <div className="w-10 h-1 rounded-full bg-white/20" />
             </div>

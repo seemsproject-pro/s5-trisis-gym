@@ -113,7 +113,7 @@ export default function CheckInModal({
       aria-labelledby="member-qr-pass-title"
     >
       <div
-        className={`relative w-full sm:max-w-sm bg-gradient-to-b from-[#151823] to-[#0D0F16] border-t sm:border border-white/[0.1] rounded-t-3xl sm:rounded-3xl shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-[92dvh] ${
+        className={`relative w-full sm:max-w-sm bg-gradient-to-b from-[#151823] to-[#0D0F16] border-t sm:border border-white/[0.1] rounded-t-3xl sm:rounded-3xl shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-(--sheet-max-h) ${
           isClosing ? 'modal-card-exit' : 'modal-card-enter'
         }`}
       >

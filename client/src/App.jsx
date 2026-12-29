@@ -566,7 +566,7 @@ export default function App() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed top-18 left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-md z-50 px-4 py-2.5 bg-zinc-900/95 backdrop-blur-md text-amber-300 border border-amber-400/35 font-bold text-xs text-center rounded-2xl sm:rounded-full shadow-2xl shadow-black/75 animate-scale-in"
+          className="fixed top-[calc(var(--safe-top)+4.5rem)] left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-md z-50 px-4 py-2.5 bg-zinc-900/95 backdrop-blur-md text-amber-300 border border-amber-400/35 font-bold text-xs text-center rounded-2xl sm:rounded-full shadow-2xl shadow-black/75 animate-scale-in"
         >
           {toastMessage}
         </div>
@@ -596,7 +596,7 @@ export default function App() {
         {/* Main Content Area: ruang bawah aman untuk BottomNav (Member mobile & Admin mobile+desktop) */}
         <main
           className={`flex-1 w-full max-w-md md:max-w-3xl lg:max-w-6xl mx-auto px-3.5 sm:px-4 md:px-8 pt-3.5 md:pt-6 ${
-            currentRole === 'admin' ? 'pb-28 md:pb-28' : 'pb-28 md:pb-10'
+            currentRole === 'admin' ? 'pb-[calc(var(--safe-bottom)+7rem)]' : 'pb-[calc(var(--safe-bottom)+7rem)] md:pb-10'
           }`}
         >
           <Suspense fallback={<ViewLoadingFallback />}>

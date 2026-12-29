@@ -95,14 +95,16 @@ export async function initNativeMobileBridge(onHardwareBack) {
   let backListenerHandle = null;
 
   try {
-    const [{ StatusBar, Style }, { SplashScreen }, { App: CapApp }] = await Promise.all([
+    const [{ SystemBars, SystemBarsStyle }, { StatusBar }, { SplashScreen }, { App: CapApp }] = await Promise.all([
+      import('@capacitor/core'),
       import('@capacitor/status-bar'),
       import('@capacitor/splash-screen'),
       import('@capacitor/app')
     ]);
 
     await StatusBar.setBackgroundColor({ color: '#07080C' }).catch(() => {});
-    await StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+    // Ikon jam, baterai, dan tombol navigasi HP dibuat putih walaupun HP memakai tema terang
+    await SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch(() => {});
     await SplashScreen.hide().catch(() => {});
 
     backListenerHandle = await CapApp.addListener('backButton', ({ canGoBack }) => {
