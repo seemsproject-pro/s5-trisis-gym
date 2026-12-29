@@ -63,7 +63,7 @@ function FormattedChatText({ text, isUser }) {
         }
         if (line.startsWith('### ')) {
           return (
-            <h4 key={idx} className="text-xs font-extrabold text-amber-300 pt-1">
+            <h4 key={idx} className="text-sm font-extrabold text-amber-300 pt-1">
               {renderInlineBold(line.replace(/^###\s+/, ''))}
             </h4>
           );
@@ -222,19 +222,18 @@ export default function GeminiCoachModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) handleAnimatedClose();
       }}
-      className={`fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md ${
+      className={`fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 ${
         isClosing ? 'modal-backdrop-exit' : 'modal-backdrop-enter'
       }`}
     >
       <div
-        className={`w-full sm:max-w-lg bg-gradient-to-b from-[#151823] to-[#0B0D14] rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-white/[0.1] flex flex-col h-[88dvh] sm:h-[620px] max-h-[92dvh] overflow-hidden ${
+        className={`w-full sm:max-w-lg bg-[#12141B] rounded-t-3xl sm:rounded-2xl border-t sm:border border-white/[0.1] flex flex-col h-[88dvh] sm:h-[620px] max-h-(--sheet-max-h) overflow-hidden ${
           isClosing ? 'modal-card-exit' : 'modal-card-enter'
         }`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="coach-modal-title"
       >
-        <div className="h-1 w-full bg-gradient-to-r from-amber-500/40 via-amber-300 to-amber-500/40 shrink-0" />
 
         <div className="sm:hidden flex justify-center pt-2 pb-0.5 bg-zinc-900/50 shrink-0">
           <div className="w-10 h-1 rounded-full bg-white/18" />
@@ -252,11 +251,11 @@ export default function GeminiCoachModal({
                 <h2 id="coach-modal-title" className="text-sm font-extrabold text-white">
                   Coach Trisis AI
                 </h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
                   {badgeText}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 Asisten Performa Latihan, Otot &amp; Nutrisi
               </p>
             </div>
@@ -292,7 +291,7 @@ export default function GeminiCoachModal({
               }`}
             >
               <div
-                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold mt-0.5 ${
+                className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-sm font-bold mt-0.5 ${
                   msg.role === 'user'
                     ? 'bg-amber-400 text-neutral-950'
                     : 'bg-zinc-800/90 text-amber-400 border border-white/[0.08]'
@@ -302,9 +301,9 @@ export default function GeminiCoachModal({
               </div>
 
               <div
-                className={`max-w-[84%] rounded-2xl px-3.5 py-2.5 text-xs ${
+                className={`max-w-[84%] rounded-2xl px-3.5 py-2.5 text-sm ${
                   msg.role === 'user'
-                    ? 'bg-amber-400 text-neutral-950 font-semibold rounded-tr-sm shadow-sm'
+                    ? 'bg-amber-400 text-neutral-950 font-semibold rounded-tr-sm'
                     : 'bg-[#131620] text-zinc-200 border border-white/[0.08] rounded-tl-sm'
                 }`}
               >
@@ -322,7 +321,7 @@ export default function GeminiCoachModal({
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce" style={{ animationDelay: '0ms' }} />
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce" style={{ animationDelay: '150ms' }} />
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-bounce" style={{ animationDelay: '300ms' }} />
-                <span className="text-[11px] text-zinc-400 ml-1.5">Mengetik balasan...</span>
+                <span className="text-xs text-zinc-400 ml-1.5">Mengetik balasan...</span>
               </div>
             </div>
           )}
@@ -338,7 +337,7 @@ export default function GeminiCoachModal({
               type="button"
               onClick={() => handleSend(item)}
               disabled={loading}
-              className="text-[11px] whitespace-nowrap px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-amber-400/15 hover:text-amber-300 hover:border-amber-400/30 text-zinc-300 transition-all cursor-pointer border border-white/[0.07] shrink-0"
+              className="text-xs whitespace-nowrap px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-amber-400/15 hover:text-amber-300 hover:border-amber-400/30 text-zinc-300 transition-all cursor-pointer border border-white/[0.07] shrink-0"
             >
               {item}
             </button>
@@ -359,7 +358,7 @@ export default function GeminiCoachModal({
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ketik pesan apa saja ke Coach Trisis AI..."
             disabled={loading}
-            className="flex-1 px-4 py-2.5 rounded-2xl border border-white/[0.09] bg-zinc-950/80 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
+            className="flex-1 px-4 py-2.5 rounded-2xl border border-white/[0.09] bg-zinc-950/80 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
           />
           <button
             type="submit"

@@ -226,7 +226,7 @@ Seluruh sistem terbagi ke dalam **11 Modul Utama** (progres verifikasi masing-ma
    - **Sisi Belakang:** Kode QR (SVG QR Code) unik berbasis `memberId`, tombol salin kode presensi, dan tampilan modal layar penuh.
 
 5. **Modul 5 — Check-in QR Real-Time (Member HP → Kamera Kasir Stay-On) & Riwayat Aktivitas:**
-   - **Sisi Member (`CheckInModal.jsx` & `MemberCardModal.jsx`):** Merender **QR Code `<canvas>` asli** (`QrCodeCanvas.jsx` berbasis library `qrcode`) yang membawa payload `memberId|TRISIS-DYN-...` (token HMAC-SHA256 rotasi 60 detik dari `GET /api/checkins/token` dengan sinkronisasi `memberId` langsung dari server) serta QR `memberId` pada sisi belakang Kartu Member 3D.
+   - **Sisi Member (`CheckInModal.jsx` & `MemberCardModal.jsx`):** Merender **QR Code `<canvas>` asli** (`QrCodeCanvas.jsx` berbasis library `qrcode`) yang membawa payload `memberId|TRISIS-DYN-...` (token HMAC-SHA256 rotasi 60 detik dari `GET /api/checkins/token` dengan sinkronisasi `memberId` langsung dari server) serta QR dengan payload yang sama pada sisi belakang Kartu Member 3D.
    - **Sisi Kasir Admin (`AdminLiveCameraScanner.jsx` + `AdminScanResultCard.jsx`):** Monitor kamera webcam **STAY-ON** (`getUserMedia` + `jsqr`, ~7 FPS hemat CPU, dukungan pilih kamera/mirror/layar penuh) yang terus memindai QR dari HP member, langsung memanggil `POST /api/checkins/admin-scan` ke **MySQL** (`users` + `memberships` + `profiles` + `checkins`), menampilkan **foto & profil lengkap member, nama paket, sisa hari aktif / status kadaluarsa, total kunjungan, & ringkasan profil kebugaran**, memutar efek suara *beep*, mencatat kehadiran, lalu auto-reset kembali ke layar siaga setelah 6,5 detik.
    - **Pencegahan Duplikasi Harian:** Member hanya dapat tercatat 1x check-in pada tanggal yang sama (`UNIQUE KEY uq_user_date (user_id, checkin_date)`); bila di-scan ulang di hari yang sama, monitor kasir tetap menampilkan profil & sisa waktu member dengan status biru `SUDAH CHECK-IN HARI INI`.
    - **Halaman Riwayat Aktivitas (`ActivityView.jsx`):** Menampilkan kalender tracker kehadiran mingguan (Senin–Minggu), pencarian aktivitas, dan filter kategori (`Semua`, `Presensi`, `Program`).
@@ -396,13 +396,14 @@ Selain model Random Forest untuk klasifikasi Workout Split, sistem menggunakan a
 ### 6.2. Mekanisme Dual-Persistence Engine (`db.js` + `localStore.js`)
 - Saat server dijalankan, `server/src/config/db.js` mendeteksi variabel lingkungan MySQL (`MYSQL_PUBLIC_URL`, `MYSQL_URL`, `DATABASE_URL`, atau `DB_HOST`/`MYSQLHOST`) dan memakai driver `mysql2/promise` murni **tanpa ORM** lengkap dengan helper transaksi `withTransaction()`.
 - Jika database MySQL terhubung (`storage: "mysql"` pada `/api/health`), `db.js` otomatis membuat seluruh 7 tabel yang belum ada (*auto-migration* idempoten) dan melakukan seed idempoten.
-- Jika berjalan tanpa MySQL aktif (`storage: "tmp-fallback"`), sistem beralih ke `server/src/config/localStore.js` (`/tmp/trisis_local_db.json` di serverless). **Catatan penting:** penyimpanan `/tmp` bersifat **non-persisten** dan tidak dibagi antar instance serverless, sehingga hanya digunakan sebagai mode demo sementara.
+- Di produksi dengan MySQL terkonfigurasi, request API ditolak `503` (`DATABASE_UNAVAILABLE`) selama MySQL tidak tersambung.
+- Jika berjalan tanpa MySQL aktif di mode lokal/demo (`storage: "tmp-fallback"`), sistem beralih ke `server/src/config/localStore.js` (`/tmp/trisis_local_db.json` di serverless). **Catatan penting:** penyimpanan `/tmp` bersifat **non-persisten** dan tidak dibagi antar instance serverless, sehingga hanya digunakan sebagai mode demo sementara.
 
 ---
 
 ## 7. Spesifikasi Lengkap REST API Backend (`/api/*`)
 
-Daftar lengkap 29 endpoint sesuai implementasi aktual dan `sot_backend/docs/API_SPECH.md`:
+Daftar endpoint sesuai implementasi aktual dan `sot_backend/docs/API_SPECH.md`:
 
 | Method & Endpoint | Otorisasi | Fungsi Utama |
 | :--- | :---: | :--- |
@@ -415,19 +416,19 @@ Daftar lengkap 29 endpoint sesuai implementasi aktual dan `sot_backend/docs/API_
 | `GET /api/profile` | Cookie/JWT | Mengambil profil biometrik & fitur fisiologis milik `req.user.id` |
 | `PUT /api/profile` | Cookie/JWT | Validasi rentang & simpan profil + fitur fisiologis ke MySQL |
 | `GET /api/memberships/my` | Cookie/JWT | Mengambil paket membership aktif milik member |
-| `POST /api/memberships/activate` | Cookie/JWT | Aktivasi / perpanjangan paket demo member |
+| `POST /api/payments/midtrans/create-transaction` & `POST /api/payments/midtrans/verify` | Cookie/JWT | Aktivasi / perpanjangan paket member, hanya setelah pembayaran terverifikasi server |
+| `POST /api/payments/midtrans/notification` | Signature SHA-512 | Webhook Midtrans; refund penuh menarik kembali masa aktif |
 | `GET /api/memberships/all` | `adminOnly` + Rate Limit | Daftar seluruh member beserta total presensi untuk Panel Admin |
 | `POST /api/memberships` | `adminOnly` + Rate Limit | Tambah member baru secara atomik oleh Admin |
 | `PUT /api/memberships/:id` | `adminOnly` + Rate Limit | Ubah data, paket, atau status member oleh Admin |
 | `DELETE /api/memberships/:id` | `adminOnly` + Rate Limit | Hapus akun member (`role = 'member'`) oleh Admin |
 | `GET /api/checkins/token` | Cookie/JWT | Terbitkan token presensi HMAC-SHA256 dinamis 60 detik milik member |
 | `GET /api/checkins/booth-token` | `adminOnly` + Rate Limit | Terbitkan token booth kasir HMAC-SHA256 dinamis 60 detik untuk layar Admin |
-| `POST /api/checkins` | Cookie/JWT | Validasi token HMAC 60s + status aktif + cegah duplikasi harian (`409`) |
+| `POST /api/checkins` | Cookie/JWT | Validasi token booth kasir HMAC 60s + status aktif + cegah duplikasi harian (`409`) |
 | `GET /api/checkins/my` | Cookie/JWT | Riwayat kehadiran milik member yang sedang login |
-| `POST /api/checkins/reset-today` | Cookie/JWT | Reset presensi hari ini (khusus uji demo member) |
 | `GET /api/checkins/all` | `adminOnly` + Rate Limit | Log kehadiran seluruh member (maks. 100 terbaru) |
 | `POST /api/checkins/admin` | `adminOnly` + Rate Limit | Input presensi manual kasir oleh Admin |
-| `POST /api/checkins/admin-scan` | `adminOnly` + Rate Limit | Verifikasi QR Code member langsung ke MySQL: kembalikan profil lengkap + hitung sisa hari aktif/kadaluarsa + catat presensi otomatis (`201`/`409`/`403`/`404`) |
+| `POST /api/checkins/admin-scan` | `adminOnly` + Rate Limit | Verifikasi QR Code member langsung ke MySQL: kembalikan profil lengkap + hitung sisa hari aktif/kadaluarsa + catat presensi otomatis (`201`/`401`/`409`/`403`/`404`); QR kamera wajib membawa token yang masih berlaku |
 | `GET /api/gym-settings` | Publik | Status operasional, okupansi, pengumuman, & konten CMS beranda |
 | `PUT /api/gym-settings` | `adminOnly` + Rate Limit | Perbarui operasional & katalog paket dari Panel Admin |
 | `GET /api/recommendations` & `POST /api/recommendations/generate` | Cookie/JWT + Rate Limit | Inferensi 100 pohon Random Forest + baseline Makro (`macroCalculator.js`) + log ke `recommendation_logs` |

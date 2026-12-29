@@ -6,6 +6,7 @@
 
 import { mockDataService } from './mockData.js';
 import { disableGoogleAutoSelect } from '../utils/googleAuth.js';
+import { summarizeWeek } from '../utils/weeklyProgress.js';
 
 async function loadClientRandomForest() {
   const mod = await import('./randomForestClient.js');
@@ -370,6 +371,40 @@ export const apiService = {
     return request('/checkins/token');
   },
 
+  async fetchCheckInToday() {
+    const res = await request('/checkins/today');
+    return res.data;
+  },
+
+  // Notifikasi HP (Firebase Cloud Messaging)
+  async registerPushDevice(token) {
+    return request('/notifications/device', { method: 'POST', body: JSON.stringify({ token }) });
+  },
+
+  async removePushDevice(token) {
+    return request('/notifications/device/remove', { method: 'POST', body: JSON.stringify({ token }) });
+  },
+
+  async getNotificationPreferences() {
+    const res = await request('/notifications/preferences');
+    return res.data;
+  },
+
+  async updateNotificationPreferences(changes) {
+    const res = await request('/notifications/preferences', { method: 'PUT', body: JSON.stringify(changes) });
+    return res.data;
+  },
+
+  async getPromoAudience() {
+    const res = await request('/notifications/promo/audience');
+    return res.data;
+  },
+
+  async sendPromo(promo) {
+    const res = await request('/notifications/promo', { method: 'POST', body: JSON.stringify(promo) });
+    return res.data;
+  },
+
   async fetchBoothToken() {
     return request('/checkins/booth-token');
   },
@@ -451,6 +486,20 @@ export const apiService = {
     }
   },
 
+  async fetchWorkouts() {
+    const res = await request('/workouts');
+    return res.data || [];
+  },
+
+  async saveWorkout({ date, sessionName, exercises }) {
+    const res = await request('/workouts', { method: 'PUT', body: JSON.stringify({ date, sessionName, exercises }) });
+    return res.data;
+  },
+
+  async deleteWorkout(id) {
+    return request(`/workouts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
   async fetchDashboardState() {
     try {
       const [settingsRes, checkInsRes, meRes] = await Promise.all([
@@ -469,6 +518,7 @@ export const apiService = {
       const activities = myCheckIns.map((chk) => ({
         id: `act_${chk.id}`,
         type: 'CHECK_IN',
+        dateKey: chk.dateKey,
         title: 'Presensi Scan QR Kasir Berhasil',
         description: `${chk.notes || 'Sesi latihan beban'} di ${chk.location || 'Trisis Gym Bogor'}`,
         timestamp: `${chk.date}, ${chk.time}`,
@@ -478,7 +528,7 @@ export const apiService = {
       const stats = {
         totalCheckIns: myCheckIns.length,
         totalVisits: myCheckIns.length,
-        currentStreak: Math.min(7, myCheckIns.length),
+        week: summarizeWeek(myCheckIns),
         lastCheckIn: myCheckIns.length > 0 ? `${myCheckIns[0].date}, ${myCheckIns[0].time}` : 'Belum ada presensi',
         gymSettings
       };

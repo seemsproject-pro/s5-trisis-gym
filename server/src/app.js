@@ -13,6 +13,8 @@ import membershipRoutes from './routes/membershipRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import recommendationRoutes from './routes/recommendationRoutes.js';
 import coachRoutes from './routes/coachRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import workoutRoutes from './routes/workoutRoutes.js';
 import { isDbConnected } from './config/db.js';
 import { requireDatabaseReady } from './middleware/databaseMiddleware.js';
 import { isProductionEnv } from './config/security.js';
@@ -130,10 +132,17 @@ app.use('/api/memberships', membershipRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/coach', coachRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/workouts', workoutRoutes);
 
 // Serve Frontend Production Build (client/dist) untuk Single-Tunnel Lokal (non-Vercel)
 if (!process.env.VERCEL && fs.existsSync(CLIENT_DIST_PATH)) {
   app.use(express.static(CLIENT_DIST_PATH));
+
+  // File APK yang belum tersedia harus 404, bukan index.html yang terunduh sebagai aplikasi rusak
+  app.get(/\.apk$/i, (req, res) => {
+    res.status(404).type('text/plain').send('File aplikasi belum tersedia.');
+  });
 
   app.get(/^(?!\/api).*/, (req, res) => {
     res.sendFile(path.join(CLIENT_DIST_PATH, 'index.html'));

@@ -1,16 +1,9 @@
 import React, { useState, useRef } from 'react';
 import {
   ArrowLeft,
-  User,
-  Phone,
-  Mail,
-  MapPin,
-  HeartPulse,
   Camera,
   Trash2,
   Save,
-  Target,
-  Activity,
   Loader2,
   Scale,
   FileText
@@ -186,61 +179,39 @@ export default function EditProfileView({
       {/* ============================================================== */}
       {/* HEADER HALAMAN KHUSUS EDIT PROFIL + TOMBOL KEMBALI KE PROFIL */}
       {/* ============================================================== */}
-      <section className="card-luxury rounded-3xl p-5 sm:p-6 border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
+      <div className="space-y-5 px-1">
+        <div>
           <button
             type="button"
             onClick={onBackToProfile}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer mb-1"
+            className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Kembali ke Halaman Profil</span>
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            Profil
           </button>
-          <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-            Edit Profil Member
-          </h1>
-          <p className="text-xs text-zinc-400">
-            Pilih kategori di bawah untuk memperbarui data umum atau parameter fisik latihan Anda.
-          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Ubah profil</h1>
         </div>
 
-        {/* Switcher 2 Kategori di Halaman Edit */}
-        <div
-          role="tablist"
-          aria-label="Kategori Edit Profil"
-          className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-zinc-950/90 border border-white/10 w-full sm:w-auto shrink-0"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeCategory === 'general'}
-            onClick={() => setActiveCategory('general')}
-            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-              activeCategory === 'general'
-                ? 'bg-amber-400 text-neutral-950 shadow-md'
-                : 'text-zinc-300 hover:text-white'
-            }`}
-          >
-            <User className="w-3.5 h-3.5 shrink-0" />
-            <span>Profil Umum</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeCategory === 'fitness'}
-            onClick={() => setActiveCategory('fitness')}
-            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-              activeCategory === 'fitness'
-                ? 'bg-amber-400 text-neutral-950 shadow-md'
-                : 'text-zinc-300 hover:text-white'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5 shrink-0" />
-            <span>Profil Kebugaran</span>
-          </button>
+        <div role="tablist" aria-label="Kategori Edit Profil" className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/[0.06] sm:max-w-md">
+          {[
+            { id: 'general', label: 'Data diri' },
+            { id: 'fitness', label: 'Data tubuh' }
+          ].map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeCategory === id}
+              onClick={() => setActiveCategory(id)}
+              className={`min-h-[44px] rounded-xl text-sm cursor-pointer transition-colors ${
+                activeCategory === id ? 'bg-amber-400 text-neutral-950 font-bold' : 'text-zinc-300 hover:text-white font-semibold'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      </section>
+      </div>
 
       {/* ============================================================== */}
       {/* FORM KATEGORI 1: EDIT PROFIL UMUM */}
@@ -248,32 +219,29 @@ export default function EditProfileView({
       {activeCategory === 'general' && (
         <form onSubmit={handleSubmitGeneral} className="space-y-4 animate-fade-up">
           {generalErrors.form && (
-            <div role="alert" className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/25 text-rose-300 text-xs font-medium">
+            <div role="alert" className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/25 text-rose-300 text-sm font-medium">
               {generalErrors.form}
             </div>
           )}
 
           {/* Foto Profil */}
           <div className="card-luxury rounded-2xl p-5 space-y-4">
-            <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <Camera className="w-4 h-4 text-amber-400" />
-              <span>Foto Profil</span>
-            </h2>
+            <h2 className="text-base font-bold text-white">Foto Profil</h2>
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <div className="w-20 h-20 rounded-2xl border-2 border-amber-400/45 bg-zinc-900 overflow-hidden flex items-center justify-center shrink-0">
                 {displayAvatar ? (
                   <img src={displayAvatar} alt={displayName} className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-2xl font-black text-amber-400">
+                  <span className="text-2xl font-extrabold text-amber-400">
                     {getInitials(displayName)}
                   </span>
                 )}
               </div>
 
               <div className="space-y-2 flex-1">
-                <p className="text-xs text-zinc-300 leading-relaxed">
-                  Unggah foto JPG, PNG, atau WebP (maks. 5 MB, otomatis dipotong persegi 256×256px).
+                <p className="text-sm text-zinc-300 leading-relaxed">
+                  JPG, PNG, atau WebP, maksimal 5 MB.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -286,7 +254,7 @@ export default function EditProfileView({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Camera className="w-3.5 h-3.5 text-amber-400" />
                     <span>{displayAvatar ? 'Ganti Foto' : 'Unggah Foto'}</span>
@@ -295,117 +263,109 @@ export default function EditProfileView({
                     <button
                       type="button"
                       onClick={() => handleGeneralChange('avatarUrl', null)}
-                      className="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Hapus Foto</span>
                     </button>
                   )}
                 </div>
-                {avatarError && <p className="text-[11px] text-rose-400 font-medium">{avatarError}</p>}
+                {avatarError && <p className="text-xs text-rose-400 font-medium">{avatarError}</p>}
               </div>
             </div>
           </div>
 
           {/* Data Identitas & Kontak */}
           <div className="card-luxury rounded-2xl p-5 space-y-4">
-            <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <User className="w-4 h-4 text-amber-400" />
-              <span>Identitas Diri &amp; Kontak</span>
-            </h2>
+            <h2 className="text-base font-bold text-white">Data diri</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label htmlFor="edit-profile-name" className="block text-xs font-semibold text-zinc-300 mb-1">
+                <label htmlFor="edit-profile-name" className="block text-sm font-semibold text-zinc-300 mb-1">
                   Nama Lengkap *
                 </label>
                 <div className="relative">
-                  <User className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     id="edit-profile-name"
                     type="text"
                     value={generalData.name}
                     onChange={(e) => handleGeneralChange('name', e.target.value)}
                     placeholder="Nama lengkap Anda"
-                    className={`w-full pl-9 pr-3.5 py-2.5 text-xs bg-zinc-900/80 border rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors ${
+                    className={`w-full px-3.5 py-3 text-sm bg-zinc-900/80 border rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors ${
                       generalErrors.name ? 'border-rose-500/50 bg-rose-950/20' : 'border-white/[0.08]'
                     }`}
                   />
                 </div>
-                {generalErrors.name && <p className="text-[10px] text-rose-400 mt-1 font-medium">{generalErrors.name}</p>}
+                {generalErrors.name && <p className="text-xs text-rose-400 mt-1 font-medium">{generalErrors.name}</p>}
               </div>
 
               <div>
-                <label htmlFor="edit-profile-email" className="block text-xs font-semibold text-zinc-300 mb-1">
+                <label htmlFor="edit-profile-email" className="block text-sm font-semibold text-zinc-300 mb-1">
                   Alamat Email *
                 </label>
                 <div className="relative">
-                  <Mail className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     id="edit-profile-email"
                     type="email"
                     value={generalData.email}
                     onChange={(e) => handleGeneralChange('email', e.target.value)}
                     placeholder="nama@email.com"
-                    className={`w-full pl-9 pr-3.5 py-2.5 text-xs bg-zinc-900/80 border rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors ${
+                    className={`w-full px-3.5 py-3 text-sm bg-zinc-900/80 border rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors ${
                       generalErrors.email ? 'border-rose-500/50 bg-rose-950/20' : 'border-white/[0.08]'
                     }`}
                   />
                 </div>
-                {generalErrors.email && <p className="text-[10px] text-rose-400 mt-1 font-medium">{generalErrors.email}</p>}
+                {generalErrors.email && <p className="text-xs text-rose-400 mt-1 font-medium">{generalErrors.email}</p>}
               </div>
 
               <div>
-                <label htmlFor="edit-profile-phone" className="block text-xs font-semibold text-zinc-300 mb-1">
+                <label htmlFor="edit-profile-phone" className="block text-sm font-semibold text-zinc-300 mb-1">
                   Nomor WhatsApp {needsCompletion ? '*' : ''}
                 </label>
                 <div className="relative">
-                  <Phone className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     id="edit-profile-phone"
                     type="tel"
                     value={generalData.phone}
                     onChange={(e) => handleGeneralChange('phone', e.target.value)}
                     placeholder="Contoh: 0812-3456-7890"
-                    className={`w-full pl-9 pr-3.5 py-2.5 text-xs bg-zinc-900/80 border rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors ${
+                    className={`w-full px-3.5 py-3 text-sm bg-zinc-900/80 border rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors ${
                       generalErrors.phone ? 'border-rose-500/50 bg-rose-950/20' : 'border-white/[0.08]'
                     }`}
                   />
                 </div>
-                {generalErrors.phone && <p className="text-[10px] text-rose-400 mt-1 font-medium">{generalErrors.phone}</p>}
+                {generalErrors.phone && <p className="text-xs text-rose-400 mt-1 font-medium">{generalErrors.phone}</p>}
               </div>
 
               <div>
-                <label htmlFor="edit-profile-emergency" className="block text-xs font-semibold text-zinc-300 mb-1">
+                <label htmlFor="edit-profile-emergency" className="block text-sm font-semibold text-zinc-300 mb-1">
                   Kontak Darurat (Opsional)
                 </label>
                 <div className="relative">
-                  <HeartPulse className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     id="edit-profile-emergency"
                     type="text"
                     value={generalData.emergencyContact}
                     onChange={(e) => handleGeneralChange('emergencyContact', e.target.value)}
                     placeholder="Contoh: Ibu Siti - 0813-xxxx-xxxx"
-                    className="w-full pl-9 pr-3.5 py-2.5 text-xs bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
+                    className="w-full px-3.5 py-3 text-sm bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
                   />
                 </div>
               </div>
             </div>
 
             <div>
-              <label htmlFor="edit-profile-address" className="block text-xs font-semibold text-zinc-300 mb-1">
+              <label htmlFor="edit-profile-address" className="block text-sm font-semibold text-zinc-300 mb-1">
                 Alamat Domisili (Opsional)
               </label>
               <div className="relative">
-                <MapPin className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-3" />
                 <input
                   id="edit-profile-address"
                   type="text"
                   value={generalData.address}
                   onChange={(e) => handleGeneralChange('address', e.target.value)}
                   placeholder="Contoh: Caringin, Kabupaten Bogor"
-                  className="w-full pl-9 pr-3.5 py-2.5 text-xs bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
+                  className="w-full px-3.5 py-3 text-sm bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 transition-colors"
                 />
               </div>
             </div>
@@ -417,15 +377,15 @@ export default function EditProfileView({
               type="button"
               onClick={onBackToProfile}
               disabled={isSubmittingGeneral}
-              className="min-h-[46px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 font-bold text-xs cursor-pointer transition-colors"
+              className="min-h-[46px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 font-bold text-sm cursor-pointer transition-colors"
             >
-              Batal &amp; Kembali
+              Batal
             </button>
 
             <button
               type="submit"
               disabled={isSubmittingGeneral}
-              className="min-h-[46px] rounded-xl btn-gold-luxury text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="min-h-[46px] rounded-xl btn-gold-luxury text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isSubmittingGeneral ? (
                 <>
@@ -435,7 +395,7 @@ export default function EditProfileView({
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  <span>Simpan Profil Umum</span>
+                  <span>Simpan</span>
                 </>
               )}
             </button>
@@ -449,26 +409,23 @@ export default function EditProfileView({
       {activeCategory === 'fitness' && (
         <form onSubmit={handleSubmitFitness} className="space-y-4 animate-fade-up">
           {fitnessErrors.form && (
-            <div role="alert" className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/25 text-rose-300 text-xs font-medium">
+            <div role="alert" className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/25 text-rose-300 text-sm font-medium">
               {fitnessErrors.form}
             </div>
           )}
 
           {gymSettings?.profileCoachNote && (
-            <div className="p-3.5 rounded-2xl bg-amber-400/[0.07] border border-amber-400/25 text-[11px] text-amber-200 leading-relaxed">
-              📌 <strong>Catatan Pelatih:</strong> {gymSettings.profileCoachNote}
+            <div className="p-3.5 rounded-2xl bg-amber-400/[0.07] border border-amber-400/25 text-xs text-amber-200 leading-relaxed">
+              <strong>Catatan pelatih:</strong> {gymSettings.profileCoachNote}
             </div>
           )}
 
           {/* Data Biometrik */}
           <div className="card-luxury rounded-2xl p-5 space-y-4">
-            <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <Activity className="w-4 h-4 text-amber-400" />
-              <span>Data Biometrik Tubuh</span>
-            </h2>
+            <h2 className="text-base font-bold text-white">Data tubuh</h2>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label className="block text-sm font-semibold text-zinc-300 mb-1.5">
                 Jenis Kelamin
               </label>
               <div className="grid grid-cols-2 gap-2.5">
@@ -480,7 +437,7 @@ export default function EditProfileView({
                     key={g.id}
                     type="button"
                     onClick={() => handleFitnessChange('gender', g.id)}
-                    className={`py-2.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                    className={`py-2.5 text-sm font-semibold rounded-xl border transition-all cursor-pointer ${
                       fitnessData.gender === g.id
                         ? 'bg-zinc-800 border-amber-400/60 text-amber-400 font-bold'
                         : 'bg-zinc-900/60 border-white/[0.08] text-zinc-400 hover:text-white'
@@ -494,7 +451,7 @@ export default function EditProfileView({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label htmlFor="edit-fit-age" className="block text-xs font-semibold text-zinc-300 mb-1">
+                <label htmlFor="edit-fit-age" className="block text-sm font-semibold text-zinc-300 mb-1">
                   Usia (Tahun)
                 </label>
                 <input
@@ -505,15 +462,15 @@ export default function EditProfileView({
                   max="90"
                   value={fitnessData.age}
                   onChange={(e) => handleFitnessChange('age', e.target.value)}
-                  className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs bg-zinc-900/80 border rounded-xl text-white focus:outline-none focus:border-amber-400/80 ${
+                  className={`w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-zinc-900/80 border rounded-xl text-white focus:outline-none focus:border-amber-400/80 ${
                     fitnessErrors.age ? 'border-rose-500/50 bg-rose-950/20' : 'border-white/[0.08]'
                   }`}
                 />
-                {fitnessErrors.age && <p className="text-[10px] text-rose-400 mt-1 font-medium">{fitnessErrors.age}</p>}
+                {fitnessErrors.age && <p className="text-xs text-rose-400 mt-1 font-medium">{fitnessErrors.age}</p>}
               </div>
 
               <div>
-                <label htmlFor="edit-fit-height" className="block text-xs font-semibold text-zinc-300 mb-1">
+                <label htmlFor="edit-fit-height" className="block text-sm font-semibold text-zinc-300 mb-1">
                   Tinggi Badan (cm)
                 </label>
                 <input
@@ -524,15 +481,15 @@ export default function EditProfileView({
                   max="230"
                   value={fitnessData.height}
                   onChange={(e) => handleFitnessChange('height', e.target.value)}
-                  className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs bg-zinc-900/80 border rounded-xl text-white focus:outline-none focus:border-amber-400/80 ${
+                  className={`w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-zinc-900/80 border rounded-xl text-white focus:outline-none focus:border-amber-400/80 ${
                     fitnessErrors.height ? 'border-rose-500/50 bg-rose-950/20' : 'border-white/[0.08]'
                   }`}
                 />
-                {fitnessErrors.height && <p className="text-[10px] text-rose-400 mt-1 font-medium">{fitnessErrors.height}</p>}
+                {fitnessErrors.height && <p className="text-xs text-rose-400 mt-1 font-medium">{fitnessErrors.height}</p>}
               </div>
 
               <div>
-                <label htmlFor="edit-fit-weight" className="block text-xs font-semibold text-zinc-300 mb-1">
+                <label htmlFor="edit-fit-weight" className="block text-sm font-semibold text-zinc-300 mb-1">
                   Berat Saat Ini (kg)
                 </label>
                 <input
@@ -543,16 +500,16 @@ export default function EditProfileView({
                   max="250"
                   value={fitnessData.weight}
                   onChange={(e) => handleFitnessChange('weight', e.target.value)}
-                  className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs bg-zinc-900/80 border rounded-xl text-white focus:outline-none focus:border-amber-400/80 ${
+                  className={`w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-zinc-900/80 border rounded-xl text-white focus:outline-none focus:border-amber-400/80 ${
                     fitnessErrors.weight ? 'border-rose-500/50 bg-rose-950/20' : 'border-white/[0.08]'
                   }`}
                 />
-                {fitnessErrors.weight && <p className="text-[10px] text-rose-400 mt-1 font-medium">{fitnessErrors.weight}</p>}
+                {fitnessErrors.weight && <p className="text-xs text-rose-400 mt-1 font-medium">{fitnessErrors.weight}</p>}
               </div>
             </div>
 
             {/* Pratinjau Kalkulasi BMI Live */}
-            <div className="p-3.5 rounded-xl bg-zinc-950/75 border border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="p-3.5 rounded-xl bg-zinc-950/75 border border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-sm">
               <div className="flex items-center gap-2">
                 <Scale className="w-4 h-4 text-amber-400" />
                 <span className="text-zinc-300">
@@ -560,7 +517,7 @@ export default function EditProfileView({
                   <strong className="text-amber-300">{sys.idealWeight} kg</strong>
                 </span>
               </div>
-              <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${sys.bmiBadgeStyle}`}>
+              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${sys.bmiBadgeStyle}`}>
                 {sys.bmiCategory}
               </span>
             </div>
@@ -568,7 +525,7 @@ export default function EditProfileView({
             {/* Parameter Fisiologis Input Random Forest (Opsional / Otomatis) */}
             <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-white/[0.06] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-zinc-200">
+                <span className="text-sm font-semibold text-zinc-200">
                   Parameter Fisiologis Random Forest (Opsional — Otomatis bila dikosongkan)
                 </span>
                 <button
@@ -578,7 +535,7 @@ export default function EditProfileView({
                     handleFitnessChange('waterIntake', sys.estWater);
                     handleFitnessChange('restingBpm', sys.estBpm);
                   }}
-                  className="text-[11px] font-bold text-amber-400 hover:text-amber-300 cursor-pointer"
+                  className="text-xs font-bold text-amber-400 hover:text-amber-300 cursor-pointer"
                 >
                   Isi Estimasi Otomatis ({sys.estFat}% • {sys.estWater}L • {sys.estBpm} BPM)
                 </button>
@@ -586,7 +543,7 @@ export default function EditProfileView({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label htmlFor="edit-fit-fat" className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                  <label htmlFor="edit-fit-fat" className="block text-xs font-semibold text-zinc-400 mb-1">
                     Lemak Tubuh / Body Fat (%)
                   </label>
                   <input
@@ -599,12 +556,12 @@ export default function EditProfileView({
                     value={fitnessData.fatPercentage}
                     onChange={(e) => handleFitnessChange('fatPercentage', e.target.value)}
                     placeholder={`Auto ~${sys.estFat}%`}
-                    className="w-full min-h-[44px] px-3 py-2 text-xs bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="edit-fit-water" className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                  <label htmlFor="edit-fit-water" className="block text-xs font-semibold text-zinc-400 mb-1">
                     Asupan Air Harian (Liter)
                   </label>
                   <input
@@ -617,12 +574,12 @@ export default function EditProfileView({
                     value={fitnessData.waterIntake}
                     onChange={(e) => handleFitnessChange('waterIntake', e.target.value)}
                     placeholder={`Auto ${sys.estWater} L`}
-                    className="w-full min-h-[44px] px-3 py-2 text-xs bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="edit-fit-bpm" className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                  <label htmlFor="edit-fit-bpm" className="block text-xs font-semibold text-zinc-400 mb-1">
                     Detak Istirahat (Resting BPM)
                   </label>
                   <input
@@ -635,7 +592,7 @@ export default function EditProfileView({
                     value={fitnessData.restingBpm}
                     onChange={(e) => handleFitnessChange('restingBpm', e.target.value)}
                     placeholder={`Auto ${sys.estBpm} BPM`}
-                    className="w-full min-h-[44px] px-3 py-2 text-xs bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
+                    className="w-full min-h-[44px] px-3 py-2 text-sm bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
                   />
                 </div>
               </div>
@@ -643,7 +600,7 @@ export default function EditProfileView({
 
             {/* Gaya Latihan */}
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label className="block text-sm font-semibold text-zinc-300 mb-1.5">
                 Gaya Latihan Favorit
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -659,7 +616,7 @@ export default function EditProfileView({
                       key={wt.id}
                       type="button"
                       onClick={() => handleFitnessChange('workoutType', wt.id)}
-                      className={`py-2.5 px-2.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                      className={`py-2.5 px-2.5 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-amber-400 text-neutral-950 border-amber-400 font-bold'
                           : 'bg-zinc-900/60 text-zinc-400 border-white/10 hover:text-white'
@@ -675,13 +632,10 @@ export default function EditProfileView({
 
           {/* Target, Frekuensi, Pengalaman & Catatan */}
           <div className="card-luxury rounded-2xl p-5 space-y-4">
-            <h2 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <Target className="w-4 h-4 text-amber-400" />
-              <span>Target &amp; Jadwal Latihan</span>
-            </h2>
+            <h2 className="text-base font-bold text-white">Target &amp; Jadwal Latihan</h2>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label className="block text-sm font-semibold text-zinc-300 mb-1.5">
                 Tujuan Kebugaran Utama
               </label>
               <div className="space-y-2">
@@ -701,10 +655,10 @@ export default function EditProfileView({
                     }`}
                   >
                     <div>
-                      <strong className={`text-xs block ${fitnessData.fitnessGoal === goal.id ? 'text-amber-300' : 'text-zinc-200'}`}>
+                      <strong className={`text-sm block ${fitnessData.fitnessGoal === goal.id ? 'text-amber-300' : 'text-zinc-200'}`}>
                         {goal.label}
                       </strong>
-                      <span className="text-[11px] text-zinc-400">{goal.desc}</span>
+                      <span className="text-xs text-zinc-400">{goal.desc}</span>
                     </div>
                     <span
                       className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
@@ -720,8 +674,8 @@ export default function EditProfileView({
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-zinc-300">Frekuensi Latihan per Minggu</label>
-                <span className="text-xs font-bold text-amber-400 font-mono">{fitnessData.daysPerWeek} Hari / Minggu</span>
+                <label className="text-sm font-semibold text-zinc-300">Frekuensi Latihan per Minggu</label>
+                <span className="text-sm font-bold text-amber-400 font-mono">{fitnessData.daysPerWeek} Hari / Minggu</span>
               </div>
               <div className="grid grid-cols-5 gap-2">
                 {[2, 3, 4, 5, 6].map((day) => (
@@ -729,7 +683,7 @@ export default function EditProfileView({
                     key={day}
                     type="button"
                     onClick={() => handleFitnessChange('daysPerWeek', day)}
-                    className={`py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    className={`py-2.5 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
                       Number(fitnessData.daysPerWeek) === day
                         ? 'bg-amber-400 text-neutral-950 border-amber-400'
                         : 'bg-zinc-900/60 text-zinc-400 border-white/[0.08] hover:text-white'
@@ -742,7 +696,7 @@ export default function EditProfileView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label className="block text-sm font-semibold text-zinc-300 mb-1.5">
                 Tingkat Pengalaman Latihan Beban
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -755,7 +709,7 @@ export default function EditProfileView({
                     key={exp.id}
                     type="button"
                     onClick={() => handleFitnessChange('experienceLevel', exp.id)}
-                    className={`py-2.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                    className={`py-2.5 text-sm font-semibold rounded-xl border transition-all cursor-pointer ${
                       fitnessData.experienceLevel === exp.id
                         ? 'bg-zinc-800 border-amber-400/50 text-amber-400 font-bold'
                         : 'bg-zinc-900/60 border-white/[0.08] text-zinc-400 hover:text-white'
@@ -768,7 +722,7 @@ export default function EditProfileView({
             </div>
 
             <div>
-              <label htmlFor="edit-fit-notes" className="block text-xs font-semibold text-zinc-300 mb-1 flex items-center gap-1.5">
+              <label htmlFor="edit-fit-notes" className="block text-sm font-semibold text-zinc-300 mb-1 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-zinc-400" />
                 <span>Catatan Cedera / Kondisi Fisik (Opsional)</span>
               </label>
@@ -779,7 +733,7 @@ export default function EditProfileView({
                 value={fitnessData.medicalNotes}
                 onChange={(e) => handleFitnessChange('medicalNotes', e.target.value)}
                 placeholder="Contoh: Pernah cedera bahu kanan ringan."
-                className="w-full px-3.5 py-2.5 text-xs bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 resize-none"
+                className="w-full px-3.5 py-2.5 text-sm bg-zinc-900/80 border border-white/[0.08] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80 resize-none"
               />
             </div>
           </div>
@@ -790,15 +744,15 @@ export default function EditProfileView({
               type="button"
               onClick={onBackToProfile}
               disabled={isSubmittingFitness}
-              className="min-h-[46px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 font-bold text-xs cursor-pointer transition-colors"
+              className="min-h-[46px] rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 font-bold text-sm cursor-pointer transition-colors"
             >
-              Batal &amp; Kembali
+              Batal
             </button>
 
             <button
               type="submit"
               disabled={isSubmittingFitness}
-              className="min-h-[46px] rounded-xl btn-gold-luxury text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="min-h-[46px] rounded-xl btn-gold-luxury text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isSubmittingFitness ? (
                 <>

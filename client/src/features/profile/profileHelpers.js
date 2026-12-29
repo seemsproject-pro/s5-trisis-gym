@@ -87,24 +87,28 @@ export function computeSystemPhysiology(data = {}) {
   const diffFromIdeal = Number((idealWeight - wK).toFixed(1));
 
   let bmiCategory = 'Normal / Ideal';
+  let bmiTextColor = 'text-emerald-400';
   let bmiBadgeStyle = 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10';
   let bmiBarColor = 'from-emerald-500 to-emerald-400';
   let systemAdvice = '';
 
   if (bmiNum < 18.5) {
     bmiCategory = 'Berat Kurang';
+    bmiTextColor = 'text-sky-400';
     bmiBadgeStyle = 'text-sky-400 border-sky-500/25 bg-sky-500/10';
     bmiBarColor = 'from-sky-500 to-sky-400';
     const needMin = (minNormalKg - wK).toFixed(1);
     systemAdvice = `Berat Anda ${needMin} kg di bawah batas normal (${minNormalKg} kg). Disarankan surplus kalori bersih menuju target ideal ${idealWeight} kg.`;
   } else if (bmiNum >= 25 && bmiNum < 30) {
     bmiCategory = 'Berat Berlebih';
+    bmiTextColor = 'text-amber-400';
     bmiBadgeStyle = 'text-amber-400 border-amber-500/25 bg-amber-500/10';
     bmiBarColor = 'from-amber-500 to-amber-400';
     const excessMax = (wK - maxNormalKg).toFixed(1);
     systemAdvice = `Berat Anda ${excessMax} kg di atas batas atas normal (${maxNormalKg} kg). Disarankan penurunan terukur menuju target ideal ${idealWeight} kg.`;
   } else if (bmiNum >= 30) {
     bmiCategory = 'Obesitas';
+    bmiTextColor = 'text-rose-400';
     bmiBadgeStyle = 'text-rose-400 border-rose-500/25 bg-rose-500/10';
     bmiBarColor = 'from-rose-500 to-rose-400';
     systemAdvice = `Disarankan program bertahap menuju rentang normal (${minNormalKg} – ${maxNormalKg} kg) dengan titik ideal ${idealWeight} kg.`;
@@ -157,6 +161,7 @@ export function computeSystemPhysiology(data = {}) {
     bmiVal,
     bmiNum,
     bmiCategory,
+    bmiTextColor,
     bmiBadgeStyle,
     bmiBarColor,
     bmiPct,

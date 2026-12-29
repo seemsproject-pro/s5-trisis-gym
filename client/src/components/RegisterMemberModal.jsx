@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   X,
-  ShieldCheck,
   Loader2,
-  Info,
   AlertCircle,
   User,
   Mail,
@@ -71,6 +69,7 @@ export default function RegisterMemberModal({
     }
 
     setGoogleLoading(true);
+    setGoogleLoadError('');
     setFormError('');
     setAlreadyRegisteredHint(false);
 
@@ -99,7 +98,7 @@ export default function RegisterMemberModal({
   }, [onClose, onGoogleSuccess, resetForm]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || googleLoading) return;
     let active = true;
 
     const mountGoogleButton = async () => {
@@ -123,7 +122,7 @@ export default function RegisterMemberModal({
     return () => {
       active = false;
     };
-  }, [isOpen, handleGoogleRegisterResponse]);
+  }, [isOpen, googleLoading, handleGoogleRegisterResponse]);
 
   if (!isOpen) return null;
 
@@ -191,26 +190,17 @@ export default function RegisterMemberModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 animate-in fade-in duration-200"
     >
-      <div className="relative w-full sm:max-w-md card-luxury animate-scale-in rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
-        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-[#0E1016] shrink-0">
+      <div className="relative w-full sm:max-w-md card-luxury animate-scale-in rounded-t-3xl sm:rounded-2xl overflow-hidden flex flex-col max-h-(--sheet-max-h)">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
           <div className="w-10 h-1 rounded-full bg-white/18" />
         </div>
         {/* Header Modal */}
-        <div className="p-5 border-b border-white/[0.08] flex items-center justify-between shrink-0 bg-[#0E1016]">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-zinc-800 border border-white/[0.08] flex items-center justify-center overflow-hidden p-1">
-              <img src="/logo.png" alt="Trisis Logo" className="w-full h-full object-contain" />
-            </div>
-            <div>
-              <h3 className="text-base font-extrabold text-white">
-                Daftar Akun <span className="text-amber-400">Member Baru</span>
-              </h3>
-              <p className="text-[11px] text-zinc-400 font-medium">
-                Pilih daftar cepat via Google atau isi data diri manual
-              </p>
-            </div>
+        <div className="p-5 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+          <div>
+            <h3 className="text-xl font-bold text-white">Daftar member</h3>
+            <p className="text-sm text-zinc-400">Buat akun dulu, paketnya dipilih setelah masuk.</p>
           </div>
           <button
             type="button"
@@ -224,19 +214,10 @@ export default function RegisterMemberModal({
 
         {/* Modal Body */}
         <div className="p-5 md:p-6 modal-sheet-safe overflow-y-auto space-y-4 flex-1">
-          {/* Info Alur Pendaftaran & Pembayaran */}
-          <div className="p-3 rounded-xl bg-amber-400/[0.07] border border-amber-400/25 flex items-start gap-2.5">
-            <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <p className="text-[11px] text-amber-100/90 leading-relaxed">
-              <strong className="text-amber-300 font-bold">Buat Akun Dulu, Pilih Paket di Dalam:</strong>{' '}
-              Member baru wajib mendaftarkan akun ke database terlebih dahulu. Pemilihan paket (Per-Visit, Bulanan, Tahunan) &amp; pembayaran dilakukan setelah akun aktif.
-            </p>
-          </div>
-
           {formError && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs text-rose-200 font-medium space-y-2"
+              className="p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-sm text-rose-200 font-medium space-y-2"
             >
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
@@ -246,10 +227,10 @@ export default function RegisterMemberModal({
                 <button
                   type="button"
                   onClick={onSwitchToLogin}
-                  className="w-full py-2 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="w-full py-2 px-3 rounded-lg btn-gold-luxury font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>Akun Sudah Terdaftar — Pindah ke Halaman Login</span>
+                  <span>Masuk ke akun ini</span>
                 </button>
               )}
             </div>
@@ -257,23 +238,20 @@ export default function RegisterMemberModal({
 
           {/* OPSI 1: DAFTAR CEPAT VIA GOOGLE */}
           <div className="space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block">
-              Pilihan 1 — Daftar Cepat 1 Klik via Google
-            </span>
-            <div className="flex flex-col items-center justify-center rounded-2xl bg-zinc-900/90 border border-amber-400/25 p-3.5">
+            <div className="space-y-2">
               {googleLoading ? (
-                <div className="flex items-center gap-2 py-2 text-xs text-amber-300 font-semibold">
+                <div key="google-loading" className="flex items-center gap-2 py-2 text-sm text-amber-300 font-semibold">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Mendaftarkan akun Google Anda ke database...</span>
                 </div>
               ) : (
-                <div ref={googleButtonRef} className="w-full flex justify-center min-h-[44px] overflow-hidden" />
+                <div key="google-button" ref={googleButtonRef} className="w-full flex justify-center min-h-[44px] overflow-hidden" />
               )}
               {!googleReady && !googleLoadError && !googleLoading && (
-                <p className="text-[11px] text-zinc-400 mt-1">Memuat tombol resmi Google...</p>
+                <p className="text-xs text-zinc-400 mt-1">Memuat tombol resmi Google...</p>
               )}
               {googleLoadError && (
-                <p className="text-[11px] text-amber-300/90 text-center mt-1 leading-relaxed">
+                <p className="text-xs text-amber-300/90 text-center mt-1 leading-relaxed">
                   {googleLoadError}
                 </p>
               )}
@@ -283,8 +261,8 @@ export default function RegisterMemberModal({
           {/* PEMISAH */}
           <div className="relative flex items-center py-0.5">
             <div className="flex-grow border-t border-white/10" />
-            <span className="mx-3 shrink-0 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-              Atau Pilihan 2 — Isi Data Diri Manual
+            <span className="mx-3 shrink-0 text-sm text-zinc-400">
+              atau isi data sendiri
             </span>
             <div className="flex-grow border-t border-white/10" />
           </div>
@@ -292,7 +270,7 @@ export default function RegisterMemberModal({
           {/* OPSI 2: FORM DAFTAR MANUAL */}
           <form onSubmit={handleManualRegister} className="space-y-3">
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
+              <label className="block text-xs font-semibold text-zinc-300 mb-1">
                 Nama Lengkap *
               </label>
               <div className="relative">
@@ -304,14 +282,14 @@ export default function RegisterMemberModal({
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Contoh: Rizky Pratama"
                   autoComplete="name"
-                  className="w-full pl-10 pr-3.5 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
+                  className="w-full pl-10 pr-3.5 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
+                <label className="block text-xs font-semibold text-zinc-300 mb-1">
                   Email Aktif *
                 </label>
                 <div className="relative">
@@ -323,13 +301,13 @@ export default function RegisterMemberModal({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@email.com"
                     autoComplete="email"
-                    className="w-full pl-10 pr-3 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
+                    className="w-full pl-10 pr-3 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
+                <label className="block text-xs font-semibold text-zinc-300 mb-1">
                   Nomor WhatsApp *
                 </label>
                 <div className="relative">
@@ -341,7 +319,7 @@ export default function RegisterMemberModal({
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="0812xxxxxxxx"
                     autoComplete="tel"
-                    className="w-full pl-10 pr-3 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
+                    className="w-full pl-10 pr-3 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
                   />
                 </div>
               </div>
@@ -349,7 +327,7 @@ export default function RegisterMemberModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
+                <label className="block text-xs font-semibold text-zinc-300 mb-1">
                   Buat Kata Sandi *
                 </label>
                 <div className="relative">
@@ -362,7 +340,7 @@ export default function RegisterMemberModal({
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Min. 6 karakter"
                     autoComplete="new-password"
-                    className="w-full pl-10 pr-9 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
+                    className="w-full pl-10 pr-9 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
                   />
                   <button
                     type="button"
@@ -375,7 +353,7 @@ export default function RegisterMemberModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
+                <label className="block text-xs font-semibold text-zinc-300 mb-1">
                   Ulangi Kata Sandi *
                 </label>
                 <div className="relative">
@@ -388,7 +366,7 @@ export default function RegisterMemberModal({
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Ketik ulang sandi"
                     autoComplete="new-password"
-                    className="w-full pl-10 pr-3 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
+                    className="w-full pl-10 pr-3 py-2.5 bg-zinc-900/85 border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400/80"
                   />
                 </div>
               </div>
@@ -404,7 +382,7 @@ export default function RegisterMemberModal({
                     />
                   ))}
                 </div>
-                <span className="text-[10px] text-zinc-400 block">
+                <span className="text-xs text-zinc-400 block">
                   Kekuatan kata sandi: <strong className="text-zinc-200">{pwStrength.label}</strong>
                 </span>
               </div>
@@ -413,7 +391,7 @@ export default function RegisterMemberModal({
             <button
               type="submit"
               disabled={submitting || googleLoading}
-              className="w-full min-h-[48px] rounded-xl btn-gold-luxury text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[48px] rounded-xl btn-gold-luxury text-neutral-950 font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {submitting ? (
                 <>
@@ -422,7 +400,7 @@ export default function RegisterMemberModal({
                 </>
               ) : (
                 <>
-                  <span>Daftar Akun Member Sekarang</span>
+                  <span>Buat akun</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -435,7 +413,7 @@ export default function RegisterMemberModal({
               <button
                 type="button"
                 onClick={onSwitchToLogin}
-                className="text-xs text-zinc-300 hover:text-amber-300 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="text-sm text-zinc-300 hover:text-amber-300 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <LogIn className="w-3.5 h-3.5 text-amber-400" />
                 <span>Sudah punya akun member? Masuk (Login) di sini →</span>
@@ -444,10 +422,6 @@ export default function RegisterMemberModal({
           )}
 
           {/* Footer Keamanan */}
-          <div className="pt-1 flex items-center justify-center gap-1.5 text-[10px] text-zinc-400">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>Tersinkron ke Database MySQL • Sandi Terenkripsi Bcrypt &amp; Cookie HttpOnly</span>
-          </div>
         </div>
       </div>
     </div>

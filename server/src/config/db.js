@@ -71,6 +71,66 @@ export async function withTransaction(callback) {
   }
 }
 
+/** Terpisah dan tidak melempar galat: notifikasi yang bermasalah tidak boleh membuat seluruh situs mati. */
+async function ensureNotificationTables(conn) {
+  try {
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS push_devices (
+        token_hash CHAR(64) NOT NULL,
+        user_id VARCHAR(64) NOT NULL,
+        token TEXT NOT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (token_hash),
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS notification_preferences (
+        user_id VARCHAR(64) NOT NULL,
+        promo TINYINT(1) NOT NULL DEFAULT 1,
+        reminder TINYINT(1) NOT NULL DEFAULT 1,
+        PRIMARY KEY (user_id),
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS notification_log (
+        dedupe_key VARCHAR(191) NOT NULL,
+        user_id VARCHAR(64) NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (dedupe_key),
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+  } catch (err) {
+    console.error('[Database] Tabel notifikasi gagal disiapkan:', err?.code || err?.message);
+  }
+}
+
+/** Terpisah dan tidak melempar galat, dengan alasan yang sama seperti tabel notifikasi. */
+async function ensureWorkoutTable(conn) {
+  try {
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS workout_logs (
+        id VARCHAR(64) NOT NULL,
+        user_id VARCHAR(64) NOT NULL,
+        log_date DATE NOT NULL,
+        session_name VARCHAR(120) NOT NULL,
+        exercises LONGTEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_workout_session (user_id, log_date, session_name),
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+  } catch (err) {
+    console.error('[Database] Tabel catatan latihan gagal disiapkan:', err?.code || err?.message);
+  }
+}
+
 async function ensureSchemaAndSeed(conn) {
   if (schemaInitialized) return;
 
@@ -240,6 +300,9 @@ async function ensureSchemaAndSeed(conn) {
       FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
+
+  await ensureNotificationTables(conn);
+  await ensureWorkoutTable(conn);
 
   // Pastikan kolom cms_json tersedia bila tabel sudah dibuat sebelumnya
   try {

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -409,6 +410,79 @@ export const localStore = {
     return data.payment_transactions.filter((t) => t.user_id === userId);
   },
 
+  getPushDevices() {
+    return loadData().push_devices || [];
+  },
+
+  savePushDevice(userId, token, maxPerUser) {
+    const data = loadData();
+    const others = (data.push_devices || []).filter((d) => d.token !== token);
+    const mine = others.filter((d) => d.user_id === userId).slice(0, maxPerUser - 1);
+    data.push_devices = [
+      { user_id: userId, token, updated_at: new Date().toISOString() },
+      ...mine,
+      ...others.filter((d) => d.user_id !== userId)
+    ];
+    saveData(data);
+  },
+
+  removePushDevice(token, userId = null) {
+    const data = loadData();
+    data.push_devices = (data.push_devices || []).filter(
+      (d) => d.token !== token || (userId && d.user_id !== userId)
+    );
+    saveData(data);
+  },
+
+  getNotificationPreferences(userId) {
+    return loadData().notification_preferences?.[userId];
+  },
+
+  setNotificationPreferences(userId, preferences) {
+    const data = loadData();
+    data.notification_preferences = { ...data.notification_preferences, [userId]: preferences };
+    saveData(data);
+  },
+
+  claimNotification(key, userId) {
+    const data = loadData();
+    if (data.notification_log?.[key]) return false;
+    data.notification_log = { ...data.notification_log, [key]: userId };
+    saveData(data);
+    return true;
+  },
+
+  releaseNotification(key) {
+    const data = loadData();
+    delete data.notification_log?.[key];
+    saveData(data);
+  },
+
+  getWorkouts(userId) {
+    return (loadData().workout_logs || []).filter((w) => w.user_id === userId);
+  },
+
+  saveWorkout(userId, { date, sessionName, exercises }) {
+    const data = loadData();
+    const logs = data.workout_logs || [];
+    const isSame = (w) => w.user_id === userId && w.log_date === date && w.session_name === sessionName;
+    const id = logs.find(isSame)?.id || `wrk_${crypto.randomUUID()}`;
+    data.workout_logs = logs.filter((w) => !isSame(w));
+    if (exercises.length > 0) {
+      data.workout_logs.unshift({ id, user_id: userId, log_date: date, session_name: sessionName, exercises });
+    }
+    saveData(data);
+    return exercises.length > 0 ? { id, date, sessionName, exercises } : null;
+  },
+
+  deleteWorkout(userId, id) {
+    const data = loadData();
+    const logs = data.workout_logs || [];
+    data.workout_logs = logs.filter((w) => w.id !== id || w.user_id !== userId);
+    saveData(data);
+    return data.workout_logs.length < logs.length;
+  },
+
   deleteUser(userId) {
     const data = loadData();
     const target = data.users.find(u => u.id === userId);
@@ -422,6 +496,9 @@ export const localStore = {
     data.memberships = data.memberships.filter(m => m.user_id !== userId);
     data.profiles = data.profiles.filter(p => p.user_id !== userId);
     data.checkins = data.checkins.filter(c => c.user_id !== userId);
+    data.push_devices = (data.push_devices || []).filter(d => d.user_id !== userId);
+    delete data.notification_preferences?.[userId];
+    data.workout_logs = (data.workout_logs || []).filter(w => w.user_id !== userId);
     if (Array.isArray(data.payment_transactions)) {
       data.payment_transactions = data.payment_transactions.filter(t => t.user_id !== userId);
     }

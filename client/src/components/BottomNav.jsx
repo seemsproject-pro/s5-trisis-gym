@@ -2,16 +2,25 @@ import React from 'react';
 import { NAV_ITEMS } from './navItems';
 
 export default function BottomNav({ activeTab, onSelectTab }) {
+  const activeIndex = Math.max(0, NAV_ITEMS.findIndex((tab) => tab.id === activeTab));
+
   return (
     <nav
       aria-label="Navigasi Utama"
-      className="md:hidden fixed left-3 right-3 bottom-nav-safe z-40 rounded-2xl bg-neutral-950/92 backdrop-blur-2xl border border-white/15 shadow-[0_18px_42px_rgba(0,0,0,0.9)] px-1.5 py-1.5"
+      className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0E1016] pb-[var(--safe-bottom)]"
     >
-      <div className="max-w-md mx-auto grid grid-cols-4 gap-1">
+      <div className="relative max-w-md mx-auto grid grid-cols-4">
+        <span
+          aria-hidden="true"
+          className="nav-marker absolute -top-px left-0 w-1/4 flex justify-center"
+          style={{ transform: `translateX(${activeIndex * 100}%)` }}
+        >
+          <span className="w-9 h-[3px] rounded-b-full bg-amber-400" />
+        </span>
+
         {NAV_ITEMS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
-
           return (
             <button
               key={tab.id}
@@ -19,24 +28,15 @@ export default function BottomNav({ activeTab, onSelectTab }) {
               id={`bottomnav-${tab.id}`}
               onClick={() => onSelectTab(tab.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-h-[50px] py-1.5 px-1 flex flex-col items-center justify-center gap-1 w-full rounded-xl relative transition-all duration-200 cursor-pointer active:scale-95 ${
-                isActive
-                  ? 'bg-amber-400/16 text-amber-400 border border-amber-400/30'
-                  : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+              className={`group min-h-[60px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
+                isActive ? 'text-white' : 'text-zinc-400'
               }`}
             >
               <Icon
-                className={`w-5 h-5 transition-transform duration-200 ${
-                  isActive ? 'text-amber-400 scale-105' : 'text-zinc-400'
-                }`}
+                className={`w-[22px] h-[22px] transition-transform duration-200 group-active:scale-75 ${isActive ? 'text-amber-400' : ''}`}
+                aria-hidden="true"
               />
-              <span
-                className={`text-[10px] tracking-tight leading-none truncate max-w-full ${
-                  isActive ? 'font-extrabold text-amber-300' : 'font-semibold text-zinc-400'
-                }`}
-              >
-                {tab.label}
-              </span>
+              <span className={`text-xs leading-none ${isActive ? 'font-semibold' : 'font-medium'}`}>{tab.label}</span>
             </button>
           );
         })}

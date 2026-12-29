@@ -1,0 +1,35 @@
+{
+  "appId": "fit.trisisgym.app",
+  "appName": "Trisis Gym",
+  "webDir": "dist",
+  "backgroundColor": "#07080C",
+  "server": {
+    "url": "https://trisisgym.fit",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#07080C",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["alert", "sound"]
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1400,
+      "launchAutoHide": true,
+      "backgroundColor": "#07080C",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#07080C",
+      "overlaysWebView": false
+    }
+  }
+}

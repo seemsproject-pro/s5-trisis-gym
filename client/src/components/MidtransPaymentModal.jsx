@@ -2,14 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   ShieldCheck,
-  CreditCard,
   CheckCircle2,
   Loader2,
   Copy,
   RefreshCw,
   ExternalLink,
   AlertCircle,
-  KeyRound,
   Lock,
   Sparkles,
   ArrowRight,
@@ -348,7 +346,7 @@ export default function MidtransPaymentModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) handleAnimatedClose();
       }}
-      className={`fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md ${
+      className={`fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 ${
         isClosing ? 'modal-backdrop-exit' : 'modal-backdrop-enter'
       } ${snapOpen ? 'pointer-events-none bg-black/70' : ''}`}
       role="dialog"
@@ -357,7 +355,7 @@ export default function MidtransPaymentModal({
     >
       {/* Kartu Modal Checkout Utama: otomatis scale-out halus saat popup Midtrans Snap terbuka agar tidak tumpang tindih */}
       <div
-        className={`relative w-full sm:max-w-[460px] bg-gradient-to-b from-[#151823] to-[#0D0F16] border-t sm:border border-white/[0.1] rounded-t-3xl sm:rounded-3xl shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-[92dvh] transition-all duration-300 ease-out ${
+        className={`relative w-full sm:max-w-[460px] bg-[#12141B] border-t sm:border border-white/[0.1] rounded-t-3xl sm:rounded-2xl overflow-hidden flex flex-col max-h-(--sheet-max-h) transition-all duration-300 ease-out ${
           isClosing ? 'modal-card-exit' : 'modal-card-enter'
         } ${
           snapOpen
@@ -365,9 +363,6 @@ export default function MidtransPaymentModal({
             : 'opacity-100 scale-100 translate-y-0'
         }`}
       >
-        {/* Garis Aksen Emas Halus di Puncak Modal */}
-        <div className="h-1 w-full bg-gradient-to-r from-amber-500/40 via-amber-300 to-amber-500/40 shrink-0" />
-
         {/* Mobile Bottom-Sheet Handle */}
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
           <div className="w-10 h-1 rounded-full bg-white/15" />
@@ -376,34 +371,16 @@ export default function MidtransPaymentModal({
         {/* Header Modal */}
         <div className="px-5 sm:px-6 py-4 border-b border-white/[0.07] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400/20 to-amber-500/5 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0 shadow-inner">
-              <CreditCard className="w-5 h-5" />
-            </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 id="midtrans-checkout-title" className="text-sm sm:text-[15px] font-extrabold text-white tracking-tight truncate">
-                  Aktivasi Membership
+                <h2 id="midtrans-checkout-title" className="text-lg font-bold text-white">
+                  Pilih paket
                 </h2>
-                {!configState.loading && configState.configured && (
-                  <span
-                    className={`inline-flex items-center gap-1 text-[9px] font-extrabold px-2 py-0.5 rounded-full border shrink-0 ${
-                      configState.environment === 'production'
-                        ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
-                        : 'bg-sky-500/10 text-sky-300 border-sky-500/25'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        configState.environment === 'production' ? 'bg-emerald-400' : 'bg-sky-400'
-                      }`}
-                    />
-                    {configState.environment === 'production' ? 'MIDTRANS LIVE' : 'SANDBOX'}
-                  </span>
+                {!configState.loading && configState.configured && configState.environment !== 'production' && (
+                  <span className="text-sm text-sky-300">Mode uji coba (sandbox)</span>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
-                Pilih paket &amp; selesaikan pembayaran aman via Midtrans
-              </p>
+              <p className="text-sm text-zinc-400 mt-0.5">Bayar lewat Midtrans.</p>
             </div>
           </div>
 
@@ -424,22 +401,22 @@ export default function MidtransPaymentModal({
             /* ================= STATE LUNAS & MEMBERSHIP AKTIF ================= */
             <div className="py-2 space-y-5 animate-scale-in">
               <div className="text-center space-y-2.5">
-                <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-emerald-400/20 to-emerald-500/5 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-500/10">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-400/10 border border-emerald-400/30 flex items-center justify-center text-emerald-400 ">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/25">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-300 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/25">
                   <Sparkles className="w-3 h-3" />
                   Pembayaran Terverifikasi Midtrans
                 </span>
                 <h3 className="text-lg font-extrabold text-white tracking-tight">
                   Membership Anda Resmi Aktif!
                 </h3>
-                <p className="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">
+                <p className="text-sm text-zinc-400 max-w-xs mx-auto leading-relaxed">
                   Kartu Member Digital 3D dan QR Code presensi Anda kini sudah terbuka dan siap dipindai di kasir.
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.06] text-xs">
+              <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] divide-y divide-white/[0.06] text-sm">
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <span className="text-zinc-400">Paket Membership</span>
                   <span className="font-bold text-white text-right">{paidResult.planName}</span>
@@ -450,7 +427,7 @@ export default function MidtransPaymentModal({
                 </div>
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <span className="text-zinc-400">Metode Pembayaran</span>
-                  <span className="font-semibold text-zinc-200 uppercase">
+                  <span className="font-semibold text-zinc-200">
                     {String(paidResult.paymentType || 'Midtrans').replace(/_/g, ' ')}
                   </span>
                 </div>
@@ -459,15 +436,15 @@ export default function MidtransPaymentModal({
                   <span className="font-semibold text-emerald-400">{paidResult.validUntil}</span>
                 </div>
                 <div className="px-4 py-2.5 flex items-center justify-between gap-3 bg-black/20">
-                  <span className="text-[11px] text-zinc-500">Order ID</span>
-                  <span className="font-mono text-[11px] text-zinc-300">{paidResult.orderId}</span>
+                  <span className="text-xs text-zinc-500">Order ID</span>
+                  <span className="font-mono text-xs text-zinc-300">{paidResult.orderId}</span>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleAnimatedClose}
-                className="w-full py-3.5 rounded-2xl btn-gold-luxury text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 rounded-2xl btn-gold-luxury text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>Selesai &amp; Gunakan Kartu QR Member</span>
@@ -487,7 +464,7 @@ export default function MidtransPaymentModal({
                       onClick={() => handleSelectPlanTab(item.id)}
                       className={`group w-full p-3.5 rounded-2xl border text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 ${
                         isSelected
-                          ? 'bg-gradient-to-r from-amber-400/[0.12] via-amber-400/[0.05] to-transparent border-amber-400/65 shadow-[0_10px_28px_-12px_rgba(245,158,11,0.35)]'
+                          ? 'bg-amber-400/10 border-amber-400/65'
                           : 'bg-white/[0.025] hover:bg-white/[0.05] border-white/[0.07] hover:border-white/[0.14]'
                       }`}
                     >
@@ -496,7 +473,7 @@ export default function MidtransPaymentModal({
                         <div
                           className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-all duration-200 ${
                             isSelected
-                              ? 'bg-amber-400 border-amber-300 text-neutral-950 scale-105 shadow-sm shadow-amber-400/40'
+                              ? 'bg-amber-400 border-amber-300 text-neutral-950 scale-105 '
                               : 'border-zinc-600 bg-zinc-900/80 group-hover:border-zinc-400'
                           }`}
                         >
@@ -505,16 +482,16 @@ export default function MidtransPaymentModal({
 
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`text-xs sm:text-[13px] font-extrabold transition-colors ${isSelected ? 'text-white' : 'text-zinc-200'}`}>
+                            <span className={`text-sm sm:text-[13px] font-extrabold transition-colors ${isSelected ? 'text-white' : 'text-zinc-200'}`}>
                               {item.title}
                             </span>
                             {item.popular && (
-                              <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950 tracking-wide">
+                              <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950">
                                 POPULER
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                          <p className="text-xs text-zinc-400 mt-0.5 leading-snug">
                             {item.subtitle}
                           </p>
                         </div>
@@ -524,7 +501,7 @@ export default function MidtransPaymentModal({
                         <span className={`text-sm sm:text-[15px] font-extrabold block tracking-tight ${isSelected ? 'text-amber-300' : 'text-zinc-100'}`}>
                           {formatRupiah(item.numericPrice)}
                         </span>
-                        <span className="text-[10px] text-zinc-500 font-medium block">
+                        <span className="text-xs text-zinc-500 font-medium block">
                           {item.unitLabel}
                         </span>
                       </div>
@@ -533,45 +510,27 @@ export default function MidtransPaymentModal({
                 })}
               </div>
 
-              {/* Strip Channel Pembayaran Midtrans */}
-              <div className="rounded-2xl bg-white/[0.025] border border-white/[0.06] px-3.5 py-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-semibold text-zinc-400 mr-1">Metode Tersedia:</span>
-                {PAYMENT_CHANNELS.map((ch) => (
-                  <span
-                    key={ch}
-                    className="text-[10px] font-semibold text-zinc-300 bg-white/[0.05] border border-white/[0.06] px-2 py-0.5 rounded-md"
-                  >
-                    {ch}
-                  </span>
-                ))}
-              </div>
+              <p className="text-sm text-zinc-400">
+                Bisa bayar pakai {PAYMENT_CHANNELS.join(', ')}.
+              </p>
 
               {/* State Loading / Konfigurasi / Checkout */}
               {configState.loading ? (
-                <div className="py-5 flex items-center justify-center gap-2.5 text-zinc-400 text-xs">
+                <div className="py-5 flex items-center justify-center gap-2.5 text-zinc-400 text-sm">
                   <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
-                  <span>Menyiapkan gerbang pembayaran Midtrans...</span>
+                  <span>Menyiapkan pembayaran...</span>
                 </div>
               ) : !configState.configured ? (
-                <div className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.07] p-4 space-y-3 text-xs">
-                  <div className="flex items-start gap-2.5">
-                    <KeyRound className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <h4 className="font-extrabold text-amber-300">Kunci API Midtrans Belum Lengkap</h4>
-                      <p className="text-[11px] text-zinc-300 leading-relaxed">
-                        Masukkan <code className="text-amber-200">MIDTRANS_CLIENT_KEY</code> dan{' '}
-                        <code className="text-amber-200">MIDTRANS_SERVER_KEY</code> pada file{' '}
-                        <code className="text-amber-200">server/.env</code> lalu klik tombol di bawah.
-                      </p>
-                    </div>
-                  </div>
+                <div className="space-y-3 text-sm">
+                  <p className="text-zinc-200 leading-relaxed">
+                    <strong className="text-amber-300">Pembayaran online belum bisa dipakai.</strong> Silakan bayar di kasir, atau coba lagi nanti.
+                  </p>
                   <button
                     type="button"
                     onClick={handleReloadConfig}
-                    className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="w-full min-h-[48px] rounded-xl bg-white/[0.07] hover:bg-white/[0.11] text-white font-semibold cursor-pointer"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Muat Ulang Konfigurasi</span>
+                    Coba lagi
                   </button>
                 </div>
               ) : (
@@ -579,7 +538,7 @@ export default function MidtransPaymentModal({
                   {/* Pesan Status Gateway (jika pending / gagal) */}
                   {gatewayNotice && (
                     <div
-                      className={`rounded-2xl px-3.5 py-3 border flex items-start gap-2.5 text-[11px] leading-relaxed animate-scale-in ${
+                      className={`rounded-2xl px-3.5 py-3 border flex items-start gap-2.5 text-xs leading-relaxed animate-scale-in ${
                         gatewayNotice.type === 'error'
                           ? 'bg-rose-500/10 border-rose-500/25 text-rose-200'
                           : 'bg-sky-500/10 border-sky-500/25 text-sky-100'
@@ -594,23 +553,23 @@ export default function MidtransPaymentModal({
                   {hasActiveOrderForPlan && (
                     <div className="rounded-2xl bg-white/[0.03] border border-white/[0.09] p-3.5 space-y-2.5 animate-scale-in">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-zinc-300">Tagihan Menunggu Pembayaran</span>
-                        <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 uppercase">
+                        <span className="text-xs font-bold text-zinc-300">Tagihan Menunggu Pembayaran</span>
+                        <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
                           {activeOrder.transactionStatus || 'Pending'}
                         </span>
                       </div>
 
                       <div className="flex items-center justify-between gap-2 bg-black/35 px-3 py-2 rounded-xl border border-white/[0.05]">
                         <div className="min-w-0">
-                          <span className="text-[9px] uppercase tracking-wider text-zinc-500 block">Order ID</span>
-                          <span className="font-mono text-[11px] text-zinc-200 truncate block">
+                          <span className="text-xs text-zinc-500 block">Order ID</span>
+                          <span className="font-mono text-xs text-zinc-200 truncate block">
                             {activeOrder.orderId}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopy('orderId', activeOrder.orderId)}
-                          className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[10px] font-bold text-amber-300 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-bold text-amber-300 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                         >
                           <Copy className="w-3 h-3" />
                           <span>{copiedText === 'orderId' ? 'Tersalin' : 'Salin'}</span>
@@ -620,17 +579,17 @@ export default function MidtransPaymentModal({
                       {firstVa && (
                         <div className="flex items-center justify-between gap-2 bg-black/35 px-3 py-2 rounded-xl border border-white/[0.05]">
                           <div className="min-w-0">
-                            <span className="text-[9px] uppercase tracking-wider text-zinc-500 block">
+                            <span className="text-xs text-zinc-500 block">
                               Nomor Virtual Account ({String(firstVa.bank || '').toUpperCase()})
                             </span>
-                            <span className="font-mono text-xs font-extrabold text-amber-300 tracking-wide">
+                            <span className="font-mono text-sm font-extrabold text-amber-300">
                               {firstVa.va_number}
                             </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleCopy('va', firstVa.va_number)}
-                            className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[10px] font-bold text-amber-300 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                            className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-bold text-amber-300 flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                           >
                             <Copy className="w-3 h-3" />
                             <span>{copiedText === 'va' ? 'Tersalin' : 'Salin VA'}</span>
@@ -643,7 +602,7 @@ export default function MidtransPaymentModal({
                           type="button"
                           onClick={() => verifyOrderStatusFromMidtrans(activeOrder.orderId)}
                           disabled={verifyingOrder || creatingOrder}
-                          className="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-200 font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
+                          className="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all disabled:opacity-50"
                         >
                           {verifyingOrder ? (
                             <>
@@ -662,7 +621,7 @@ export default function MidtransPaymentModal({
                           type="button"
                           onClick={handleCreateFreshOrder}
                           disabled={verifyingOrder || creatingOrder}
-                          className="py-2.5 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-300 font-semibold text-[11px] cursor-pointer transition-all disabled:opacity-50"
+                          className="py-2.5 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-300 font-semibold text-xs cursor-pointer transition-all disabled:opacity-50"
                         >
                           Buat Order Baru
                         </button>
@@ -673,7 +632,7 @@ export default function MidtransPaymentModal({
                           href={configState.simulatorUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full py-2 px-3 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 text-sky-200 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors"
+                          className="w-full py-2 px-3 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/25 text-sky-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
                         >
                           <span>Buka Simulator Pembayaran Sandbox</span>
                           <ExternalLink className="w-3 h-3" />
@@ -686,8 +645,8 @@ export default function MidtransPaymentModal({
                   <div className="pt-1 space-y-3">
                     <div className="flex items-center justify-between px-1">
                       <div>
-                        <span className="text-[11px] text-zinc-400 block">Total Tagihan</span>
-                        <span className="text-[11px] font-semibold text-emerald-400">
+                        <span className="text-xs text-zinc-400 block">Total Tagihan</span>
+                        <span className="text-xs font-semibold text-emerald-400">
                           {matchedPlan.validityText}
                         </span>
                       </div>
@@ -720,7 +679,7 @@ export default function MidtransPaymentModal({
                       )}
                     </button>
 
-                    <div className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500">
+                    <div className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
                       <Lock className="w-3 h-3 text-zinc-400 shrink-0" />
                       <span>Pembayaran aman &amp; terkonfirmasi otomatis via Midtrans Gateway</span>
                     </div>

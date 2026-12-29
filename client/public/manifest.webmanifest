@@ -1,0 +1,24 @@
+{
+  "name": "Trisis Gym Bogor",
+  "short_name": "Trisis Gym",
+  "description": "Aplikasi Member Resmi Trisis Gym Caringin Bogor — Kartu QR Digital, Rekomendasi Latihan Random Forest & Target Makronutrisi.",
+  "start_url": "/?app=android",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07080C",
+  "theme_color": "#07080C",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

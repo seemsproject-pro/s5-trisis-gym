@@ -60,7 +60,7 @@ export default function StatusBadge({ status, size = 'sm', className = '' }) {
   }
 
   const sizeClass = size === 'xs' 
-    ? 'text-[10px] px-2 py-0.5 tracking-wide' 
+    ? 'text-xs px-2 py-0.5' 
     : 'text-xs px-2.5 py-0.5';
 
   return (

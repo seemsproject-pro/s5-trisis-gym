@@ -20,6 +20,7 @@ process.env.ALLOW_DEMO_GOOGLE_AUTH = 'false';
 
 const { default: app } = await import('../src/app.js');
 const { localStore } = await import('../src/config/localStore.js');
+const { wibDateKey } = await import('../src/utils/dateUtils.js');
 
 let memberCookie = '';
 let adminCookie = '';
@@ -137,6 +138,10 @@ test('3. POST /api/checkins valid menerima token HMAC, mengabaikan userId spoofe
   assert.equal(firstRes.status, 201);
   assert.equal(firstRes.json?.success, true);
   assert.equal(firstRes.json?.checkIn?.memberId, 'TRISIS-2026-089');
+
+  // Riwayat membawa tanggal baku untuk menghitung progres minggu ini di Beranda member
+  const historyRes = await invokeApp(app, { method: 'GET', url: '/api/checkins/my', headers: { cookie: memberCookie } });
+  assert.equal(historyRes.json?.data?.[0]?.dateKey, wibDateKey());
 
   // Percobaan kedua di hari yang sama harus ditolak 409 Conflict
   const dupRes = await invokeApp(app, {
