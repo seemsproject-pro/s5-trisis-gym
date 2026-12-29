@@ -270,7 +270,7 @@ export default function GymLandingView({
       {/* ============================================================== */}
       {/* 1. FLOATING GLASS DOCK NAVBAR — MODERN 2026 ARCHITECTURAL NAV */}
       {/* ============================================================== */}
-      <header className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.25rem)] max-w-6xl rounded-full bg-neutral-950/80 backdrop-blur-2xl border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.8)] px-3.5 sm:px-6 py-2 sm:py-2.5 transition-all duration-300">
+      <header className="fixed top-[calc(var(--safe-top)+0.75rem)] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.25rem)] max-w-6xl rounded-full bg-neutral-950/80 backdrop-blur-2xl border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.8)] px-3.5 sm:px-6 py-2 sm:py-2.5 transition-all duration-300">
         <div className="flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <a href="#hero" className="flex items-center gap-2 sm:gap-2.5 group cursor-pointer select-none pl-0.5 shrink-0">
@@ -350,7 +350,7 @@ export default function GymLandingView({
       {/* Mobile Quick-Jump Section Bar (Hanya di Mobile < 768px) */}
       <nav
         aria-label="Navigasi Cepat Seksi Beranda"
-        className="md:hidden fixed top-[64px] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] overflow-x-auto no-scrollbar"
+        className="md:hidden fixed top-[calc(var(--safe-top)+64px)] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.25rem)] overflow-x-auto no-scrollbar"
       >
         <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-neutral-950/82 backdrop-blur-xl border border-white/12 shadow-lg text-[11px] font-semibold text-zinc-300 min-w-full justify-between">
           <a href="#simulasi" className="px-2.5 py-1 rounded-full hover:text-amber-300 active:bg-amber-400/15 active:text-amber-300 whitespace-nowrap">Jam &amp; Biaya</a>
@@ -1125,7 +1125,7 @@ export default function GymLandingView({
           }}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="relative w-full sm:max-w-md card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col animate-scale-in">
+          <div className="relative w-full sm:max-w-md card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-(--sheet-max-h) flex flex-col animate-scale-in">
             <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-zinc-950/80 shrink-0">
               <div className="w-10 h-1 rounded-full bg-white/20" />
             </div>
@@ -1188,7 +1188,7 @@ export default function GymLandingView({
           }}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="relative w-full sm:max-w-2xl card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl p-5 md:p-6 modal-sheet-safe space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in">
+          <div className="relative w-full sm:max-w-2xl card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl p-5 md:p-6 modal-sheet-safe space-y-4 max-h-(--sheet-max-h) overflow-y-auto animate-scale-in">
             <div className="sm:hidden flex justify-center -mt-2 pb-1">
               <div className="w-10 h-1 rounded-full bg-white/20" />
             </div>

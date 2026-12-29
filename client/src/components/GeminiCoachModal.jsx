@@ -227,7 +227,7 @@ export default function GeminiCoachModal({
       }`}
     >
       <div
-        className={`w-full sm:max-w-lg bg-gradient-to-b from-[#151823] to-[#0B0D14] rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-white/[0.1] flex flex-col h-[88dvh] sm:h-[620px] max-h-[92dvh] overflow-hidden ${
+        className={`w-full sm:max-w-lg bg-gradient-to-b from-[#151823] to-[#0B0D14] rounded-t-3xl sm:rounded-3xl shadow-2xl border-t sm:border border-white/[0.1] flex flex-col h-[88dvh] sm:h-[620px] max-h-(--sheet-max-h) overflow-hidden ${
           isClosing ? 'modal-card-exit' : 'modal-card-enter'
         }`}
         role="dialog"

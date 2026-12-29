@@ -45,7 +45,7 @@ export default function MemberCardModal({ isOpen, onClose, user, onOpenPayment }
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
     >
-      <div className="relative w-full sm:max-w-sm card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col animate-scale-in">
+      <div className="relative w-full sm:max-w-sm card-luxury rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-(--sheet-max-h) flex flex-col animate-scale-in">
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-zinc-900/60 shrink-0">
           <div className="w-10 h-1 rounded-full bg-white/18" />
         </div>

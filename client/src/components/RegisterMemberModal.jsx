@@ -194,7 +194,7 @@ export default function RegisterMemberModal({
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
     >
-      <div className="relative w-full sm:max-w-md card-luxury animate-scale-in rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+      <div className="relative w-full sm:max-w-md card-luxury animate-scale-in rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-(--sheet-max-h)">
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-[#0E1016] shrink-0">
           <div className="w-10 h-1 rounded-full bg-white/18" />
         </div>

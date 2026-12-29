@@ -52,6 +52,10 @@ const { enablePush, disablePush, isPushSupported } = await import('../../client/
 const { nextCheckInState } = await import('../../client/src/utils/checkInWatcher.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Menunggu HP benar-benar terdaftar, bukan menebak lamanya, supaya tetap andal saat komputer sibuk. */
+const waitForRegistration = async () => {
+  for (let i = 0; i < 250 && !requests.some((r) => r.url === '/api/notifications/device'); i += 1) await settle();
+};
 const called = (name) => bridge.calls.filter((c) => c.name === name);
 
 test.beforeEach(() => {
@@ -66,7 +70,7 @@ test.beforeEach(() => {
 test('1. Setelah diizinkan, HP didaftarkan ke server dan ketukan notifikasi membuka halaman yang tepat', async () => {
   const opened = [];
   assert.equal(await enablePush((type) => opened.push(type)), 'enabled');
-  await settle();
+  await waitForRegistration();
   assert.deepEqual(requests.find((r) => r.url === '/api/notifications/device').body, { token: TOKEN });
   assert.deepEqual(called('createChannel').map((c) => c.options.id).sort(), ['checkin', 'promo', 'reminder']);
 
@@ -89,7 +93,7 @@ test('3. Izin tidak diminta selama Firebase belum dipasang di server', async () 
 
 test('4. Logout melepas HP dari akun di server lalu mematikan token di HP', async () => {
   await enablePush(() => {});
-  await settle();
+  await waitForRegistration();
   requests.length = 0;
   await disablePush();
   assert.deepEqual(requests.map((r) => [r.url, r.body]), [['/api/notifications/device/remove', { token: TOKEN }]]);

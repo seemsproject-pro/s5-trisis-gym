@@ -18,7 +18,7 @@ export default function ExerciseDetailModal({ isOpen, onClose, exercise }) {
       }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full sm:max-w-lg bg-[#111319] border-t sm:border border-white/[0.08] rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
+      <div className="relative w-full sm:max-w-lg bg-[#111319] border-t sm:border border-white/[0.08] rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-(--sheet-max-h) flex flex-col">
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 bg-zinc-900/40 shrink-0">
           <div className="w-10 h-1 rounded-full bg-white/18" />
         </div>

@@ -23,6 +23,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+:root {
+  /* Tinggi bar status dan bar navigasi HP. Nilainya 0 di browser desktop. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sheet-max-h: min(92dvh, calc(100dvh - var(--safe-top) - 0.75rem));
+}
+
 html {
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
@@ -73,19 +80,19 @@ summary {
 
 /* Safe-Area Inset Utilities (iPhone Home Bar / Notch & Android Gesture Navigation) */
 .pt-safe {
-  padding-top: max(0.625rem, env(safe-area-inset-top, 0px));
+  padding-top: max(0.625rem, var(--safe-top));
 }
 
 .pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--safe-bottom) + 0.75rem);
 }
 
 .bottom-nav-safe {
-  bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
+  bottom: max(0.65rem, var(--safe-bottom));
 }
 
 .modal-sheet-safe {
-  padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
+  padding-bottom: max(1.25rem, calc(var(--safe-bottom) + 0.75rem));
 }
 
 /* Utility Horizontal Scroll Tanpa Scrollbar Kasar di HP */
