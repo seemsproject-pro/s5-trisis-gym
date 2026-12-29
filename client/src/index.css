@@ -219,15 +219,6 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-@keyframes marqueeScroll {
-  0% {
-    transform: translate3d(0%, 0, 0);
-  }
-  100% {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
 @keyframes floatGentle {
   0%, 100% {
     transform: translate3d(0, 0, 0);
@@ -272,16 +263,6 @@ input[type="range"]::-moz-range-thumb {
 
 .animate__bounceIn {
   animation-name: animateBounceIn;
-}
-
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: marqueeScroll 32s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
 }
 
 .animate-fade-up {
@@ -502,7 +483,6 @@ iframe[src*="midtrans.com"] {
 /* Accessibility: Respect Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   .animate__animated,
-  .animate-marquee,
   .animate-fade-up,
   .animate-scale-in,
   .animate-float-slow,

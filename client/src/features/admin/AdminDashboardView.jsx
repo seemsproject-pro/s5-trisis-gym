@@ -79,17 +79,8 @@ function computeDefaultValidUntilIso(planId) {
   return `${y}-${m}-${d}`;
 }
 
-const CROWD_SLOT_META = [
-  { key: 'Pagi', id: 'pagi', title: 'Slot Pagi', defaultTime: '07.30 - 11.00 WIB' },
-  { key: 'Siang', id: 'siang', title: 'Slot Siang', defaultTime: '11.00 - 15.30 WIB' },
-  { key: 'Sore', id: 'sore', title: 'Slot Sore (Peak)', defaultTime: '16.00 - 19.30 WIB' },
-  { key: 'Malam', id: 'malam', title: 'Slot Malam', defaultTime: '19.30 - 21.30 WIB' }
-];
-
 const LANDING_VISIBILITY_ITEMS = [
   { key: 'showHeroStats', label: 'Bar 4 Statistik Hero' },
-  { key: 'showMarquee', label: 'Marquee Running Text' },
-  { key: 'showCrowdSection', label: 'Jam Ramai & Kalkulator' },
   { key: 'showPricingSection', label: 'Seksi Paket Harga' },
   { key: 'showFacilitySection', label: 'Seksi Bento Fasilitas' },
   { key: 'showLocationSection', label: 'Seksi Lokasi & Google Maps' }
@@ -655,13 +646,6 @@ export default function AdminDashboardView({
     Math.round(((Number(gymSettings.currentOccupancy) || 0) / (Number(gymSettings.maxCapacity) || 75)) * 100)
   );
 
-  const crowdStatusLabelMap = {
-    pagi: 'Pagi (07.30–11.00)',
-    siang: 'Siang (11.00–15.30)',
-    sore: 'Sore / Peak (16.00–19.30)',
-    malam: 'Malam (19.30–21.30)'
-  };
-
   const renderMemberStatusPill = (status) => {
     if (status === 'Aktif') {
       return 'bg-emerald-500/12 text-emerald-400 border-emerald-500/25';
@@ -816,7 +800,7 @@ export default function AdminDashboardView({
                   <h3 className="text-xs font-extrabold text-white uppercase tracking-wider">
                     Siaran Pengumuman Live
                   </h3>
-                  <p className="text-[11px] text-zinc-400">Tampil di Hero Beranda &amp; Banner Dashboard Member</p>
+                  <p className="text-[11px] text-zinc-400">Tampil di bagian atas Dashboard Member</p>
                 </div>
               </div>
 
@@ -873,7 +857,7 @@ export default function AdminDashboardView({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               <div className="p-3.5 rounded-xl bg-zinc-950/65 border border-white/[0.06]">
                 <span className="text-[10px] text-zinc-400 block">Status Pintu Gym</span>
                 <strong className={`font-extrabold block mt-0.5 ${gymSettings.isOpen ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -884,13 +868,6 @@ export default function AdminDashboardView({
               <div className="p-3.5 rounded-xl bg-zinc-950/65 border border-white/[0.06]">
                 <span className="text-[10px] text-zinc-400 block">Jam Operasional Harian</span>
                 <strong className="text-white font-bold block mt-0.5">{gymSettings.openingHours || '-'}</strong>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-zinc-950/65 border border-white/[0.06]">
-                <span className="text-[10px] text-zinc-400 block">Sesi Jam Aktif Default</span>
-                <strong className="text-amber-300 font-bold block mt-0.5">
-                  {crowdStatusLabelMap[gymSettings.currentCrowdStatus] || 'Sore / Peak'}
-                </strong>
               </div>
 
               <div className="p-3.5 rounded-xl bg-zinc-950/65 border border-white/[0.06]">
@@ -918,57 +895,6 @@ export default function AdminDashboardView({
                   style={{ width: `${occupancyPct}%` }}
                 />
               </div>
-            </div>
-          </section>
-
-          {/* Kartu Read-Only 3: Panduan Kepadatan 4 Slot Waktu */}
-          <section className="card-luxury rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
-              <div>
-                <h3 className="text-xs font-extrabold text-white uppercase tracking-wider">
-                  Panduan Kepadatan 4 Slot Waktu (Widget Beranda)
-                </h3>
-                <p className="text-[11px] text-zinc-400">Estimasi keramaian Pagi, Siang, Sore, dan Malam di halaman publik</p>
-              </div>
-              <button
-                type="button"
-                onClick={openEditOperational}
-                className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-amber-300 flex items-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Pencil className="w-3 h-3" />
-                <span>Ubah</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              {CROWD_SLOT_META.map((slot) => {
-                const pct = Number(gymSettings[`crowd${slot.key}Percent`] ?? 40);
-                const label = gymSettings[`crowd${slot.key}Label`] || '-';
-                const timeRange = gymSettings[`crowd${slot.key}Time`] || slot.defaultTime;
-                const note = gymSettings[`crowd${slot.key}Note`] || '-';
-                const isDefaultActive = gymSettings.currentCrowdStatus === slot.id;
-                return (
-                  <div
-                    key={slot.key}
-                    className={`p-3.5 rounded-2xl border space-y-2 ${
-                      isDefaultActive
-                        ? 'bg-amber-400/[0.07] border-amber-400/35'
-                        : 'bg-zinc-950/65 border-white/[0.06]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="text-white font-bold">{slot.title}</strong>
-                      <span className="text-amber-400 font-black">{pct}%</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-zinc-400 block">{timeRange}</span>
-                    <div className="w-full h-1.5 bg-zinc-900 rounded-full overflow-hidden">
-                      <div className="h-full bg-amber-400 rounded-full" style={{ width: `${pct}%` }} />
-                    </div>
-                    <span className="inline-block text-[11px] font-bold text-amber-300">{label}</span>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-3">{note}</p>
-                  </div>
-                );
-              })}
             </div>
           </section>
         </div>
@@ -1019,7 +945,7 @@ export default function AdminDashboardView({
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-white">Siaran Pengumuman Live</h3>
-                  <p className="text-xs text-zinc-400">Tampil di Beranda Utama dan di atas Dashboard seluruh Member</p>
+                  <p className="text-xs text-zinc-400">Tampil di bagian atas Dashboard seluruh Member</p>
                 </div>
               </div>
 
@@ -1157,94 +1083,6 @@ export default function AdminDashboardView({
                   />
                 </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-400 mb-1.5">Tab Slot Jam Default di Beranda</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
-                  {[
-                    { id: 'pagi', label: 'Pagi' },
-                    { id: 'siang', label: 'Siang' },
-                    { id: 'sore', label: 'Sore (Peak)' },
-                    { id: 'malam', label: 'Malam' }
-                  ].map((crowd) => (
-                    <button
-                      key={crowd.id}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, currentCrowdStatus: crowd.id })}
-                      className={`min-h-[38px] py-2 px-1 text-[11px] font-semibold rounded-xl border transition-all cursor-pointer ${
-                        formData.currentCrowdStatus === crowd.id
-                          ? 'bg-amber-400 text-neutral-950 border-amber-400 font-bold'
-                          : 'bg-zinc-900/60 text-zinc-400 border-white/[0.06] hover:text-white'
-                      }`}
-                    >
-                      {crowd.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Form 4 Slot Waktu */}
-          <div className="card-luxury rounded-3xl p-5 md:p-6 space-y-4">
-            <div>
-              <h3 className="text-sm font-bold text-white">Panduan Kepadatan 4 Slot Waktu (Beranda Utama)</h3>
-              <p className="text-xs text-zinc-400">Sesuaikan jam, persentase rata-rata, label status, dan tips untuk setiap sesi</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
-              {CROWD_SLOT_META.map((slot) => {
-                const pctField = `crowd${slot.key}Percent`;
-                const timeField = `crowd${slot.key}Time`;
-                const labelField = `crowd${slot.key}Label`;
-                const noteField = `crowd${slot.key}Note`;
-                return (
-                  <div key={slot.key} className="p-3.5 rounded-2xl bg-zinc-900/75 border border-white/[0.07] space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <strong className="text-white">{slot.title}</strong>
-                      <span className="text-amber-400 font-bold">{formData[pctField] ?? 40}%</span>
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-zinc-400 block mb-1">Rentang Jam</label>
-                      <input
-                        type="text"
-                        value={formData[timeField] || slot.defaultTime}
-                        onChange={(e) => setFormData({ ...formData, [timeField]: e.target.value })}
-                        className="w-full bg-zinc-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-zinc-400 block mb-1">Persentase Kepadatan (%)</label>
-                      <input
-                        type="range"
-                        min={5}
-                        max={100}
-                        value={formData[pctField] ?? 40}
-                        onChange={(e) => setFormData({ ...formData, [pctField]: Number(e.target.value) })}
-                        className="w-full accent-amber-400 h-1.5 bg-zinc-800 rounded-lg cursor-pointer"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-zinc-400 block mb-1">Label Status</label>
-                      <input
-                        type="text"
-                        value={formData[labelField] || ''}
-                        onChange={(e) => setFormData({ ...formData, [labelField]: e.target.value })}
-                        className="w-full bg-zinc-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-zinc-400 block mb-1">Catatan Panduan</label>
-                      <textarea
-                        rows={2}
-                        value={formData[noteField] || ''}
-                        onChange={(e) => setFormData({ ...formData, [noteField]: e.target.value })}
-                        className="w-full bg-zinc-950 border border-white/10 rounded-lg p-2 text-[11px] text-zinc-300"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           </div>
 
@@ -1284,7 +1122,7 @@ export default function AdminDashboardView({
                 Harga Paket, Konten Beranda, Kontak &amp; Tata Letak
               </h2>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Terhubung langsung ke Beranda Utama, Kalkulator, Dashboard Member, Profil Member &amp; Midtrans Payment Gateway.
+                Terhubung langsung ke Beranda Utama, Dashboard Member, Profil Member &amp; Midtrans Payment Gateway.
               </p>
             </div>
 
@@ -1616,7 +1454,7 @@ export default function AdminDashboardView({
                   Harga &amp; Nama 3 Paket Membership
                 </h3>
                 <p className="text-xs text-zinc-400">
-                  Perubahan harga langsung berlaku di Beranda Utama, Kalkulator, Dashboard Member, Tabel Benefit &amp; Transaksi Midtrans Snap.
+                  Perubahan harga langsung berlaku di Beranda Utama, Dashboard Member, Tabel Benefit &amp; Transaksi Midtrans Snap.
                 </p>
               </div>
 
@@ -2024,7 +1862,7 @@ export default function AdminDashboardView({
               </div>
 
               <div className="p-4 rounded-2xl bg-zinc-900/75 border border-white/[0.07] space-y-2.5">
-                <strong className="text-white block">Seksi di Halaman Beranda Utama (6 Komponen)</strong>
+                <strong className="text-white block">Seksi di Halaman Beranda Utama ({LANDING_VISIBILITY_ITEMS.length} Komponen)</strong>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                   {LANDING_VISIBILITY_ITEMS.map((item) => {
                     const isOn = formData[item.key] !== false;
