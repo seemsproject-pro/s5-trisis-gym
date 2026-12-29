@@ -85,6 +85,12 @@ export const notificationRateLimiter = createRateLimiter({
   message: 'Terlalu banyak perubahan notifikasi. Coba lagi dalam 1 menit.'
 });
 
+export const workoutRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 90,
+  message: 'Terlalu banyak perubahan catatan latihan. Coba lagi dalam 1 menit.'
+});
+
 export const adminRateLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: Number(process.env.RATE_LIMIT_ADMIN_MAX) || 60,

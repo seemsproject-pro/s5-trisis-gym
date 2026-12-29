@@ -4,6 +4,8 @@
  * sesuai spesifikasi Phase 6A (Frontend-First) dan Modul Admin Manajemen.
  */
 
+import { summarizeWeek, wibDateKey } from '../utils/weeklyProgress.js';
+
 const STORAGE_KEYS = {
   AUTH: 'trisis_app_auth',
   PROFILE: 'trisis_app_profile',
@@ -372,6 +374,7 @@ export const mockDataService = {
       memberId: user.memberId,
       memberName: user.name,
       date: todayStr,
+      dateKey: wibDateKey(now),
       time: timeStr,
       location: 'Trisis Gym — Kasir & Turnstile Utama',
       notes: notes || 'Presensi Scan QR Kasir',
@@ -423,7 +426,7 @@ export const mockDataService = {
     return {
       totalCheckIns: userCheckIns.length,
       monthCheckIns: userCheckIns.length,
-      currentStreak: Math.min(userCheckIns.length, 4),
+      week: summarizeWeek(userCheckIns),
       daysGoal: profile.daysPerWeek || 4,
       membershipStatus: user.status || 'Aktif',
       gymSettings: settings

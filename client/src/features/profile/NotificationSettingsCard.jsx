@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
 import { apiService } from '../../services/apiService';
 import { getPushPermission, isPushSupported } from '../../utils/pushNotifications';
 
@@ -16,11 +15,11 @@ function Switch({ label, desc, checked, disabled, onChange }) {
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="w-full min-h-[56px] p-3.5 rounded-xl bg-zinc-950/60 border border-white/[0.06] flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-60"
+      className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-60"
     >
       <span className="min-w-0">
-        <strong className="text-xs font-bold text-white block">{label}</strong>
-        <span className="text-[11px] text-zinc-400 block mt-0.5">{desc}</span>
+        <strong className="text-sm font-semibold text-white block">{label}</strong>
+        <span className="text-xs text-zinc-400 block mt-0.5">{desc}</span>
       </span>
       <span
         aria-hidden="true"
@@ -83,19 +82,14 @@ export default function NotificationSettingsCard({ onEnablePush }) {
   };
 
   return (
-    <section className="card-luxury rounded-2xl p-5 space-y-3">
-      <div className="flex items-center gap-2.5 pb-3 border-b border-white/[0.07]">
-        <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-amber-400/25 text-amber-400 flex items-center justify-center">
-          <Bell className="w-4 h-4" aria-hidden="true" />
-        </div>
-        <div>
-          <h2 className="text-xs font-extrabold text-white uppercase tracking-wider">Notifikasi</h2>
-          <p className="text-[11px] text-zinc-400">Konfirmasi check-in selalu dikirim selama izin HP menyala</p>
-        </div>
+    <section className="card-luxury rounded-2xl p-5 sm:px-6 space-y-3">
+      <div>
+        <h2 className="text-base font-bold text-white">Notifikasi</h2>
+        <p className="text-xs text-zinc-400 mt-1 leading-relaxed">Konfirmasi check-in selalu dikirim selama izin HP menyala.</p>
       </div>
 
       {!supported ? (
-        <p className="text-xs text-zinc-300 leading-relaxed">
+        <p className="text-sm text-zinc-300 leading-relaxed">
           Versi aplikasi ini belum mendukung notifikasi. Buka trisisgym.fit di browser HP, lalu unduh dan pasang versi terbaru.
         </p>
       ) : permission !== 'granted' ? (
@@ -103,21 +97,23 @@ export default function NotificationSettingsCard({ onEnablePush }) {
           type="button"
           onClick={handleEnable}
           disabled={saving}
-          className="w-full min-h-[48px] rounded-xl btn-gold-luxury text-neutral-950 font-extrabold text-xs cursor-pointer disabled:opacity-60"
+          className="w-full min-h-[48px] rounded-xl btn-gold-luxury text-neutral-950 font-bold text-sm cursor-pointer disabled:opacity-60"
         >
           Nyalakan Notifikasi
         </button>
       ) : (
-        OPTIONS.map(({ key, label, desc }) => (
-          <Switch
-            key={key}
-            label={label}
-            desc={desc}
-            checked={preferences[key]}
-            disabled={saving}
-            onChange={(value) => handleChange(key, value)}
-          />
-        ))
+        <div className="divide-y divide-white/[0.07]">
+          {OPTIONS.map(({ key, label, desc }) => (
+            <Switch
+              key={key}
+              label={label}
+              desc={desc}
+              checked={preferences[key]}
+              disabled={saving}
+              onChange={(value) => handleChange(key, value)}
+            />
+          ))}
+        </div>
       )}
 
       {error && (

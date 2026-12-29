@@ -42,10 +42,6 @@ body {
   overscroll-behavior-y: none;
   touch-action: manipulation;
   background-color: #07080C;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(245, 158, 11, 0.09), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(16, 185, 129, 0.05), transparent 70%);
-  background-attachment: fixed;
   color: #F8FAFC;
   font-family: var(--font-sans);
   min-height: 100vh;
@@ -55,13 +51,8 @@ body {
 }
 
 /* Native Mobile Optimizations:
-   1. Matikan background-attachment: fixed pada layar HP agar scroll 60fps tanpa jank GPU.
-   2. Pastikan input/select/textarea minimal 16px di layar sentuh agar iOS Safari tidak auto-zoom saat mengetik. */
+   Pastikan input/select/textarea minimal 16px di layar sentuh agar iOS Safari tidak auto-zoom saat mengetik. */
 @media (max-width: 767px) {
-  body {
-    background-attachment: scroll;
-  }
-
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea {
@@ -122,7 +113,7 @@ input[type="range"]::-webkit-slider-thumb {
   border-radius: 9999px;
   background: #F59E0B;
   border: 3px solid #090A0E;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 4px 10px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45);
   cursor: pointer;
 }
 
@@ -132,7 +123,7 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 9999px;
   background: #F59E0B;
   border: 3px solid #090A0E;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 4px 10px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45);
   cursor: pointer;
 }
 
@@ -219,26 +210,6 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-@keyframes floatGentle {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -6px, 0);
-  }
-}
-
-@keyframes ringPing {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.75;
-  }
-  75%, 100% {
-    transform: scale(2.15);
-    opacity: 0;
-  }
-}
-
 .animate__animated {
   animation-duration: 600ms;
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
@@ -271,10 +242,6 @@ input[type="range"]::-moz-range-thumb {
 
 .animate-scale-in {
   animation: animateZoomIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.animate-float-slow {
-  animation: floatGentle 5s ease-in-out infinite;
 }
 
 /* Smooth Modal & Native Mobile Bottom-Sheet Keyframes */
@@ -355,106 +322,128 @@ iframe[src*="midtrans.com"] {
 }
 
 /* ============================================================================
-   MODERN BENTO SURFACES, METALLIC PASS & TACTILE CONTROLS
+   KARTU DAN TOMBOL: warna polos, dibedakan dengan garis tipis (UI-GUIDELINE §3.3)
    ============================================================================ */
 .card-luxury {
   position: relative;
-  background: linear-gradient(165deg, rgba(22, 26, 38, 0.92) 0%, rgba(14, 17, 25, 0.96) 100%);
+  background: #12141B;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 14px 34px -14px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  transition:
-    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.22s ease,
-    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.card-luxury-interactive {
-  position: relative;
-  background: linear-gradient(165deg, rgba(22, 26, 38, 0.92) 0%, rgba(14, 17, 25, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 14px 34px -14px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  transition:
-    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.22s ease,
-    box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.card-luxury-interactive:active {
-  transform: scale(0.988);
-  border-color: rgba(245, 158, 11, 0.42);
-}
-
-/* Modern Tactile Gold Action Button */
 .btn-gold-luxury {
-  background: linear-gradient(135deg, #FBBF24 0%, #F59E0B 100%);
+  background: #FBBF24;
   color: #090A0E;
   font-weight: 700;
-  box-shadow:
-    0 8px 22px -6px rgba(245, 158, 11, 0.4),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
-  transition:
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    filter 0.18s ease;
+  transition: background-color 0.18s ease, transform 0.18s ease;
 }
 
 .btn-gold-luxury:active {
-  transform: scale(0.975);
-  filter: brightness(0.97);
+  background: #F59E0B;
+  transform: scale(0.98);
 }
 
-/* Hover-lift hanya diterapkan pada perangkat dengan pointer presisi (mouse/trackpad) agar tidak nyangkut di layar sentuh HP */
 @media (hover: hover) and (pointer: fine) {
-  .card-luxury:hover {
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow:
-      0 20px 42px -14px rgba(0, 0, 0, 0.75),
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
-  }
-
-  .card-luxury-interactive:hover {
-    transform: translateY(-4px);
-    border-color: rgba(245, 158, 11, 0.38);
-    box-shadow:
-      0 22px 46px -14px rgba(0, 0, 0, 0.82),
-      0 0 28px -10px rgba(245, 158, 11, 0.18),
-      inset 0 1px 0 0 rgba(245, 158, 11, 0.22);
-  }
-
   .btn-gold-luxury:hover {
-    transform: translateY(-2px);
-    box-shadow:
-      0 12px 28px -6px rgba(245, 158, 11, 0.55),
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.6);
-    filter: brightness(1.04);
+    background: #FCD34D;
   }
 }
 
-/* Bento Grid Dot Pattern Background */
-.bento-grid-bg {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 20px 20px;
+/* ============================================================================
+   GERAKAN APLIKASI
+   ============================================================================ */
+
+/* Pindah halaman: isi masuk dari arah menu yang ditekan. Tanpa transform di akhir
+   supaya jendela "fixed" di dalam halaman tetap menempel ke layar. */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--page-from, 0), 0, 0);
+  }
 }
 
-.status-dot-live {
-  position: relative;
+.page-enter {
+  animation: pageEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
-.status-dot-live::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: 9999px;
-  background: inherit;
-  animation: ringPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+/* Penanda menu bawah bergeser ke menu yang aktif */
+.nav-marker {
+  transition: transform 0.36s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+@keyframes tickPop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+}
+
+.tick-pop {
+  animation: tickPop 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Layar pembuka: beban masuk satu per satu ke barbel, lalu barbelnya diangkat */
+.opening-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  background: #07080C;
+  transition: opacity 0.38s ease 0.12s;
+}
+
+.opening-logo {
+  width: 9.5rem;
+  height: 9.5rem;
+  transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.opening-barbell {
+  width: 13rem;
+  height: auto;
+  transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+@keyframes barIn {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes plateIn {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--plate-from), 0, 0);
+  }
+}
+
+.opening-bar {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: barIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.opening-plate {
+  animation: plateIn 0.38s cubic-bezier(0.34, 1.2, 0.64, 1) backwards;
+}
+
+.opening-screen.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.opening-screen.is-leaving .opening-barbell {
+  transform: translate3d(0, -2.5rem, 0);
+}
+
+.opening-screen.is-leaving .opening-logo {
+  transform: scale(1.06);
 }
 
 /* 3D Card Flip Perspective Utilities */
@@ -476,17 +465,19 @@ iframe[src*="midtrans.com"] {
   transform: rotateY(180deg);
 }
 
-.glow-ambient-gold {
-  display: none;
-}
-
 /* Accessibility: Respect Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   .animate__animated,
   .animate-fade-up,
   .animate-scale-in,
-  .animate-float-slow,
-  .status-dot-live::before {
+  .page-enter,
+  .nav-marker,
+  .tick-pop,
+  .opening-bar,
+  .opening-plate,
+  .opening-logo,
+  .opening-barbell,
+  .opening-screen {
     animation: none !important;
     transition: none !important;
   }

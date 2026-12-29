@@ -171,6 +171,20 @@ CREATE TABLE IF NOT EXISTS `payment_transactions` (
   FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- TABEL CATATAN LATIHAN MEMBER (satu baris per sesi per hari; exercises berisi JSON set, beban, dan repetisi)
+CREATE TABLE IF NOT EXISTS `workout_logs` (
+  `id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(64) NOT NULL,
+  `log_date` DATE NOT NULL,
+  `session_name` VARCHAR(120) NOT NULL,
+  `exercises` LONGTEXT NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_workout_session` (`user_id`, `log_date`, `session_name`),
+  FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- =============================================================================
 -- SEED DATA AWAL
 -- =============================================================================
